@@ -106,7 +106,7 @@ function CameraPreview({ onFrame, compact }: CameraProps) {
 
     async function playPreview(preview: HTMLVideoElement) {
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false,
       });
       if (signal.aborted) {
