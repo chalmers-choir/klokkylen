@@ -201,12 +201,12 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
           <form.Field name="imageUrl" validators={{ onSubmit: ({ value }) =>
             value === product?.imageUrl ? undefined : urlError(value, true),
           }}>
-            {(field) => <>
-              <FormInput field={field} label="Bildlänk (valfri)" descriptionId="product-image-hint"
-                control={{ type: "url", maxLength: maxProductImageUrlLength }}
-                description={<FieldDescription id="product-image-hint">Klistra in en direkt bildlänk med HTTPS. Använd gärna en tätt beskuren bild med transparent bakgrund.</FieldDescription>} />
+            {(field) => <div className={field.state.value.trim() && !urlError(field.state.value, true)
+              ? "grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]" : "grid"}>
+              <FormInput field={field} label="Bildlänk (valfri)"
+                control={{ type: "url", maxLength: maxProductImageUrlLength }} />
               {field.state.value.trim() && !urlError(field.state.value, true) && <ImagePreview key={field.state.value.trim()} url={field.state.value.trim()} />}
-            </>}
+            </div>}
           </form.Field>
           <form.Field name="productUrl" validators={{ onSubmit: ({ value }) => urlError(value) }}>
             {(field) => <FormInput field={field} label="Produktlänk (valfri)" control={{ type: "url", maxLength: maxProductUrlLength }} />}
@@ -244,7 +244,6 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
 function ImagePreview({ url }: { url: string }) {
   const [failed, setFailed] = useState(false);
   return <div aria-live="polite" className="grid gap-2 text-sm">
-    <span>Förhandsvisning i kylen</span>
     {failed ? <p className="text-destructive">Bilden kunde inte läsas in. Kontrollera att länken går direkt till en bild.</p> :
       <div className="fridge-shelf w-28"><div className="fridge-page" style={{ gridTemplateColumns: "1fr" }}>
         <div className="fridge-art"><img src={url} alt="Förhandsvisning av produktbild" referrerPolicy="no-referrer"
