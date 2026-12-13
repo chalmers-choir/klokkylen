@@ -1,5 +1,6 @@
 import { Toast } from "@base-ui/react/toast";
 import type { IScannerControls } from "@zxing/browser";
+import { DecodeHintType } from "@zxing/library";
 import { CircleAlert, X } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
@@ -132,7 +133,12 @@ function CameraPreview({ onFrame, compact }: CameraProps) {
           import("@zxing/browser"),
         ]);
         if (signal.aborted) return;
-        controls = new BrowserMultiFormatReader().scan(preview, (result) => {
+        const hints = new Map([[DecodeHintType.TRY_HARDER, true]]);
+        const reader = new BrowserMultiFormatReader(hints, {
+          delayBetweenScanAttempts: 50,
+          delayBetweenScanSuccess: 100,
+        });
+        controls = reader.scan(preview, (result) => {
           if (!signal.aborted) handleFrame(result?.getText().trim() || undefined, session);
         }, (error) => {
           if (error) stop();
