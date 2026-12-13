@@ -1,9 +1,15 @@
 import { Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
+import { Spinner } from "~/shared/ui/spinner";
 
 export function RoutePending() {
-  return <p role="status" className="layout-width py-6 text-sm text-muted-foreground">Läser in sidan…</p>;
+  return (
+    <div className="flex min-h-[60dvh] flex-col items-center justify-center gap-3 text-center">
+      <Spinner aria-hidden="true" className="size-6 text-muted-foreground" />
+      <p role="status" className="text-base font-medium">Läser in sidan…</p>
+    </div>
+  );
 }
 
 export function RouteError({ error }: ErrorComponentProps) {
