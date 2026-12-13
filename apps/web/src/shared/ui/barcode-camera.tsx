@@ -181,12 +181,9 @@ function CameraPreview({ onFrame, compact }: CameraProps) {
               height: fitHeight ? "100%" : "auto",
             }}
             className={compact
-              ? "absolute inset-0 size-full object-cover"
-              : "absolute top-1/2 left-1/2 max-w-none -translate-1/2"} />
-          {ready ? (
-            <div aria-hidden="true" className={cn("pointer-events-none relative w-3/4 rounded-xl border-2 border-white/90 shadow-sm",
-              compact ? "h-2/5" : "h-1/4")} />
-          ) : (
+              ? "absolute inset-0 size-full scale-125 object-cover"
+              : "absolute top-1/2 left-1/2 max-w-none -translate-1/2 scale-125"} />
+          {!ready && (
             <div role="status" className={cn("absolute inset-0 grid place-content-center justify-items-center bg-muted p-4 text-center font-semibold text-foreground",
               compact ? "gap-2" : "gap-4")}>
               <div aria-hidden="true" className={cn("camera-loading-art relative grid aspect-square place-items-center overflow-hidden rounded-[28%] bg-card/65",
