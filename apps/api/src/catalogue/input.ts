@@ -1,4 +1,4 @@
-import { containers, defaultPourMl, maxPourMl, maxProductDescriptionLength, maxProductImageUrlLength, maxProductTagLength, maxProductTags, maxProductUrlLength, matchesProductImageSource, productImageSource, productKinds, productTagKey, shelves } from "@klokkylen/contracts/catalogue";
+import { containers, defaultPourMl, maxPourMl, maxProductDescriptionLength, maxProductImageUrlLength, maxProductTagLength, maxProductTags, maxProductUrlLength, productKinds, productTagKey, shelves } from "@klokkylen/contracts/catalogue";
 import { maxStockQuantity } from "@klokkylen/contracts/stock-counts";
 import type { ProductDetails } from "@klokkylen/contracts/catalogue";
 
@@ -8,15 +8,12 @@ function isOneOf<T>(values: readonly T[], value: unknown): value is T {
   return values.some((option) => option === value);
 }
 
-function readImageUrl(value: unknown, source: ReturnType<typeof productImageSource>) {
+function readImageUrl(value: unknown) {
   if (value === undefined || value === null) return value;
   const text = readText(value, "Image URL", maxProductImageUrlLength);
   const url = URL.parse(text);
   if (!url || url.protocol !== "https:" || url.username || url.password) {
     throw new RequestError("Enter a direct HTTPS image URL.");
-  }
-  if (!matchesProductImageSource(url, source)) {
-    throw new RequestError(`Ange en direkt bildlänk från ${source} eller Open Food Facts.`);
   }
   return url.href;
 }
@@ -112,10 +109,8 @@ export function readProduct(
   if (new Set(barcodes).size !== barcodes.length) {
     throw new RequestError("Enter each barcode once.");
   }
-  const source = productImageSource(kind, alcoholByVolume);
   const imageUrl = input.imageUrl === undefined ? existing?.imageUrl : input.imageUrl;
-  const unchangedImage = existing && imageUrl === existing.imageUrl &&
-    source === productImageSource(existing.kind, existing.alcoholByVolume);
+  const unchangedImage = existing && imageUrl === existing.imageUrl;
   return {
     name,
     description: description == null ? description : readText(description, "Beskrivning", maxProductDescriptionLength),
@@ -124,7 +119,7 @@ export function readProduct(
     shelf: isOneOf(shelves, shelf) ? shelf : null,
     volumeMl,
     alcoholByVolume,
-    imageUrl: unchangedImage ? undefined : readImageUrl(imageUrl, source),
+    imageUrl: unchangedImage ? undefined : readImageUrl(imageUrl),
     productUrl: readProductUrl(input.productUrl),
     defaultPurchasePriceMinor,
     minLevel,

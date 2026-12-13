@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { useForm, useStore } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
-import { containers, defaultLiquorSellingPriceMinor, defaultPourMl, maxPourMl, maxProductDescriptionLength, maxProductImageUrlLength, maxProductUrlLength, matchesProductImageSource, productImageSource, shelves } from "@klokkylen/contracts/catalogue";
+import { containers, defaultLiquorSellingPriceMinor, defaultPourMl, maxPourMl, maxProductDescriptionLength, maxProductImageUrlLength, maxProductUrlLength, shelves } from "@klokkylen/contracts/catalogue";
 import type { Product, ProductDetails } from "@klokkylen/contracts/catalogue";
 import { maxStockQuantity } from "@klokkylen/contracts/stock-counts";
 import { decimal, requiredText, wholeNumber } from "~/shared/form-validation";
@@ -18,15 +19,13 @@ import { readOptionalDecimal, readPriceFields, shelfLabels } from "./format";
 import { SellingPriceInput, sellingPriceError } from "./price-fields";
 import { TagField } from "./tag-field";
 
-function urlError(value: string, imageSource?: ReturnType<typeof productImageSource>) {
+function urlError(value: string, image = false) {
   if (!value.trim()) return;
   const url = URL.parse(value.trim());
-  if (!url || url.username || url.password || (url.protocol !== "https:" && (imageSource || url.protocol !== "http:"))) {
-    return imageSource ? "Ange en direkt bildlänk med HTTPS." : "Ange en giltig produktlänk med HTTPS eller HTTP.";
+  if (!url || url.username || url.password || (url.protocol !== "https:" && (image || url.protocol !== "http:"))) {
+    return image ? "Ange en direkt bildlänk med HTTPS." : "Ange en giltig produktlänk med HTTPS eller HTTP.";
   }
-  if (imageSource && !matchesProductImageSource(url, imageSource)) {
-    return `Ange en direkt bildlänk från ${imageSource} eller Open Food Facts.`;
-  }
+
 }
 
 export function ProductForm({ product, draft, today, refresh, onSave, onCancel }: {
@@ -108,7 +107,6 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
   const abv = useStore(form.store, (state) => state.values.abv);
   const isUnit = kind === "unit";
   const hasAlcohol = Number(abv.trim().replace(",", ".")) > 0;
-  const imageSource = productImageSource(kind, hasAlcohol ? 1 : null);
 
   return (
     <Form submit={() => form.handleSubmit()}>
@@ -201,12 +199,14 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
             </form.Field>
           </div>
           <form.Field name="imageUrl" validators={{ onSubmit: ({ value }) =>
-            value === product?.imageUrl && imageSource === productImageSource(product.kind, product.alcoholByVolume)
-              ? undefined : urlError(value, imageSource),
+            value === product?.imageUrl ? undefined : urlError(value, true),
           }}>
-            {(field) => <FormInput field={field} label="Bildlänk (valfri)" descriptionId="product-image-hint"
-              control={{ type: "url", maxLength: maxProductImageUrlLength }}
-              description={<FieldDescription id="product-image-hint">Klistra in en direkt bildlänk från {imageSource} eller Open Food Facts.</FieldDescription>} />}
+            {(field) => <>
+              <FormInput field={field} label="Bildlänk (valfri)" descriptionId="product-image-hint"
+                control={{ type: "url", maxLength: maxProductImageUrlLength }}
+                description={<FieldDescription id="product-image-hint">Klistra in en direkt bildlänk med HTTPS. Använd gärna en tätt beskuren bild med transparent bakgrund.</FieldDescription>} />
+              {field.state.value.trim() && !urlError(field.state.value, true) && <ImagePreview key={field.state.value.trim()} url={field.state.value.trim()} />}
+            </>}
           </form.Field>
           <form.Field name="productUrl" validators={{ onSubmit: ({ value }) => urlError(value) }}>
             {(field) => <FormInput field={field} label="Produktlänk (valfri)" control={{ type: "url", maxLength: maxProductUrlLength }} />}
@@ -239,4 +239,16 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
       </fieldset>
     </Form>
   );
+}
+
+function ImagePreview({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false);
+  return <div aria-live="polite" className="grid gap-2 text-sm">
+    <span>Förhandsvisning i kylen</span>
+    {failed ? <p className="text-destructive">Bilden kunde inte läsas in. Kontrollera att länken går direkt till en bild.</p> :
+      <div className="fridge-shelf w-28"><div className="fridge-page" style={{ gridTemplateColumns: "1fr" }}>
+        <div className="fridge-art"><img src={url} alt="Förhandsvisning av produktbild" referrerPolicy="no-referrer"
+          className="h-full w-auto max-w-full object-contain object-bottom" onError={() => setFailed(true)} /></div>
+      </div></div>}
+  </div>;
 }

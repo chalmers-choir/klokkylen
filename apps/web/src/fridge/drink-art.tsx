@@ -12,11 +12,11 @@ type ProductArtProps = Pick<ProductDetails, "container" | "imageUrl"> & {
 
 export function ProductArt({ imageUrl, container, ...imageProps }: ProductArtProps) {
   return imageUrl
-    ? <LinkedProductArt key={imageUrl} imageUrl={imageUrl} {...imageProps} />
+    ? <LinkedProductArt key={imageUrl} imageUrl={imageUrl} container={container} {...imageProps} />
     : <DrinkArt container={container} className={imageProps.className} />;
 }
 
-function LinkedProductArt({ imageUrl, className, warnOnError, loading = "lazy", fetchPriority }: Omit<ProductArtProps, "container" | "imageUrl"> & {
+function LinkedProductArt({ imageUrl, container, className, warnOnError, loading = "lazy", fetchPriority }: Omit<ProductArtProps, "imageUrl"> & {
   imageUrl: string;
 }) {
   const [failed, setFailed] = useState(false);
@@ -28,7 +28,7 @@ function LinkedProductArt({ imageUrl, className, warnOnError, loading = "lazy", 
 
   return (
     <>
-      <DrinkArt container="bottle" className={className} />
+      <DrinkArt container={container} className={className} />
       {warnOnError && (
         <span title="Produktbilden kunde inte läsas in" className="absolute -top-1 -right-1 rounded-full bg-card p-0.5 text-amber-700">
           <TriangleAlert className="size-3.5" aria-hidden="true" />

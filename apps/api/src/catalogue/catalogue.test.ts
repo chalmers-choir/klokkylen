@@ -207,8 +207,12 @@ integrationTest("sets, replaces and clears the image URL shown in the catalogue 
   expect((await request(path, "PUT", { ...product, imageUrl: "data:image/webp;base64,AAAA" })).status).toBe(400);
   expect((await request(path, "PUT", product)).status).toBe(200);
   await expectImage(imageUrl);
-  expect((await request(path, "PUT", { ...product, imageUrl: replacement })).status).toBe(400);
-  expect((await request(path, "PUT", { ...product, alcoholByVolume: 5 })).status).toBe(400);
+  expect((await request(path, "PUT", { ...product, imageUrl: replacement })).status).toBe(200);
+  expect((await request(path, "PUT", { ...product, alcoholByVolume: 5 })).status).toBe(200);
+  const arbitrary = "https://example.com/can.png";
+  expect((await request(path, "PUT", { ...product, imageUrl: arbitrary })).status).toBe(200);
+  await expectImage(arbitrary);
+  expect((await request(path, "PUT", { ...product, imageUrl: "http://example.com/can.png" })).status).toBe(400);
   expect((await request(path, "PUT", { ...product, alcoholByVolume: 5, imageUrl: replacement })).status).toBe(200);
   await expectImage(replacement);
   const openFoodFacts = "https://images.openfoodfacts.org/images/products/544/900/000/0996/front_en.1129.400.jpg";
