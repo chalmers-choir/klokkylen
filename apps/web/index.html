@@ -5,6 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="data:," />
     <title>Klokkylen</title>
+    <style>
+      /* Shown until React mounts, so the page never sits blank while the bundle loads. */
+      #root:empty {
+        display: flex;
+        min-height: 100dvh;
+        align-items: center;
+        justify-content: center;
+      }
+      #root:empty::before {
+        content: "";
+        box-sizing: border-box;
+        width: 1.5rem;
+        height: 1.5rem;
+        border: 2.5px solid #436478;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: splash-spin 0.75s linear infinite;
+      }
+      @keyframes splash-spin {
+        to { transform: rotate(360deg); }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
