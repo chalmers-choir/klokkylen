@@ -1,5 +1,6 @@
 import { isCancelledError, queryOptions, type QueryClient } from "@tanstack/react-query";
 import { ApiError, cancelPrivateRequests, subscribeToAccessRefusals } from "~/shared/api";
+import { claimDeviceData, forgetDeviceData } from "~/shared/device-data";
 
 export type Session = { accountId: string; name: string | null; admin: boolean; renewalRequired: boolean };
 export type SignInMethods = { hub: boolean; local: boolean };
@@ -14,6 +15,7 @@ export const sessionQuery = queryOptions({
     }
     const session: Session | null = response.status === 401 ? null : await response.json();
     signal.throwIfAborted();
+    if (session) claimDeviceData(session.accountId);
     await clearPreviousScope(client, session);
     return session;
   },
@@ -84,6 +86,7 @@ export async function signOut(client: QueryClient) {
   });
   if (!response.ok) throw new ApiError(message, response.status);
 
+  forgetDeviceData();
   await client.cancelQueries({ queryKey: sessionQuery.queryKey, exact: true });
   await clearPreviousScope(client, null);
   client.setQueryData(sessionQuery.queryKey, null);
