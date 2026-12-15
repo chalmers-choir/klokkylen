@@ -4,14 +4,23 @@ import type { FetchUserInfo, SignedInMember } from "./sessions";
 
 export const hubCallbackPath = "/api/auth/callback";
 
+/** Shortest accepted key for signing the sign-in cookie: 32 characters, such as `openssl rand -base64 32`. */
+export const minCookieSecretLength = 32;
+
 /** Reads the CSK Hub Login Client settings. Undefined when none are set. */
 export function readHubConfig(env: NodeJS.ProcessEnv) {
-  const { KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET, KLOKKYLEN_ORIGIN } = env;
+  const { KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET, KLOKKYLEN_ORIGIN, KLOKKYLEN_COOKIE_SECRET } = env;
   if (![KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET].some(Boolean)) return undefined;
-  if (!KLOKKYLEN_HUB_ISSUER || !KLOKKYLEN_HUB_CLIENT_ID || !KLOKKYLEN_HUB_CLIENT_SECRET || !KLOKKYLEN_ORIGIN) {
+  if (!KLOKKYLEN_HUB_ISSUER || !KLOKKYLEN_HUB_CLIENT_ID || !KLOKKYLEN_HUB_CLIENT_SECRET || !KLOKKYLEN_ORIGIN || !KLOKKYLEN_COOKIE_SECRET) {
     // A Vercel Preview with partial settings runs without Hub sign-in, as in CSK Bookie.
     if (env.VERCEL_ENV === "preview") return undefined;
-    throw new Error("Set KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET and KLOKKYLEN_ORIGIN together");
+    throw new Error(
+      "Set KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET, KLOKKYLEN_ORIGIN and KLOKKYLEN_COOKIE_SECRET together",
+    );
+  }
+  // The cookie key is separate from the Hub client secret so either can be rotated without the other.
+  if (KLOKKYLEN_COOKIE_SECRET.length < minCookieSecretLength || KLOKKYLEN_COOKIE_SECRET === KLOKKYLEN_HUB_CLIENT_SECRET) {
+    throw new Error(`Set KLOKKYLEN_COOKIE_SECRET to a random value of at least ${minCookieSecretLength} characters, not the Hub client secret`);
   }
 
   const issuer = new URL(KLOKKYLEN_HUB_ISSUER);
@@ -30,6 +39,7 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
     origin,
     clientId: KLOKKYLEN_HUB_CLIENT_ID,
     clientSecret: KLOKKYLEN_HUB_CLIENT_SECRET,
+    cookieSecret: KLOKKYLEN_COOKIE_SECRET,
   };
 }
 
@@ -103,7 +113,7 @@ export function createHubSignIn(settings: HubConfig) {
 
   return {
     begin, finish, fetchUserInfo, issuer: settings.expectedIssuer,
-    secure: settings.origin.protocol === "https:", cookieSecret: settings.clientSecret,
+    secure: settings.origin.protocol === "https:", cookieSecret: settings.cookieSecret,
   };
 }
 
