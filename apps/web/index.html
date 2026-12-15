@@ -10,8 +10,13 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="apple-mobile-web-app-title" content="Klokkylen" />
+    <meta name="color-scheme" content="light dark" />
+    <script src="/theme.js"></script>
     <title>Klokkylen</title>
     <style>
+      html { background: #edf4f7; }
+      html.dark { background: #0b1720; }
+      html.dark #root:empty::before { border-color: #95b0c2; border-right-color: transparent; }
       /* Shown until React mounts, so the page never sits blank while the bundle loads. */
       #root:empty {
         display: flex;

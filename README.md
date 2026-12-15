@@ -105,6 +105,6 @@ Work on branch `audit/quality-security-pass`. Tick an item when its commit is pu
 - [x] Missing validation (min level ≤ par level, liquor bottle volume, purchase price bound)
 - [x] oxlint, pinned dependencies
 - [x] Icons, favicon and web app manifest
-- [ ] Dark mode
+- [x] Dark mode
 - [ ] GitHub issues for the remaining features
 - [ ] PR merged to main

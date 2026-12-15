@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { claimDeviceData, forgetDeviceData } from "./device-data";
+import { readThemeChoice, themeStorageKey } from "./theme";
 
 class MemoryStorage implements Storage {
   #items = new Map<string, string>();
@@ -47,4 +48,14 @@ test("keeps drafts for the same account and removes them when another account si
   claimDeviceData("bob");
   expect(local.getItem("klokkylen:stock-count-draft")).toBeNull();
   expect(local.getItem("klokkylen:device-account")).toBe("bob");
+});
+
+test("keeps the device's colour theme when drafts are cleared", () => {
+  local.setItem(themeStorageKey, "dark");
+  claimDeviceData("account-a");
+  claimDeviceData("account-b");
+  forgetDeviceData();
+  expect(readThemeChoice()).toBe("dark");
+  local.setItem(themeStorageKey, "sepia");
+  expect(readThemeChoice()).toBe("system");
 });

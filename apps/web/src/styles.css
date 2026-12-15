@@ -1,12 +1,14 @@
 @import "tailwindcss" source("./");
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--muted);
@@ -32,6 +34,50 @@
   --destructive: #9e2240;
   --border: #c8dbe5;
   --input: #d6e5ed;
+
+  /* The fridge and liquor cabinet drawings. */
+  --fridge-frame: #acc4d1;
+  --fridge-body: #d8e7ee;
+  --fridge-cover: #e6eff3;
+  --fridge-highlight: #fbfdfe;
+  --fridge-tag: #ffffff;
+  --shelf: #c4d7e1;
+  --shelf-shadow: #a8c1ce;
+  --wood: #f8f0e5;
+  --wood-shelf: #c7a27e;
+  --wood-shelf-shadow: #ab835c;
+  --wood-edge: #b18258;
+  --wood-ink: #865432;
+  --inset-shadow: #162e4010;
+}
+
+/* The fridge at night: public/theme.js adds .dark from the saved choice or the device setting. */
+.dark {
+  color-scheme: dark;
+  --background: #0b1720;
+  --foreground: #dce9f1;
+  --card: #12222e;
+  --primary: #6fb3dc;
+  --primary-foreground: #06131c;
+  --muted: #1a2e3b;
+  --muted-foreground: #95b0c2;
+  --destructive: #f2788f;
+  --border: #26404f;
+  --input: #223a49;
+
+  --fridge-frame: #2e4a5b;
+  --fridge-body: #162935;
+  --fridge-cover: #1a2f3c;
+  --fridge-highlight: #2a4352;
+  --fridge-tag: #1b2f3c;
+  --shelf: #2b4555;
+  --shelf-shadow: #213845;
+  --wood: #2a2119;
+  --wood-shelf: #6b5038;
+  --wood-shelf-shadow: #57402c;
+  --wood-edge: #8a6646;
+  --wood-ink: #d6a77a;
+  --inset-shadow: #00000059;
 }
 
 @layer base {
@@ -178,7 +224,7 @@
     height: 2px;
     border-radius: 1rem;
     background: var(--primary);
-    box-shadow: 0 0 0.55rem #1d567a80;
+    box-shadow: 0 0 0.55rem color-mix(in srgb, var(--primary) 50%, transparent);
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -192,7 +238,7 @@
   }
 
   .fridge-shell {
-    @apply rounded-[1.4rem] border-[3px] border-[#acc4d1] bg-[#d8e7ee] p-2.5 sm:p-3.5;
+    @apply rounded-[1.4rem] border-[3px] border-(--fridge-frame) bg-(--fridge-body) p-2.5 sm:p-3.5;
   }
 
   .fridge-light {
@@ -205,34 +251,34 @@
   }
 
   .liquor-cover {
-    @apply flex flex-col items-center justify-center gap-2 rounded-xl border border-[#acc4d1] bg-[#e6eff3];
-    box-shadow: inset 0 1px 0 #fbfdfe, 0 2px 0 #acc4d1;
+    @apply flex flex-col items-center justify-center gap-2 rounded-xl border border-(--fridge-frame) bg-(--fridge-cover);
+    box-shadow: inset 0 1px 0 var(--fridge-highlight), 0 2px 0 var(--fridge-frame);
   }
 
   .liquor-interior {
-    @apply min-w-0 rounded-xl bg-[#f8f0e5] p-2 sm:p-3;
+    @apply min-w-0 rounded-xl bg-(--wood) p-2 sm:p-3;
     box-shadow: inset 0 2px 10px #66513b26;
   }
 
   .liquor-interior .fridge-tag {
-    @apply border-t-[#b18258];
+    @apply border-t-(--wood-edge);
   }
 
   .liquor-interior .fridge-art {
-    @apply text-[#865432];
+    @apply text-(--wood-ink);
   }
 
   .liquor-interior .fridge-page::before {
-    @apply bg-[#c7a27e] shadow-[inset_0_-2px_0_#ab835c];
+    @apply bg-(--wood-shelf) shadow-[inset_0_-2px_0_var(--wood-shelf-shadow)];
   }
 
   .liquor-interior .fridge-empty {
-    @apply border-[#c7a27e];
+    @apply border-(--wood-shelf);
   }
 
   .fridge-interior {
     @apply grid gap-2 rounded-xl bg-card p-2 sm:p-3;
-    box-shadow: inset 0 2px 10px #162e4010;
+    box-shadow: inset 0 2px 10px var(--inset-shadow);
   }
 
   .fridge-interior .fridge-shelf {
@@ -271,7 +317,7 @@
   .fridge-page::before {
     content: "";
     top: var(--art-height);
-    @apply absolute inset-x-0 -z-10 h-2 rounded-sm bg-[#c4d7e1] shadow-[inset_0_-2px_0_#a8c1ce];
+    @apply absolute inset-x-0 -z-10 h-2 rounded-sm bg-(--shelf) shadow-[inset_0_-2px_0_var(--shelf-shadow)];
   }
 
   .fridge-slot {
@@ -284,11 +330,11 @@
   }
 
   .fridge-tag {
-    @apply mt-1.5 flex-1 rounded-b-md border border-t-2 border-t-primary/65 bg-white px-1 py-1 text-center text-xs leading-snug;
+    @apply mt-1.5 flex-1 rounded-b-md border border-t-2 border-t-primary/65 bg-(--fridge-tag) px-1 py-1 text-center text-xs leading-snug;
   }
 
   .fridge-empty {
-    @apply flex min-h-14 items-center justify-center border-b-4 border-[#c4d7e1] px-2 text-center text-sm text-muted-foreground;
+    @apply flex min-h-14 items-center justify-center border-b-4 border-(--shelf) px-2 text-center text-sm text-muted-foreground;
   }
 }
 

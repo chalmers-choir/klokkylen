@@ -14,6 +14,7 @@ import { Badge } from "~/shared/ui/badge";
 import { Button } from "~/shared/ui/button";
 import { cn } from "~/shared/utils";
 import { shoppingListQuery } from "~/shopping-list/api";
+import { ThemePicker } from "~/shared/theme-picker";
 
 const rootRoute = getRouteApi("__root__");
 
@@ -171,6 +172,7 @@ function AccountActions({ name, pending, error, onSignOut }: {
           {pending ? "Loggar ut…" : "Logga ut"}
         </Button>
       </div>
+      <ThemePicker />
       {error && <p role="alert" className="text-destructive">{error}</p>}
     </div>
   );
