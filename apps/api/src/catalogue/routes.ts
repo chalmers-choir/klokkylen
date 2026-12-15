@@ -14,6 +14,7 @@ import { readProduct } from "./input";
 import { lookupBarcode } from "./open-food-facts";
 import { cataloguePriceNow } from "./pricing";
 import { catalogueTags } from "./queries";
+import { reportError } from "../telemetry";
 
 
 async function assignTags(db: PostgresJsDatabase, productId: string, entries: (typeof tags.$inferInsert)[]) {
@@ -25,7 +26,7 @@ async function assignTags(db: PostgresJsDatabase, productId: string, entries: (t
 export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
   const routes = new Hono<ViewerEnv>();
   if (!db) {
-    return routes.all("*", (c) => c.json({ error: "Catalogue database is unavailable." }, 503));
+    return routes.all("*", (c) => c.json({ error: "Produktkatalogen är inte tillgänglig just nu." }, 503));
   }
 
   routes.use("*", async (c, next) => {
@@ -40,16 +41,17 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
     const cause = error.cause ?? error;
     if (cause && typeof cause === "object" && "constraint_name" in cause) {
       if (cause.constraint_name === "product_barcodes_pkey") {
-        return c.json({ error: "A barcode is already registered to another product." }, 409);
+        return c.json({ error: "Streckkoden är redan kopplad till en annan produkt." }, 409);
       }
     }
 
-    return c.json({ error: "Could not complete the catalogue request." }, 500);
+    reportError(error);
+    return c.json({ error: "Det gick inte att hantera produktkatalogen. Försök igen." }, 500);
   });
 
   routes.get("/barcode-lookup/:barcode", async (c) => {
     const barcode = c.req.param("barcode");
-    if (!/^\d{8,14}$/.test(barcode)) throw new RequestError("Enter a barcode of 8 to 14 digits.");
+    if (!/^\d{8,14}$/.test(barcode)) throw new RequestError("Ange en streckkod med 8 till 14 siffror.");
     try {
       return c.json({ product: await lookupBarcode(barcode) });
     } catch {
@@ -64,7 +66,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
 
   routes.get("/", async (c) => {
     const search = c.req.query("q")?.trim();
-    const query = search ? readText(search, "Search", 160) : "";
+    const query = search ? readText(search, "Sökningen", 160) : "";
     const matchingBarcode = db.select({ productId: productBarcodes.productId })
       .from(productBarcodes).where(eq(productBarcodes.barcode, query));
     const { defaultPurchasePriceMinor, ...productColumns } = getColumns(products);
@@ -95,7 +97,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
     const accountId = c.get("viewer").accountId;
     const initialPrice = body.initialPrice === undefined || body.initialPrice === null ? null : parsePriceBody(body.initialPrice);
     if (initialPrice && "error" in initialPrice) throw new RequestError(initialPrice.error);
-    if (details.kind === "unit" && !initialPrice) throw new RequestError("Enter a valid selling price in SEK.");
+    if (details.kind === "unit" && !initialPrice) throw new RequestError("Ange ett giltigt försäljningspris i kronor.");
     const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, "product-registration", {
       ...details, barcodes, tagEntries, initialPrice: initialPrice?.value ?? null,
     });
@@ -120,14 +122,14 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
       const [product] = await tx.select({
         kind: products.kind, alcoholByVolume: products.alcoholByVolume, imageUrl: products.imageUrl,
       }).from(products).where(eq(products.id, id)).for("update");
-      if (!product) throw new RequestError("Product not found.", 404);
+      if (!product) throw new RequestError("Produkten finns inte.", 404);
       const { barcodes, tagEntries, ...details } = readProduct(body, product);
       if (product.kind !== details.kind) {
         const [history] = await tx.execute<{ recorded: boolean }>(sql`
           select exists (select 1 from ${recordLines} where ${recordLines.productId} = ${id})
             as recorded
         `);
-        if (history?.recorded) throw new RequestError("A product with recorded stock or a stock purchase cannot change kind.", 409);
+        if (history?.recorded) throw new RequestError("En produkt med registrerat lager eller inköp kan inte byta produkttyp.", 409);
       }
       await tx.update(products).set(details).where(eq(products.id, id));
       await tx.delete(productBarcodes).where(eq(productBarcodes.productId, id));
@@ -146,10 +148,10 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
   routes.patch("/:id/status", async (c) => {
     const id = recordId(c.req.param("id"));
     const { active } = await readBody(c);
-    if (typeof active !== "boolean") throw new RequestError("Choose an active status.");
+    if (typeof active !== "boolean") throw new RequestError("Välj om produkten ska vara aktiv.");
     await withInventoryTransaction(db, async (tx) => {
       const [product] = await tx.update(products).set({ active }).where(eq(products.id, id)).returning();
-      if (!product) throw new RequestError("Product not found.", 404);
+      if (!product) throw new RequestError("Produkten finns inte.", 404);
       await tx.insert(catalogueChanges).values({
         productId: id, action: active ? "activate" : "deactivate", accountId: c.get("viewer").accountId,
       });
@@ -171,7 +173,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
   routes.get("/:id/prices", async (c) => {
     const id = recordId(c.req.param("id"));
     const [product] = await db.select({ id: products.id }).from(products).where(eq(products.id, id));
-    if (!product) throw new RequestError("Product not found.", 404);
+    if (!product) throw new RequestError("Produkten finns inte.", 404);
     const entries = await db.select({
       id: records.id,
       status: records.status,
@@ -198,7 +200,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
     const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, "price", { productId, ...parsed.value });
     const saved = await withInventoryOperation(db, operation, async (tx) => {
       const [product] = await tx.select({ id: products.id }).from(products).where(eq(products.id, productId));
-      if (!product) throw new RequestError("Product not found.", 404);
+      if (!product) throw new RequestError("Produkten finns inte.", 404);
       return savePrice(tx, { productId, ...parsed.value, accountId });
     });
     return c.json({ id: saved.id }, 201);

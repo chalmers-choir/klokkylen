@@ -9,7 +9,7 @@ export class RequestError extends Error {
 
 export function readText(value: unknown, label: string, limit: number): string {
   const text = parseText(value, limit);
-  if (text === null) throw new RequestError(`${label} must contain 1 to ${limit} characters.`);
+  if (text === null) throw new RequestError(`${label} ska innehålla 1–${limit} tecken.`);
   return text;
 }
 

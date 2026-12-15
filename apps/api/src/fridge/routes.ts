@@ -5,6 +5,7 @@ import { setDrinkHeart } from "../hearts/hearts";
 import { RequestError, readBody, readText, recordId } from "../http-input";
 import { addEmptyReport } from "../reports/reports";
 import { readFridgeDrinks } from "./drinks";
+import { reportError } from "../telemetry";
 
 export function fridgeRoutes(db: PostgresJsDatabase | undefined) {
   const routes = new Hono<ViewerEnv>();
@@ -18,12 +19,13 @@ export function fridgeRoutes(db: PostgresJsDatabase | undefined) {
 
   routes.onError((error, c) => {
     if (error instanceof RequestError) return c.json({ error: error.message }, error.status);
-    return c.json({ error: "Could not complete the catalogue request." }, 500);
+    reportError(error);
+    return c.json({ error: "Det gick inte att nå kylen. Försök igen." }, 500);
   });
 
   routes.get("/fridge", async (c) => {
     const code = c.req.query("barcode");
-    const barcode = code === undefined ? undefined : readText(code, "Barcode", 128);
+    const barcode = code === undefined ? undefined : readText(code, "Streckkoden", 128);
     return c.json(await readFridgeDrinks(db, c.get("viewer").accountId, barcode));
   });
 
