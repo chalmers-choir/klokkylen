@@ -1,7 +1,9 @@
 import { isRecordId, parseText } from "./http-values";
-import { maxReasonLength, type RecordKind, type StockMovement, type VoidedRecord, type VoidRecordBody } from "./ledger";
+import {
+  maxReasonLength, type RecordDetail, type RecordKind, type RecordSummary, type StockMovement, type VoidedRecord, type VoidRecordBody,
+} from "./ledger";
 import { maxStockQuantity } from "./stock-counts";
-import { hasFields, isFiniteNumber, isInteger, isString, isTimestamp, nullable, oneOf, type Check } from "./wire-checks";
+import { arrayOf, hasFields, isFiniteNumber, isInteger, isString, isTimestamp, nullable, oneOf, type Check } from "./wire-checks";
 
 /**
  * Reads an optional reason for a record: blank means none, otherwise it must be text within the limit.
@@ -50,8 +52,6 @@ export const isStockMovement: Check<StockMovement> = (value): value is StockMove
   averageCostAfterMinor: isCost,
 });
 
-import type { RecordDetail, RecordSummary } from "./ledger";
-import { arrayOf } from "./wire-checks";
 const isBoolean: Check<boolean> = (value): value is boolean => typeof value === "boolean";
 const detailFields = {
   id: isRecordId, kind: isRecordKind, status: oneOf("saved", "void"), effectiveAt: isTimestamp,
