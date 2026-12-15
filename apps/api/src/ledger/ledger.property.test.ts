@@ -44,7 +44,7 @@ async function registerProduct(kind: "unit" | "liquor" = "unit", volumeMl = 700)
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      name: "Ledger property " + crypto.randomUUID(), kind, barcodes: [],
+      name: "Ledger property " + crypto.randomUUID(), kind, barcodes: [], purchasePriceMinor: 1000,
       ...(kind === "unit" ? { container: "can", shelf: "beer" } : { volumeMl, alcoholByVolume: 40 }),
       initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
     }),
@@ -115,8 +115,14 @@ function naiveReplay(accepted: Accepted[], productId: string, bottles: Map<strin
       const unitCostMinor = outgoing ? average : counted === null ? line.unitCostMinor ?? 0
         : quantity <= 0 || averageKnown ? average : line.unitCostMinor ?? 0;
       if (quantity > 0) {
-        average = balance <= 0 ? unitCostMinor : (balance * average + quantity * unitCostMinor) / (balance + quantity);
-        averageKnown = counted === null || averageKnown || line.unitCostMinor !== null;
+        const arrivalKnown = counted === null || averageKnown || line.unitCostMinor !== null;
+        // Uncosted stock takes the next known cost; an uncosted arrival onto costed stock keeps the average.
+        if (balance <= 0 || (!averageKnown && arrivalKnown)) {
+          average = unitCostMinor;
+          averageKnown = arrivalKnown;
+        } else if (averageKnown === arrivalKnown) {
+          average = (balance * average + quantity * unitCostMinor) / (balance + quantity);
+        }
       }
       balance += quantity;
       return { recordId, quantity, unitCostMinor, balanceAfter: balance, averageCostAfterMinor: average, at, bottleId, bottleRemainingAfterMl: null, counted };

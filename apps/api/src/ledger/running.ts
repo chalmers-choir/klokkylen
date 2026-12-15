@@ -6,12 +6,18 @@ export const emptyRunning: Running = { balance: 0, averageCostMinor: 0, averageC
 /**
  * Applies one movement. Arrivals average their cost into the stock on hand; when nothing is on hand the
  * arrival's own cost becomes the average. Outgoing movements keep the average.
+ *
+ * Stock without a known cost takes the cost of the next arrival whose cost is known, so it is never averaged in at
+ * zero. An arrival without a known cost onto stock with one is valued at the known average.
  */
 export function applyMovement({ balance, averageCostMinor, averageCostKnown }: Running, quantity: number, unitCostMinor: number, costKnown: boolean): Running {
   const after = balance + quantity;
   if (quantity <= 0) return { balance: after, averageCostMinor, averageCostKnown };
-  if (balance <= 0) return { balance: after, averageCostMinor: unitCostMinor, averageCostKnown: costKnown };
-  return { balance: after, averageCostMinor: (balance * averageCostMinor + quantity * unitCostMinor) / after, averageCostKnown: averageCostKnown || costKnown };
+  if (balance <= 0 || (!averageCostKnown && costKnown)) {
+    return { balance: after, averageCostMinor: unitCostMinor, averageCostKnown: costKnown };
+  }
+  if (averageCostKnown && !costKnown) return { balance: after, averageCostMinor, averageCostKnown };
+  return { balance: after, averageCostMinor: (balance * averageCostMinor + quantity * unitCostMinor) / after, averageCostKnown };
 }
 
 /** A liquor bottle's remaining ml, with the volume and cost per ml it keeps for life. */
