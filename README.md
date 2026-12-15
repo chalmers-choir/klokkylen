@@ -106,5 +106,5 @@ Work on branch `audit/quality-security-pass`. Tick an item when its commit is pu
 - [x] oxlint, pinned dependencies
 - [x] Icons, favicon and web app manifest
 - [x] Dark mode
-- [ ] GitHub issues for the remaining features
+- [x] GitHub issues for the remaining features (#109–#119)
 - [ ] PR merged to main
