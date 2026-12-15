@@ -7,6 +7,13 @@ export class RequestError extends Error {
   }
 }
 
+/** A request that conflicts with the stock as it stands, answered 409 with a code the client can explain. */
+export class ConflictError<Code extends string = string> extends Error {
+  constructor(readonly code: Code, message: string) {
+    super(message);
+  }
+}
+
 export function readText(value: unknown, label: string, limit: number): string {
   const text = parseText(value, limit);
   if (text === null) throw new RequestError(`${label} ska innehålla 1–${limit} tecken.`);

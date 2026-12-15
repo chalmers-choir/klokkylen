@@ -101,7 +101,7 @@ Work on branch `audit/quality-security-pass`. Tick an item when its commit is pu
 - [x] Separate cookie signing key (`KLOKKYLEN_COOKIE_SECRET`)
 - [x] Generous rate limiting
 - [x] Cursor paging for the Inköp, count and write-off lists
-- [ ] One shared API error handler
+- [x] One shared API error handler
 - [x] Missing validation (min level ≤ par level, liquor bottle volume, purchase price bound)
 - [ ] oxlint, pinned dependencies
 - [ ] Icons, favicon and web app manifest

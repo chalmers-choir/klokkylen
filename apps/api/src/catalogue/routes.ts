@@ -7,14 +7,14 @@ import { catalogueChanges, products, productBarcodes, productTags, tags, priceRe
 import { RequestError, readBody, readText, recordId } from "../http-input";
 import { currentBalance, savePrice } from "../ledger";
 import { withInventoryTransaction } from "../inventory/transaction";
-import { InventoryOperationConflict, inventoryOperation, withInventoryOperation } from "../inventory/operations";
+import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { defaultPourMl } from "@klokkylen/contracts/catalogue";
 import { parsePriceBody } from "@klokkylen/contracts/price-wire";
 import { readProduct } from "./input";
 import { lookupBarcode } from "./open-food-facts";
 import { cataloguePriceNow } from "./pricing";
 import { catalogueTags } from "./queries";
-import { reportError } from "../telemetry";
+import { routeErrors } from "../http-errors";
 
 
 async function assignTags(db: PostgresJsDatabase, productId: string, entries: (typeof tags.$inferInsert)[]) {
@@ -34,20 +34,14 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
     await next();
   });
 
-  routes.onError((error, c) => {
-    if (error instanceof InventoryOperationConflict) return c.json({ code: error.code, error: error.message }, 409);
-    if (error instanceof RequestError) return c.json({ error: error.message }, error.status);
-
-    const cause = error.cause ?? error;
-    if (cause && typeof cause === "object" && "constraint_name" in cause) {
-      if (cause.constraint_name === "product_barcodes_pkey") {
-        return c.json({ error: "Streckkoden är redan kopplad till en annan produkt." }, 409);
-      }
-    }
-
-    reportError(error);
-    return c.json({ error: "Det gick inte att hantera produktkatalogen. Försök igen." }, 500);
-  });
+  routes.onError(routeErrors({
+    failure: { error: "Det gick inte att hantera produktkatalogen. Försök igen." },
+    expected: (error) => {
+      const cause = error.cause ?? error;
+      const constraint = cause && typeof cause === "object" && "constraint_name" in cause ? cause.constraint_name : undefined;
+      if (constraint === "product_barcodes_pkey") return { status: 409, body: { error: "Streckkoden är redan kopplad till en annan produkt." } };
+    },
+  }));
 
   routes.get("/barcode-lookup/:barcode", async (c) => {
     const barcode = c.req.param("barcode");

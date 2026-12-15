@@ -1,14 +1,16 @@
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { StockCountInput } from "@klokkylen/contracts/stock-count-wire";
 import { products, stockCountRecords } from "../db/schema";
-import { RequestError } from "../http-input";
+import { ConflictError, RequestError } from "../http-input";
 import type { InventoryTransaction } from "../inventory/transaction";
 import { bottlesAt, lastMovementAsOf, post, recordTimes, type LineToPost } from "../ledger";
 import { supersedePendingReports } from "../reports/reports";
 
 /** A full count left out a drink its Zero check covers. */
-export class ZeroCheckRequired extends Error {
-  readonly code = "ZERO_CHECK_REQUIRED";
+export class ZeroCheckRequired extends ConflictError<"ZERO_CHECK_REQUIRED"> {
+  constructor(message: string) {
+    super("ZERO_CHECK_REQUIRED", message);
+  }
 }
 
 /**

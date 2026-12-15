@@ -2,24 +2,15 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { readHistoryDate, readHistoryRange } from "@klokkylen/contracts/history";
-import {
-  recordKindLabels, recordKinds, recordPaths,
-  type LedgerErrorCode, type RecordActorOption, type RecordErrorBody, type RecordErrorCode, type VoidedRecord,
-} from "@klokkylen/contracts/ledger";
+import { recordKindLabels, recordKinds, recordPaths, type RecordActorOption, type RecordErrorBody, type RecordErrorCode, type VoidedRecord } from "@klokkylen/contracts/ledger";
 import { parseVoidRecordBody } from "@klokkylen/contracts/ledger-wire";
 import type { ViewerEnv } from "../auth/viewer";
 import { RequestError, readBody, readListPage, recordId } from "../http-input";
-import { InventoryOperationConflict, inventoryOperation, withInventoryOperation } from "../inventory/operations";
+import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { LedgerError, voidRecord } from "../ledger";
-import { reportError } from "../telemetry";
+import { routeErrors } from "../http-errors";
 
 /** HTTP status of each ledger error, shared by every record write. */
-export const ledgerErrorStatus: Record<LedgerErrorCode, 400 | 409> = {
-  FUTURE_EFFECTIVE_TIME: 400,
-  REASON_REQUIRED: 400,
-  RECORD_ALREADY_VOID: 409,
-};
-
 function failure(code: RecordErrorCode, error: string): RecordErrorBody {
   return { code, error };
 }
@@ -32,15 +23,9 @@ export function recordRoutes(db: PostgresJsDatabase | undefined) {
     await next();
   });
   if (!db) return routes.all("*", (c) => c.json(failure("RECORDS_UNAVAILABLE", "Stock database is unavailable."), 503));
-  routes.onError((error, c) => {
-    if (error instanceof InventoryOperationConflict) return c.json(failure(error.code, error.message), 409);
-    if (error instanceof RequestError) {
-      return c.json(failure(error.status === 404 ? "NOT_FOUND" : "INVALID_INPUT", error.message), error.status);
-    }
-    if (error instanceof LedgerError) return c.json(failure(error.code, error.message), ledgerErrorStatus[error.code]);
-    reportError(error);
-    return c.json(failure("RECORD_REQUEST_FAILED", "Could not complete the record request."), 500);
-  });
+  routes.onError(routeErrors({
+    failure: failure("RECORD_REQUEST_FAILED", "Could not complete the record request."), codeRequestErrors: true,
+  }));
 
   routes.get("/actors", async (c) => {
     const rows = await db.execute<RecordActorOption>(sql`

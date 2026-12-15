@@ -5,7 +5,7 @@ import { setDrinkHeart } from "../hearts/hearts";
 import { RequestError, readBody, readText, recordId } from "../http-input";
 import { addEmptyReport } from "../reports/reports";
 import { readFridgeDrinks } from "./drinks";
-import { reportError } from "../telemetry";
+import { routeErrors } from "../http-errors";
 
 export function fridgeRoutes(db: PostgresJsDatabase | undefined) {
   const routes = new Hono<ViewerEnv>();
@@ -17,11 +17,7 @@ export function fridgeRoutes(db: PostgresJsDatabase | undefined) {
     await next();
   });
 
-  routes.onError((error, c) => {
-    if (error instanceof RequestError) return c.json({ error: error.message }, error.status);
-    reportError(error);
-    return c.json({ error: "Det gick inte att nå kylen. Försök igen." }, 500);
-  });
+  routes.onError(routeErrors({ failure: { error: "Det gick inte att nå kylen. Försök igen." } }));
 
   routes.get("/fridge", async (c) => {
     const code = c.req.query("barcode");
