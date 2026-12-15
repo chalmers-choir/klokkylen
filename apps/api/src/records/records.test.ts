@@ -175,7 +175,7 @@ integrationTest("the log includes all record kinds and the removed event endpoin
       values (${kind}, now() - interval '1 hour', now(), ${kind === "waste" ? "broken" : null}) returning id`;
     ids.push(rows[0]!.id);
   }
-  const response = await request("/records");
+  const response = await request("/records?limit=500");
   expect(response.status).toBe(200);
   const list = await response.json();
   expect(isRecordList(list)).toBe(true);
@@ -205,7 +205,7 @@ integrationTest("price records display the Oslo effective day independently of w
   expect(filtered.some((record: { id: string }) => record.id === id)).toBe(true);
   expect(new Date(detail.effectiveAt).toISOString()).toBe("2099-06-30T22:00:00.000Z");
   expect(Date.parse(detail.recordedAt)).toBeLessThan(Date.parse(detail.effectiveAt));
-  const listed = await (await request("/records?kind=price")).json();
+  const listed = await (await request("/records?kind=price&limit=500")).json();
   expect(listed.find((record: { id: string }) => record.id === id)).toMatchObject({ effectiveAt: detail.effectiveAt });
 });
 
