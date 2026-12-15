@@ -221,3 +221,24 @@ integrationTest("an outflow beyond the expected fill can be resolved by counting
   expect(resolved.status).toBe(201);
   expect(await resolved.json()).toMatchObject({ bottles: [{ bottleId, differenceMl: 130, remainingMl: 0 }] });
 });
+
+integrationTest("the Svinn, Inköp and count lists page after the last record of each page", async () => {
+  const beer = await register();
+  const times = [minutesAgo(3), minutesAgo(2), minutesAgo(1)];
+  await purchase(beer, 9, 9000, minutesAgo(4));
+  for (const effectiveAt of times) {
+    expect((await save("waste", { effectiveAt, reason: "broken", lines: [{ productId: beer, quantity: 1 }] })).status).toBe(201);
+  }
+
+  for (const path of ["/waste", "/stock-purchases", "/stock-counts"]) {
+    const first: { id: string }[] = await (await request(`${path}?limit=2`)).json();
+    expect(first).toHaveLength(2);
+    const next: { id: string }[] = await (await request(`${path}?limit=2&before=${first[1]!.id}`)).json();
+    const all: { id: string }[] = await (await request(`${path}?limit=500`)).json();
+    expect([...first, ...next].map(({ id }) => id)).toEqual(all.slice(0, 2 + next.length).map(({ id }) => id));
+  }
+  const waste: { effectiveAt: string }[] = await (await request("/waste?limit=500")).json();
+  const ours = waste.map(({ effectiveAt }) => effectiveAt).filter((time) => times.includes(time));
+  expect(ours).toEqual([...times].reverse());
+  expect((await request("/waste?before=not-a-record")).status).toBe(404);
+});

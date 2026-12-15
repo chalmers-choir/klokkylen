@@ -1,9 +1,10 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { StockPurchase, StockPurchaseSummary } from "@klokkylen/contracts/stock-purchases";
 import { purchaseReceiptLines, purchaseReceipts, recordLines, records, suppliers } from "../db/schema";
 import { RequestError } from "../http-input";
 import { recordMovements } from "../ledger";
+import { afterRecord, newestRecordsFirst, type ListPage } from "../records/page";
 
 const summaryFields = {
   id: records.id, status: records.status, effectiveAt: records.effectiveAt, recordedAt: records.recordedAt,
@@ -20,10 +21,10 @@ function serializeSummary({ id, status, effectiveAt, recordedAt, supplierId, sup
   };
 }
 
-export async function listStockPurchases(db: PostgresJsDatabase): Promise<StockPurchaseSummary[]> {
+export async function listStockPurchases(db: PostgresJsDatabase, { limit, before }: ListPage): Promise<StockPurchaseSummary[]> {
   const rows = await db.select(summaryFields).from(records).leftJoin(suppliers, eq(suppliers.id, records.supplierId))
-    .where(eq(records.kind, "stock-purchase"))
-    .orderBy(desc(records.effectiveAt), desc(records.recordedAt), desc(records.id));
+    .where(and(eq(records.kind, "stock-purchase"), afterRecord(before)))
+    .orderBy(...newestRecordsFirst).limit(limit);
   return rows.map(serializeSummary);
 }
 

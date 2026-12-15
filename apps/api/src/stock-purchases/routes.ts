@@ -4,7 +4,7 @@ import {
   stockPurchasePaths, type StockPurchaseErrorBody, type StockPurchaseErrorCode,
 } from "@klokkylen/contracts/stock-purchases";
 import type { ViewerEnv } from "../auth/viewer";
-import { RequestError, readBody, recordId } from "../http-input";
+import { RequestError, readBody, readListPage, recordId } from "../http-input";
 import { InventoryOperationConflict, inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { LedgerError } from "../ledger";
 import { ledgerErrorStatus } from "../records/routes";
@@ -34,7 +34,7 @@ export function stockPurchaseRoutes(db: PostgresJsDatabase | undefined) {
     return c.json(failure("STOCK_PURCHASE_REQUEST_FAILED", "Could not complete the stock purchase request."), 500);
   });
 
-  routes.get("/", async (c) => c.json(await listStockPurchases(db)));
+  routes.get("/", async (c) => c.json(await listStockPurchases(db, readListPage(c))));
 
   routes.get(stockPurchasePaths.detail, async (c) => {
     const id = recordId(c.req.param("id"));

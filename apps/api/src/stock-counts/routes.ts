@@ -2,7 +2,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
 import { stockCountPaths, type StockCountErrorBody, type StockCountErrorCode } from "@klokkylen/contracts/stock-counts";
 import type { ViewerEnv } from "../auth/viewer";
-import { RequestError, readBody, readEventTime, recordId } from "../http-input";
+import { RequestError, readBody, readEventTime, readListPage, recordId } from "../http-input";
 import { InventoryOperationConflict, inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { bottlesAt, LedgerError } from "../ledger";
 import { ledgerErrorStatus } from "../records/routes";
@@ -33,7 +33,7 @@ export function stockCountRoutes(db: PostgresJsDatabase | undefined) {
     return c.json(failure("STOCK_COUNT_REQUEST_FAILED", "Could not complete the stock count request."), 500);
   });
 
-  routes.get("/", async (c) => c.json(await listStockCounts(db)));
+  routes.get("/", async (c) => c.json(await listStockCounts(db, readListPage(c))));
 
   routes.get(stockCountPaths.expected, async (c) => {
     const at = c.req.query("at");

@@ -87,7 +87,7 @@ test.skipIf(!available)("the browser queries and mutations share the live Stock 
       effectiveAt, status: "saved", partial: true,
       items: [{ productId, quantity: 5, note: "Reserv", openingStock: true, unitCostMinor: 900, unknownCost: false }],
     });
-    expect(await queryClient.fetchQuery(stockCountsQuery)).toContainEqual({
+    expect((await queryClient.fetchInfiniteQuery(stockCountsQuery)).pages.flat()).toContainEqual({
       id: saved.id, status: "saved", effectiveAt, recordedAt: saved.recordedAt, partial: true, fromReport: false,
     });
     expect((await queryClient.fetchQuery(expectedStockQuery(undefined))).find(({ id }) => id === productId)?.expectedStock).toBe(5);

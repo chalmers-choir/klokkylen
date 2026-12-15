@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { isJsonObject, isRecordId, parseEventTime, parseText } from "@klokkylen/contracts/http-values";
+import { isJsonObject, isRecordId, listPageSize, maxListPageSize, parseEventTime, parseText } from "@klokkylen/contracts/http-values";
 
 export class RequestError extends Error {
   constructor(message: string, readonly status: 400 | 404 | 409 = 400) {
@@ -23,6 +23,16 @@ export function readObject(value: unknown): Record<string, unknown> {
 export function recordId(value: string) {
   if (!isRecordId(value)) throw new RequestError("Record not found.", 404);
   return value.toLowerCase();
+}
+
+/**
+ * Reads keyset paging from a record list's query: `limit` records (50 by default, at most 500) that come after the
+ * record `before` in newest-first order.
+ */
+export function readListPage(c: Context) {
+  const limit = Math.min(Math.max(Math.trunc(Number(c.req.query("limit") ?? listPageSize)) || listPageSize, 1), maxListPageSize);
+  const before = c.req.query("before");
+  return { limit, before: before === undefined ? undefined : recordId(before) };
 }
 
 export async function readBody(c: Context) {

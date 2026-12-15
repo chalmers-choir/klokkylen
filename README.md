@@ -100,7 +100,7 @@ Work on branch `audit/quality-security-pass`. Tick an item when its commit is pu
 - [x] Require a purchase price for liquor bottles found in a count
 - [x] Separate cookie signing key (`KLOKKYLEN_COOKIE_SECRET`)
 - [x] Generous rate limiting
-- [ ] Cursor paging for the Inköp, count and write-off lists
+- [x] Cursor paging for the Inköp, count and write-off lists
 - [ ] One shared API error handler
 - [x] Missing validation (min level ≤ par level, liquor bottle volume, purchase price bound)
 - [ ] oxlint, pinned dependencies

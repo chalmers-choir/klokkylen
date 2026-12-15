@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import {
   stockPurchasePaths,
   type SaveStockPurchaseBody,
@@ -7,7 +7,7 @@ import {
 import { isStockPurchase, isStockPurchaseList } from "@klokkylen/contracts/stock-purchase-wire";
 import { ApiError, apiRequest } from "~/shared/api";
 import { submitInventoryOperation } from "~/shared/inventory-operation";
-import { pageQueryRefresh } from "~/shared/page-query";
+import { listPagePath, listPaging, pageQueryRefresh } from "~/shared/page-query";
 
 const fallback = "Det gick inte att nå inköpen. Försök igen.";
 
@@ -44,10 +44,11 @@ async function validatedStockPurchase<T>(path: string, check: (value: unknown) =
   return data;
 }
 
-export const stockPurchasesQuery = queryOptions({
-  ...pageQueryRefresh,
+/** Stock purchases, newest first, a page at a time. */
+export const stockPurchasesQuery = infiniteQueryOptions({
+  ...pageQueryRefresh, ...listPaging,
   queryKey: ["stock-purchases"],
-  queryFn: ({ signal }) => validatedStockPurchase("", isStockPurchaseList, { signal }),
+  queryFn: ({ signal, pageParam }) => validatedStockPurchase(listPagePath("", pageParam), isStockPurchaseList, { signal }),
 });
 
 export function stockPurchaseQuery(id: string) {

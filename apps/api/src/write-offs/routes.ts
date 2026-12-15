@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { parseWriteOffBody } from "@klokkylen/contracts/write-off-wire";
 import { writeOffPaths, type WriteOffErrorBody, type WriteOffErrorCode, type WriteOffKind } from "@klokkylen/contracts/write-offs";
 import type { ViewerEnv } from "../auth/viewer";
-import { RequestError, readBody, recordId } from "../http-input";
+import { RequestError, readBody, readListPage, recordId } from "../http-input";
 import { InventoryOperationConflict, inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { LedgerError } from "../ledger";
 import { ledgerErrorStatus } from "../records/routes";
@@ -33,7 +33,7 @@ export function writeOffRoutes(db: PostgresJsDatabase | undefined, kind: WriteOf
     return c.json(failure("WRITE_OFF_REQUEST_FAILED", "Could not complete the request."), 500);
   });
 
-  routes.get("/", async (c) => c.json(await listWriteOffs(db, kind)));
+  routes.get("/", async (c) => c.json(await listWriteOffs(db, kind, readListPage(c))));
 
   routes.get(writeOffPaths.detail, async (c) => {
     const id = recordId(c.req.param("id"));

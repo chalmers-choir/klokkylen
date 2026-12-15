@@ -1,9 +1,10 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { WriteOff, WriteOffKind, WriteOffSummary } from "@klokkylen/contracts/write-offs";
 import { recordLines, records } from "../db/schema";
 import { RequestError } from "../http-input";
 import { recordMovements } from "../ledger";
+import { afterRecord, newestRecordsFirst, type ListPage } from "../records/page";
 
 const summaryFields = {
   id: records.id, kind: records.kind, status: records.status, effectiveAt: records.effectiveAt,
@@ -16,9 +17,9 @@ function serializeSummary({ id, kind, status, effectiveAt, recordedAt, reason }:
   return { id, kind: kind as WriteOffKind, status, effectiveAt: effectiveAt.toISOString(), recordedAt: recordedAt.toISOString(), reason };
 }
 
-export async function listWriteOffs(db: PostgresJsDatabase, kind: WriteOffKind): Promise<WriteOffSummary[]> {
-  const rows = await db.select(summaryFields).from(records).where(eq(records.kind, kind))
-    .orderBy(desc(records.effectiveAt), desc(records.recordedAt), desc(records.id));
+export async function listWriteOffs(db: PostgresJsDatabase, kind: WriteOffKind, { limit, before }: ListPage): Promise<WriteOffSummary[]> {
+  const rows = await db.select(summaryFields).from(records).where(and(eq(records.kind, kind), afterRecord(before)))
+    .orderBy(...newestRecordsFirst).limit(limit);
   return rows.map(serializeSummary);
 }
 

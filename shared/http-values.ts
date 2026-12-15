@@ -1,3 +1,7 @@
+/** Records per page in the record lists, which page by `?limit=&before=<id of the last record shown>`. */
+export const listPageSize = 50;
+export const maxListPageSize = 500;
+
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function isRecordId(value: unknown): value is string {

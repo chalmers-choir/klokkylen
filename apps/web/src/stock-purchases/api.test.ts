@@ -85,7 +85,7 @@ test.skipIf(!available)("a receipt saved from the browser lists, reads back and 
       movements: [{ productId, quantity: 6, balanceBefore: 0, balanceAfter: 6 }],
     });
     expect(await queryClient.fetchQuery({ ...stockPurchaseQuery(receipt.id), staleTime: 0 })).toEqual(receipt);
-    expect(await queryClient.fetchQuery(stockPurchasesQuery)).toContainEqual({
+    expect((await queryClient.fetchInfiniteQuery(stockPurchasesQuery)).pages.flat()).toContainEqual({
       id: receipt.id, status: "saved", effectiveAt, recordedAt: receipt.recordedAt, supplier: null,
     });
     expect((await queryClient.fetchQuery(fridgeQuery)).find(({ id }) => id === productId)).toMatchObject({ availability: "In stock" });

@@ -8,7 +8,7 @@ import {
 } from "@klokkylen/contracts/ledger";
 import { parseVoidRecordBody } from "@klokkylen/contracts/ledger-wire";
 import type { ViewerEnv } from "../auth/viewer";
-import { RequestError, readBody, recordId } from "../http-input";
+import { RequestError, readBody, readListPage, recordId } from "../http-input";
 import { InventoryOperationConflict, inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { LedgerError, voidRecord } from "../ledger";
 import { reportError } from "../telemetry";
@@ -63,10 +63,8 @@ export function recordRoutes(db: PostgresJsDatabase | undefined) {
     const from = c.req.query("from");
     const through = c.req.query("through");
     const q = c.req.query("q")?.replaceAll("\0", "").trim().slice(0, 100);
-    const limit = Math.min(Math.max(Number(c.req.query("limit") ?? 50) || 50, 1), 500);
     // Keyset paging: the next page starts after the record the previous page ended with.
-    const before = c.req.query("before");
-    const cursor = before === undefined ? undefined : recordId(before);
+    const { limit, before: cursor } = readListPage(c);
     if (kinds.some((kind) => !(recordKinds as readonly string[]).includes(kind))) throw new RequestError("Invalid record kind.");
     if (status && status !== "saved" && status !== "void") throw new RequestError("Invalid record status.");
     if (!range) throw new RequestError("Invalid range.");

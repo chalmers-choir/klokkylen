@@ -3,7 +3,7 @@ import { recordPaths, type RecordErrorCode, type VoidRecordBody } from "@klokkyl
 import { isRecordActorList, isRecordDetail, isRecordList, isVoidedRecord } from "@klokkylen/contracts/ledger-wire";
 import { ApiError, apiRequest } from "~/shared/api";
 import { submitInventoryOperation } from "~/shared/inventory-operation";
-import { pageQueryRefresh } from "~/shared/page-query";
+import { listPagePath, listPaging, pageQueryRefresh } from "~/shared/page-query";
 import type { RecordLogFilters } from "./search";
 
 const fallback = "Det gick inte att makulera. Försök igen.";
@@ -48,11 +48,8 @@ async function readRecord<T>(path: string, check: (value: unknown) => value is T
   return data;
 }
 
-export const recordsPageSize = 50;
-
 function recordsPath(filters: RecordLogFilters, before: string | undefined) {
-  const params = new URLSearchParams({ limit: String(recordsPageSize) });
-  if (before) params.set("before", before);
+  const params = new URLSearchParams();
   const add = (name: string, values: readonly string[] | string | undefined) => {
     for (const value of typeof values === "string" ? [values] : values ?? []) params.append(name, value);
   };
@@ -60,16 +57,14 @@ function recordsPath(filters: RecordLogFilters, before: string | undefined) {
   add("product", filters.products); add("tag", filters.tags); add("range", filters.range);
   add("from", filters.from); add("through", filters.through);
   if (filters.liquor) params.set("liquor", "1");
-  return `${recordPaths.base}?${params}`;
+  return listPagePath(recordPaths.base, before, params);
 }
 
 /** The record log, a page at a time. Each page after the first continues after the last record of the one before. */
 export function recordsQuery(filters: RecordLogFilters) {
   return infiniteQueryOptions({
-    ...pageQueryRefresh, queryKey: ["records", filters], placeholderData: keepPreviousData,
-    initialPageParam: undefined as string | undefined,
+    ...pageQueryRefresh, ...listPaging, queryKey: ["records", filters], placeholderData: keepPreviousData,
     queryFn: ({ signal, pageParam }) => readRecord(recordsPath(filters, pageParam), isRecordList, signal),
-    getNextPageParam: (page) => page.length === recordsPageSize ? page.at(-1)?.id : undefined,
   });
 }
 export const recordActorsQuery = queryOptions({
