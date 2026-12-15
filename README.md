@@ -72,7 +72,9 @@ The stock purchase rename requires a coordinated deployment. Pause traffic, appl
 
 ### Request logs and database settings
 
-Collect the API's JSON logs from stdout. Each response returns an `X-Request-ID` that matches the log entry with the HTTP status, registered route pattern and duration. Use the same ID to correlate database readiness and Hub sign-in or recheck outcomes. Monitor 5xx responses, latency, `/api/health` returning 503, and repeating Hub failures. Logs exclude request URLs, headers, bodies, exception messages and database parameters.
+Collect the API's JSON logs from stdout. Each response returns an `X-Request-ID` that matches the log entry with the HTTP status, registered route pattern and duration. Use the same ID to correlate database readiness and Hub sign-in or recheck outcomes. Monitor 5xx responses, latency, `/api/health` returning 503, and repeating Hub failures. Each unexpected 500 also logs an `unexpected-error` event with the same request ID, the error class and, for PostgreSQL errors, the SQLSTATE. Logs exclude request URLs, headers, bodies, exception messages and database parameters.
+
+The API refuses state-changing requests that the browser marks as cross-site (`Sec-Fetch-Site`) or that carry a foreign `Origin`, and request bodies over 1 MiB. If a reverse proxy rewrites `Host`, set `KLOKKYLEN_ORIGIN` to the public origin so older browsers that send only `Origin` are still accepted. Serve the web build with the security headers listed in `vercel.json`.
 
 The default PostgreSQL pool allows two connections per API process, with a 5-second connection timeout and 20-second idle timeout. Set `KLOKKYLEN_DB_POOL_MAX`, `KLOKKYLEN_DB_CONNECT_TIMEOUT_SECONDS` and `KLOKKYLEN_DB_IDLE_TIMEOUT_SECONDS` for the deployed process count and the database connection budget. Reserve capacity for migration and backup jobs. On hosts that accept PostgreSQL startup settings, `KLOKKYLEN_DB_STATEMENT_TIMEOUT_MS` also caps each statement. Verify pool limits and long-running queries on the chosen host before release.
 

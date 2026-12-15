@@ -11,6 +11,7 @@ import { ledgerErrorStatus } from "../records/routes";
 import { readStockPurchaseBody } from "./input";
 import { listStockPurchases, stockPurchaseDetails } from "./queries";
 import { saveStockPurchase } from "./save";
+import { reportError } from "../telemetry";
 
 function failure(code: StockPurchaseErrorCode, error: string): StockPurchaseErrorBody {
   return { code, error };
@@ -29,6 +30,7 @@ export function stockPurchaseRoutes(db: PostgresJsDatabase | undefined) {
       return c.json(failure(error.status === 404 ? "NOT_FOUND" : "INVALID_INPUT", error.message), error.status);
     }
     if (error instanceof LedgerError) return c.json(failure(error.code, error.message), ledgerErrorStatus[error.code]);
+    reportError(error);
     return c.json(failure("STOCK_PURCHASE_REQUEST_FAILED", "Could not complete the stock purchase request."), 500);
   });
 

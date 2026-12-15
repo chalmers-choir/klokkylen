@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { readHistoryRange } from "@klokkylen/contracts/history";
 import { RequestError } from "../http-input";
 import { inventoryHistory } from "./inventory";
+import { reportError } from "../telemetry";
 
 function rangeFrom(value = "30") {
   const range = readHistoryRange(value);
@@ -20,6 +21,7 @@ export function historyRoutes(db: PostgresJsDatabase | undefined) {
   });
   routes.onError((error, c) => {
     if (error instanceof RequestError) return c.json({ error: error.message }, error.status);
+    reportError(error);
     return c.json({ error: "Could not load inventory history." }, 500);
   });
   return routes;

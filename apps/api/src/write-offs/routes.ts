@@ -9,6 +9,7 @@ import { LedgerError } from "../ledger";
 import { ledgerErrorStatus } from "../records/routes";
 import { listWriteOffs, writeOffDetails } from "./queries";
 import { saveWriteOff } from "./save";
+import { reportError } from "../telemetry";
 
 function failure(code: WriteOffErrorCode, error: string): WriteOffErrorBody {
   return { code, error };
@@ -28,6 +29,7 @@ export function writeOffRoutes(db: PostgresJsDatabase | undefined, kind: WriteOf
       return c.json(failure(error.status === 404 ? "NOT_FOUND" : "INVALID_INPUT", error.message), error.status);
     }
     if (error instanceof LedgerError) return c.json(failure(error.code, error.message), ledgerErrorStatus[error.code]);
+    reportError(error);
     return c.json(failure("WRITE_OFF_REQUEST_FAILED", "Could not complete the request."), 500);
   });
 

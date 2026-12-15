@@ -6,6 +6,7 @@ import { signInRequired, type ViewerEnv } from "../auth/viewer";
 import { drinkWishes, wishGroups } from "../db/schema";
 import { RequestError, readBody, recordId } from "../http-input";
 import { activeWishes } from "./queries";
+import { reportError } from "../telemetry";
 
 export function wishRoutes(db: PostgresJsDatabase | undefined) {
   const routes = new Hono<ViewerEnv>();
@@ -18,6 +19,7 @@ export function wishRoutes(db: PostgresJsDatabase | undefined) {
   });
   routes.onError((error, c) => {
     if (error instanceof RequestError) return c.json({ error: error.message }, error.status);
+    reportError(error);
     return c.json({ error: "Det gick inte att hantera önskemålet." }, 500);
   });
 

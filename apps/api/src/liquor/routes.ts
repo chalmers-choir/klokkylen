@@ -11,6 +11,7 @@ import type { InventoryTransaction } from "../inventory/transaction";
 import { bottleRemainingAt, LedgerError, post, recordTimes } from "../ledger";
 import { ledgerErrorStatus } from "../records/routes";
 import { bottleProduct, isLiquorProduct, listLiquor, liquorBottle, productLiquorBottles } from "./queries";
+import { reportError } from "../telemetry";
 
 /** A bottle that can't take the action, such as Töm on a bottle that is already empty. */
 class BottleConflict extends Error {
@@ -60,6 +61,7 @@ export function liquorRoutes(db: PostgresJsDatabase | undefined) {
     }
     if (error instanceof BottleConflict) return c.json(failure(error.code, error.message), 409);
     if (error instanceof LedgerError) return c.json(failure(error.code, error.message), ledgerErrorStatus[error.code]);
+    reportError(error);
     return c.json(failure("LIQUOR_REQUEST_FAILED", "Could not complete the liquor request."), 500);
   });
 

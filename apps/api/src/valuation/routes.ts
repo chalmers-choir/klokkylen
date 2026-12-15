@@ -2,6 +2,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
 import { RequestError, readEventTime } from "../http-input";
 import { valuationAt } from "./queries";
+import { reportError } from "../telemetry";
 
 export function valuationRoutes(db: PostgresJsDatabase | undefined) {
   const routes = new Hono();
@@ -14,6 +15,7 @@ export function valuationRoutes(db: PostgresJsDatabase | undefined) {
   });
   routes.onError((error, c) => {
     if (error instanceof RequestError) return c.json({ error: error.message }, error.status);
+    reportError(error);
     return c.json({ error: "Could not calculate inventory valuation." }, 500);
   });
   return routes;

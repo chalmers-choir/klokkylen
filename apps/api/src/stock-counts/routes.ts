@@ -9,6 +9,7 @@ import { ledgerErrorStatus } from "../records/routes";
 import { readStockCountBody } from "./input";
 import { expectedStock, listStockCounts, stockCountDetails } from "./queries";
 import { saveStockCount, ZeroCheckRequired } from "./save";
+import { reportError } from "../telemetry";
 
 function failure(code: StockCountErrorCode, error: string): StockCountErrorBody {
   return { code, error };
@@ -28,6 +29,7 @@ export function stockCountRoutes(db: PostgresJsDatabase | undefined) {
     }
     if (error instanceof LedgerError) return c.json(failure(error.code, error.message), ledgerErrorStatus[error.code]);
     if (error instanceof ZeroCheckRequired) return c.json(failure(error.code, error.message), 409);
+    reportError(error);
     return c.json(failure("STOCK_COUNT_REQUEST_FAILED", "Could not complete the stock count request."), 500);
   });
 

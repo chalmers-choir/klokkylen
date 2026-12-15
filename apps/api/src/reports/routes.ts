@@ -9,6 +9,7 @@ import { InventoryOperationConflict, inventoryOperation, withInventoryOperation 
 import { readObservation } from "../stock-counts/input";
 import { pendingReport } from "./reports";
 import { resolveEmptyReport } from "./resolve";
+import { reportError } from "../telemetry";
 
 export function reportRoutes(db: PostgresJsDatabase | undefined) {
   const routes = new Hono<ViewerEnv>();
@@ -23,6 +24,7 @@ export function reportRoutes(db: PostgresJsDatabase | undefined) {
       code: error.code, error: "Sparförsöket matchar en tidigare begäran. Ladda om rapporterna och försök igen.",
     }, 409);
     if (error instanceof RequestError) return c.json({ error: error.message }, error.status);
+    reportError(error);
     return c.json({ error: "Det gick inte att hantera rapporten." }, 500);
   });
 
