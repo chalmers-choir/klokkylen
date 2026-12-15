@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import {
   ChevronRight, ClipboardCheck, GlassWater, Gift, PackageOpen, Receipt, ShoppingCart, Tag, Trash2, type LucideIcon,
@@ -28,7 +28,7 @@ import { StockPurchaseDetails } from "~/stock-purchases/stock-purchase-details";
 import { StockPurchaseForm } from "~/stock-purchases/stock-purchase-form";
 import { WriteOffDetails } from "~/write-offs/write-off-details";
 import { WriteOffForm, type WriteOffPrefill } from "~/write-offs/write-off-form";
-import { recordQuery, recordsPageSize, recordsQuery, voidRecord } from "./api";
+import { recordQuery, recordsQuery, voidRecord } from "./api";
 import { Facts, MovementList, SectionHeading, Time, VoidedNotice } from "./detail-ui";
 import { RecordFilters } from "./record-date-filter";
 import { filtersOf, isFiltered, type RecordLogFilters, type StockRecordsSearch } from "./search";
@@ -73,13 +73,11 @@ export function RecordsPage() {
   const { draft, liquorBarcode, record } = search;
   const filters = filtersOf(search);
   const filtered = isFiltered(filters);
-  const filterKey = JSON.stringify(filters);
-  const [limit, setLimit] = useState({ key: filterKey, count: recordsPageSize });
-  const count = limit.key === filterKey ? limit.count : recordsPageSize;
   const [filterReset, setFilterReset] = useState(0);
   const [selected, setSelected] = useState<string | null>(record?.id ?? null);
   const [writeOffRedo, setWriteOffRedo] = useState<{ kind: WriteOffKind; prefill: WriteOffPrefill }>();
-  const records = useQuery(recordsQuery(filters, count));
+  const records = useInfiniteQuery(recordsQuery(filters));
+  const items = records.data?.pages.flat();
   const products = useQuery(productsQuery);
   const close = () => { void navigate({ search: (previous) => filtersOf(previous), replace: true, resetScroll: false }); };
   function changeFilters(patch: Partial<RecordLogFilters>) {
@@ -90,8 +88,7 @@ export function RecordsPage() {
     void navigate({ search: (previous) => ({ ...filtersOf(previous), draft }), replace: true, resetScroll: false });
   }
   const creation = draft ?? (liquorBarcode ? "stock-purchase" : undefined);
-  const days = records.data ? byDay(records.data) : [];
-  const mayHaveMore = records.data !== undefined && records.data.length >= count;
+  const days = items ? byDay(items) : [];
   return <section className="grid gap-4" aria-labelledby="records-title">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 id="records-title">Händelser</h1>
@@ -107,7 +104,7 @@ export function RecordsPage() {
       <Button variant="link" className="w-fit px-0" onClick={() => void records.refetch()}>Försök igen</Button>
     </Alert>}
     {records.isPending && <p role="status" className="text-sm text-muted-foreground">Läser in händelser…</p>}
-    {records.data?.length === 0 && <p role="status" className="rounded-xl border bg-card p-6 text-sm">
+    {items?.length === 0 && <p role="status" className="rounded-xl border bg-card p-6 text-sm">
       {filtered ? "Inga händelser matchar filtren." : "Inga händelser har registrerats."}
     </p>}
     <div className={records.isPlaceholderData ? "grid gap-5 opacity-60" : "grid gap-5"} aria-busy={records.isPlaceholderData}>
@@ -118,8 +115,11 @@ export function RecordsPage() {
         </ul>
       </section>)}
     </div>
-    {mayHaveMore && <Button variant="outline" className="h-11 justify-self-center" disabled={records.isPlaceholderData}
-      onClick={() => setLimit({ key: filterKey, count: count + recordsPageSize })}>Visa fler händelser</Button>}
+    {records.hasNextPage && <Button variant="outline" className="h-11 justify-self-center"
+      disabled={records.isPlaceholderData || records.isFetchingNextPage}
+      onClick={() => void records.fetchNextPage()}>
+      {records.isFetchingNextPage ? "Läser in fler händelser…" : "Visa fler händelser"}
+    </Button>}
     {selected && <RecordDetails key={selected} id={selected} catalogue={products.data}
       onRedo={redo}
       onRedoWriteOff={(kind, prefill) => { setSelected(null); setWriteOffRedo({ kind, prefill }); }}

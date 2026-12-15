@@ -11,6 +11,7 @@ import type { ViewerEnv } from "../auth/viewer";
 import { RequestError, readBody, recordId } from "../http-input";
 import { InventoryOperationConflict, inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { LedgerError, voidRecord } from "../ledger";
+import { reportError } from "../telemetry";
 
 /** HTTP status of each ledger error, shared by every record write. */
 export const ledgerErrorStatus: Record<LedgerErrorCode, 400 | 409> = {
@@ -37,6 +38,7 @@ export function recordRoutes(db: PostgresJsDatabase | undefined) {
       return c.json(failure(error.status === 404 ? "NOT_FOUND" : "INVALID_INPUT", error.message), error.status);
     }
     if (error instanceof LedgerError) return c.json(failure(error.code, error.message), ledgerErrorStatus[error.code]);
+    reportError(error);
     return c.json(failure("RECORD_REQUEST_FAILED", "Could not complete the record request."), 500);
   });
 
@@ -62,6 +64,9 @@ export function recordRoutes(db: PostgresJsDatabase | undefined) {
     const through = c.req.query("through");
     const q = c.req.query("q")?.replaceAll("\0", "").trim().slice(0, 100);
     const limit = Math.min(Math.max(Number(c.req.query("limit") ?? 50) || 50, 1), 500);
+    // Keyset paging: the next page starts after the record the previous page ended with.
+    const before = c.req.query("before");
+    const cursor = before === undefined ? undefined : recordId(before);
     if (kinds.some((kind) => !(recordKinds as readonly string[]).includes(kind))) throw new RequestError("Invalid record kind.");
     if (status && status !== "saved" && status !== "void") throw new RequestError("Invalid record status.");
     if (!range) throw new RequestError("Invalid range.");
@@ -95,6 +100,9 @@ export function recordRoutes(db: PostgresJsDatabase | undefined) {
       where true
         ${kinds.length ? sql`and r.kind::text = any(${list(kinds, "text")})` : sql``}
         ${status ? sql`and r.status::text = ${status}` : sql``}
+        ${cursor ? sql`and (r.effective_at, r.recorded_at, r.id) < (
+          select cursor.effective_at, cursor.recorded_at, cursor.id from klokkylen.records cursor where cursor.id = ${cursor}::uuid
+        )` : sql``}
         ${hours ? sql`and r.effective_at >= statement_timestamp() - ${hours} * interval '1 hour'` : sql``}
         ${from ? sql`and r.effective_at >= (${from}::date::timestamp at time zone 'Europe/Oslo')` : sql``}
         ${through ? sql`and r.effective_at < ((${through}::date + 1)::timestamp at time zone 'Europe/Oslo')` : sql``}
