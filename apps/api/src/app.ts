@@ -25,7 +25,7 @@ import { writeOffRoutes } from "./write-offs/routes";
 import { createAccess } from "./auth";
 import { requireAccess, type ResolveViewer, type ViewerEnv } from "./auth/viewer";
 import { openDatabase } from "./db/connection";
-import { apiSecurityHeaders, limitRequestBodies, rejectCrossSiteWrites } from "./http-security";
+import { apiSecurityHeaders, limitRequestBodies, limitRequestRates, rejectCrossSiteWrites, type RateLimits } from "./http-security";
 import { observeRequests, reportError, signal, type Observe } from "./telemetry";
 
 export type AppOptions = {
@@ -35,15 +35,17 @@ export type AppOptions = {
   /** Sign-in, renewal, session and sign-out routes. They don't require a session. */
   authRoutes?: Hono;
   observe?: Observe;
+  /** Per-client request limits; generous by default. */
+  rateLimits?: RateLimits;
 };
 
 export function createApp(
-  client: ReturnType<typeof postgres> | undefined, { resolveViewer, authRoutes, observe, trustedOrigins }: AppOptions,
+  client: ReturnType<typeof postgres> | undefined, { resolveViewer, authRoutes, observe, trustedOrigins, rateLimits }: AppOptions,
 ) {
   const db = client ? drizzle({ client }) : undefined;
   const app = new Hono<ViewerEnv>().basePath("/api");
   if (observe) app.use("*", observeRequests(observe));
-  app.use("*", apiSecurityHeaders(), rejectCrossSiteWrites(trustedOrigins), limitRequestBodies());
+  app.use("*", apiSecurityHeaders(), limitRequestRates(rateLimits), rejectCrossSiteWrites(trustedOrigins), limitRequestBodies());
   app.onError((error, c) => {
     reportError(error);
     return c.json({ error: "The request could not be completed." }, 500);

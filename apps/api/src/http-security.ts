@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
@@ -45,4 +46,61 @@ export function apiSecurityHeaders(): MiddlewareHandler {
     // A route that sets one of these headers itself keeps its own value.
     overwrite: false,
   });
+}
+
+export type RateLimits = {
+  /** Requests a client may send in one window. */
+  requests: number;
+  /** State-changing requests a client may send in one window. */
+  writes: number;
+  windowMs: number;
+};
+
+/** Far above what a person at the fridge or an admin doing a count sends; only runaway scripts and floods reach it. */
+export const generousRateLimits: RateLimits = { requests: 1200, writes: 240, windowMs: 60_000 };
+
+const maxTrackedClients = 10_000;
+
+/**
+ * Counts requests per client in fixed windows and answers 429 with Retry-After past the limit. A client is its session
+ * cookie when it has one, otherwise its address. The counts live in this server instance, so each instance enforces the
+ * limit on its own: this stops floods, not a determined distributed attacker.
+ */
+export function limitRequestRates(limits: RateLimits = generousRateLimits, now = Date.now): MiddlewareHandler {
+  const windows = new Map<string, { startedAt: number; requests: number; writes: number }>();
+  return async (c, next) => {
+    const at = now();
+    const key = clientKey(c.req.raw.headers);
+    let window = windows.get(key);
+    if (!window || at - window.startedAt >= limits.windowMs) {
+      if (!window && windows.size >= maxTrackedClients) forgetEndedWindows(windows, at, limits.windowMs);
+      window = { startedAt: at, requests: 0, writes: 0 };
+      windows.set(key, window);
+    }
+    const writing = !safeMethods.has(c.req.method);
+    window.requests += 1;
+    if (writing) window.writes += 1;
+    if (window.requests > limits.requests || (writing && window.writes > limits.writes)) {
+      c.header("Retry-After", String(Math.max(1, Math.ceil((window.startedAt + limits.windowMs - at) / 1000))));
+      return c.json({ code: "RATE_LIMITED", error: "För många förfrågningar. Vänta en stund och försök igen." }, 429);
+    }
+    return next();
+  };
+}
+
+function forgetEndedWindows(windows: Map<string, { startedAt: number }>, at: number, windowMs: number) {
+  for (const [key, window] of windows) if (at - window.startedAt >= windowMs) windows.delete(key);
+  // Every tracked client is active: drop the oldest rather than grow without bound.
+  for (const key of windows.keys()) {
+    if (windows.size < maxTrackedClients) break;
+    windows.delete(key);
+  }
+}
+
+function clientKey(headers: Headers) {
+  const session = /(?:^|;\s*)(?:__Host-)?klokkylen_session=([^;]+)/.exec(headers.get("cookie") ?? "")?.[1];
+  if (session) return `session:${createHash("sha256").update(session).digest("base64url")}`;
+  // Vercel sets the client's address as the first X-Forwarded-For entry.
+  const address = headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip");
+  return `address:${address ?? "unknown"}`;
 }

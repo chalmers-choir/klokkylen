@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
+import { Hono } from "hono";
 import { createApp } from "./app";
 import { authRoutes } from "./auth/routes";
-import { maxRequestBytes } from "./http-security";
+import { limitRequestRates, maxRequestBytes } from "./http-security";
 
 function app() {
   return createApp(undefined, {
@@ -56,4 +57,28 @@ test("sends security headers and keeps route-specific ones", async () => {
   expect(response.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
   expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
   expect(response.headers.get("Cache-Control")).toBe("no-store");
+});
+
+test("answers 429 with Retry-After once a client passes its limits, per client and per window", async () => {
+  let now = 0;
+  const limited = new Hono().use("*", limitRequestRates({ requests: 4, writes: 2, windowMs: 60_000 }, () => now));
+  limited.all("*", (c) => c.body(null, 204));
+  const send = (headers: Record<string, string>, method = "GET") => limited.request("/", { method, headers });
+  const alice = { cookie: "__Host-klokkylen_session=alice" };
+
+  expect((await send(alice, "POST")).status).toBe(204);
+  expect((await send(alice, "POST")).status).toBe(204);
+  now = 15_000;
+  const third = await send(alice, "POST");
+  expect(third.status).toBe(429);
+  expect(third.headers.get("Retry-After")).toBe("45");
+  expect(await third.json()).toMatchObject({ code: "RATE_LIMITED" });
+  expect((await send(alice)).status).toBe(204);
+  expect((await send(alice)).status).toBe(429);
+
+  // Other sessions and addresses count on their own, and a new window starts afresh.
+  expect((await send({ cookie: "klokkylen_session=bob" }, "POST")).status).toBe(204);
+  expect((await send({ "x-forwarded-for": "203.0.113.9, 10.0.0.1" }, "POST")).status).toBe(204);
+  now = 60_000;
+  expect((await send(alice, "POST")).status).toBe(204);
 });
