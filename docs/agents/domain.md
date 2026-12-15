@@ -36,7 +36,7 @@ Point `CATALOGUE_TEST_DATABASE_URL` at a disposable PostgreSQL database for the 
 | Route | [Hono route mounts](../../apps/api/src/app.ts), the feature's `routes.ts` or [TanStack Router files](../../apps/web/src/routes) | `bun test apps/api/src/auth/access.test.ts apps/web/src/stock-counts apps/web/src/stock-purchases` |
 | Migration | [Drizzle schema](../../apps/api/src/db/schema.ts) and [migrations](../../apps/api/drizzle). Generate with `bun run db:generate --name=<name>`. | `bun run check:generated && bun run db:migrate && bun run test:db apps/api/src` with `DATABASE_URL` also pointing at the disposable database |
 
-Use `@klokkylen/contracts/<feature>` across workspaces. Use short relative imports within a feature and `~/` for intentional dependencies between web features. Keep URLs, query options and mutations with the feature that uses them. Follow the surrounding TypeScript style for edits and run `bun run typecheck` and `git diff --check` before handoff. Match Swedish UI terms to the glossary.
+Use `@klokkylen/contracts/<feature>` across workspaces. Use short relative imports within a feature and `~/` for intentional dependencies between web features. Keep URLs, query options and mutations with the feature that uses them. Follow the surrounding TypeScript style for edits and run `bun run typecheck`, `bun run lint` and `git diff --check` before handoff. Match Swedish UI terms to the glossary.
 
 The Drizzle check regenerates against a temporary copy of the migrations. TanStack Router generates the route tree from `apps/web/src/routes` during dev, build, and type checking. Commit the regenerated `apps/web/src/routeTree.gen.ts` with route changes. The web workflow checks it for drift.
 

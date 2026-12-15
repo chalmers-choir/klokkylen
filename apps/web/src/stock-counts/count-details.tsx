@@ -61,9 +61,8 @@ function VoidStockCount({ count, redo, onClose, onVoided }: {
  * resolution included, can be voided, optionally opening the count form prefilled with it; a voided one stays
  * visible, struck through.
  */
-export function CountDetails({ id, inline, onRedo }: {
+export function CountDetails({ id, onRedo }: {
   id: string;
-  inline?: boolean;
   /** Opens the count form, which picks up the prefilled values kept on the device. Without it the details are read-only. */
   onRedo?: () => void;
 }) {

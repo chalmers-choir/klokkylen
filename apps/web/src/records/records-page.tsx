@@ -34,7 +34,6 @@ import { RecordFilters } from "./record-date-filter";
 import { filtersOf, isFiltered, type RecordLogFilters, type StockRecordsSearch } from "./search";
 
 const route = getRouteApi("/admin/records");
-const labels = recordKindLabels;
 const icons: Record<RecordKind, LucideIcon> = {
   "stock-purchase": ShoppingCart, "stock-count": ClipboardCheck, waste: Trash2, representation: Gift,
   "bottle-opening": PackageOpen, "bottle-emptying": GlassWater, price: Tag, sale: Receipt,
@@ -204,9 +203,9 @@ function RecordDetails({ id, catalogue, onRedo, onRedoWriteOff, onClose }: {
       <Button variant="link" className="w-fit px-0" onClick={() => void detail.refetch()}>Försök igen</Button>
     </Alert>}
     {item && <div className="grid gap-4 text-sm">
-      {item.kind === "stock-count" && <CountDetails id={id} inline onRedo={() => onRedo("count")} />}
+      {item.kind === "stock-count" && <CountDetails id={id} onRedo={() => onRedo("count")} />}
       {item.kind === "stock-purchase" && (catalogue
-        ? <StockPurchaseDetails id={id} catalogue={catalogue} inline onRedo={() => onRedo("stock-purchase")} />
+        ? <StockPurchaseDetails id={id} catalogue={catalogue} onRedo={() => onRedo("stock-purchase")} />
         : <p role="status">Läser in produktkatalogen…</p>)}
       {writeOffKind && (catalogue
         ? <WriteOffDetails kind={writeOffKind} id={id} catalogue={catalogue} onRedo={(prefill) => onRedoWriteOff(writeOffKind, prefill)} />

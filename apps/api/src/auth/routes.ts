@@ -10,6 +10,7 @@ const transactionAgeSeconds = 600;
 /** A same-origin path to return to after sign-in. Anything else returns to the fridge. */
 export function localPath(value: string | undefined) {
   // Browsers drop tabs and newlines from a Location header, so `/\t/evil.test` would become `//evil.test`.
+  // oxlint-disable-next-line no-control-regex -- control characters are exactly what this refuses.
   return value && /^\/(?![/\\])[^\0-\x1f\x7f\\]*$/.test(value) ? value : "/";
 }
 

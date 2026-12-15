@@ -103,7 +103,7 @@ Work on branch `audit/quality-security-pass`. Tick an item when its commit is pu
 - [x] Cursor paging for the Inköp, count and write-off lists
 - [x] One shared API error handler
 - [x] Missing validation (min level ≤ par level, liquor bottle volume, purchase price bound)
-- [ ] oxlint, pinned dependencies
+- [x] oxlint, pinned dependencies
 - [ ] Icons, favicon and web app manifest
 - [ ] Dark mode
 - [ ] GitHub issues for the remaining features
