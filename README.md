@@ -85,3 +85,26 @@ Expired sessions are rejected immediately and pruned at sign-in. Schedule `bun r
 Session rows contain a local token digest and the current Hub access token. Use encrypted, access-controlled backups and restrict backup and restore access to the designated CSK operators. Exclude session contents from logical backups with `pg_dump --exclude-table-data=klokkylen.sessions`. After restoring a backup that may include sessions, run `TRUNCATE TABLE klokkylen.sessions` on the restored database before admitting traffic. Keep `klokkylen.accounts` so audit actor references survive. Verify an old cookie receives `401` from `/api/auth/session`, then sign in again and verify the appropriate role.
 
 Sessions from a different issuer are rejected as soon as the API uses the new issuer configuration. During an issuer cutover, clear `klokkylen.sessions` before admitting traffic and verify sign-in with the new Hub configuration.
+
+## Quality pass checklist
+
+Work on branch `audit/quality-security-pass`. Tick an item when its commit is pushed. Verify with `bun run typecheck`, `bun run lint`, and `CATALOGUE_TEST_DATABASE_URL=… bun run test:db` on a freshly migrated disposable database.
+
+- [x] Security headers, cross-site write checks, body limit, error logging
+- [x] Cursor paging for Händelser
+- [x] Clear device drafts between accounts
+- [x] Confirm empty reports
+- [x] Swedish catalogue errors
+- [x] Database tests in CI
+- [ ] Require a purchase price; value uncosted stock at the next known purchase price
+- [ ] Require a purchase price for liquor bottles found in a count
+- [ ] Separate cookie signing key (`KLOKKYLEN_COOKIE_SECRET`)
+- [ ] Generous rate limiting
+- [ ] Cursor paging for the Inköp, count and write-off lists
+- [ ] One shared API error handler
+- [ ] Missing validation (min level ≤ par level, purchase price bound)
+- [ ] oxlint, pinned dependencies
+- [ ] Icons, favicon and web app manifest
+- [ ] Dark mode
+- [ ] GitHub issues for the remaining features
+- [ ] PR merged to main
