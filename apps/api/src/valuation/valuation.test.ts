@@ -15,6 +15,13 @@ const app = createApp(client, signedInAsAdmin);
 const integrationTest = test.skipIf(!client);
 afterAll(async () => client?.end());
 
+
+/** A product saved before purchase prices were required, so stock counted without a cost has none. */
+async function withoutPurchasePrice(productId: string) {
+  await client!`update klokkylen.products set purchase_price_minor = null where id = ${productId}`;
+  return productId;
+}
+
 async function post(path: string, body: object) {
   const response = await app.request("/api" + path, {
     method: "POST",
@@ -45,7 +52,7 @@ async function emptyBottle(productId: string, effectiveAt: string) {
 
 function register(amountMinor: number, kind: "unit" | "liquor" = "unit") {
   return post("/products", {
-    name: "Valuation test " + crypto.randomUUID(), kind, barcodes: [],
+    name: "Valuation test " + crypto.randomUUID(), kind, barcodes: [], purchasePriceMinor: 1000,
     ...(kind === "unit" ? { container: "can", shelf: "beer" } : { volumeMl: 700, alcoholByVolume: 40 }),
     ...(kind === "unit" && { initialPrice: { amountMinor, effectiveDate: "2001-01-01" } }),
   });
@@ -66,7 +73,7 @@ test("valuation reports an unavailable stock database", async () => {
 integrationTest("values remaining liquor at bottle cost and its configured price per shot", async () => {
   const before = await valuation();
   const liquor = await post("/products", {
-    name: "Half bottle " + crypto.randomUUID(), kind: "liquor", barcodes: [], volumeMl: 700,
+    name: "Half bottle " + crypto.randomUUID(), kind: "liquor", barcodes: [], purchasePriceMinor: 1000, volumeMl: 700,
     alcoholByVolume: 40, pourMl: 50, initialPrice: { amountMinor: 3000, effectiveDate: "2001-01-01" },
   });
   await buyBottles(liquor, new Date(Date.now() - 120_000).toISOString(), 1, 14000);
@@ -105,8 +112,8 @@ integrationTest("values past stock using net costs, and effective selling prices
   const arrivalBaseline = await valuation(arrivedAt);
   const priceBaseline = await valuation(priceChangeAt);
   const emptyBaseline = await valuation(emptyAt);
-  const drink = await register(300);
-  const unknown = await register(200);
+  const drink = await withoutPurchasePrice(await register(300));
+  const unknown = await withoutPurchasePrice(await register(200));
   const liquor = await register(9000, "liquor");
   const openingCount = (openingUnitCostMinor: number) => post("/stock-counts", {
     effectiveAt: openingAt, partial: true,
@@ -122,7 +129,7 @@ integrationTest("values past stock using net costs, and effective selling prices
   const kindChange = await app.request(`/api/products/${drink}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "Valuation test", kind: "liquor", barcodes: [] }),
+    body: JSON.stringify({ name: "Valuation test", kind: "liquor", barcodes: [], purchasePriceMinor: 1000, volumeMl: 700 }),
   });
   expect(kindChange.status).toBe(409);
   const pricesPath = `/products/${drink}/prices`;
@@ -220,11 +227,11 @@ integrationTest("values cans and glass bottles together and estimates their prof
   const before = await valuation();
   const can = await register(500);
   const glassBottle = await post("/products", {
-    name: "Value in glass " + crypto.randomUUID(), kind: "unit", shelf: "beer", container: "bottle", barcodes: [],
+    name: "Value in glass " + crypto.randomUUID(), kind: "unit", shelf: "beer", container: "bottle", barcodes: [], purchasePriceMinor: 1000,
     initialPrice: { effectiveDate: priceDate, amountMinor: 1000 },
   });
   const liquor = await post("/products", {
-    name: "Shot valuation " + crypto.randomUUID(), kind: "liquor", barcodes: [], volumeMl: 500, alcoholByVolume: 32, pourMl: 50,
+    name: "Shot valuation " + crypto.randomUUID(), kind: "liquor", barcodes: [], purchasePriceMinor: 1000, volumeMl: 500, alcoholByVolume: 32, pourMl: 50,
   });
   await post("/stock-counts", {
     effectiveAt: openedAt, partial: true, backdatingReason: "Counted before tracking started",

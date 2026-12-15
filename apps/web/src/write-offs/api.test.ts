@@ -44,7 +44,7 @@ test.skipIf(!available)("Svinn saved from the browser lists and reads back again
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
     const { id } = await catalogueRequest<{ id: string }>("", jsonRequest("POST", {
-      name: "Web write-off " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [],
+      name: "Web write-off " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
       initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
     }));
     const purchase = await app.request("/api/stock-purchases", {

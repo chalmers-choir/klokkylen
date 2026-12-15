@@ -24,7 +24,7 @@ function request(path: string, method = "GET", body?: unknown, key?: string) {
 
 async function register() {
   const response = await request("/products", "POST", {
-    name: "Void and backdate beer " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [],
+    name: "Void and backdate beer " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
     initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
   });
   expect(response.status).toBe(201);

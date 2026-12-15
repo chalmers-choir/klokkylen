@@ -96,13 +96,13 @@ Work on branch `audit/quality-security-pass`. Tick an item when its commit is pu
 - [x] Confirm empty reports
 - [x] Swedish catalogue errors
 - [x] Database tests in CI
-- [ ] Require a purchase price; value uncosted stock at the next known purchase price
-- [ ] Require a purchase price for liquor bottles found in a count
+- [x] Require a purchase price; value uncosted stock at the next known purchase price
+- [x] Require a purchase price for liquor bottles found in a count
 - [ ] Separate cookie signing key (`KLOKKYLEN_COOKIE_SECRET`)
 - [ ] Generous rate limiting
 - [ ] Cursor paging for the Inköp, count and write-off lists
 - [ ] One shared API error handler
-- [ ] Missing validation (min level ≤ par level, purchase price bound)
+- [x] Missing validation (min level ≤ par level, liquor bottle volume, purchase price bound)
 - [ ] oxlint, pinned dependencies
 - [ ] Icons, favicon and web app manifest
 - [ ] Dark mode

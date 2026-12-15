@@ -12,6 +12,13 @@ const app = createApp(client, signedInAsAdmin);
 const integrationTest = test.skipIf(!client);
 afterAll(async () => client?.end());
 
+
+/** A product saved before purchase prices were required, so stock counted without a cost has none. */
+async function withoutPurchasePrice(productId: string) {
+  await client!`update klokkylen.products set purchase_price_minor = null where id = ${productId}`;
+  return productId;
+}
+
 function request(path: string, method = "GET", body?: unknown, key?: string) {
   return app.request("/api" + path, {
     method,
@@ -22,7 +29,7 @@ function request(path: string, method = "GET", body?: unknown, key?: string) {
 
 async function register(extra: Record<string, unknown> = {}) {
   const response = await request("/products", "POST", {
-    name: "Count drink " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [],
+    name: "Count drink " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
     initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" }, ...extra,
   });
   expect(response.status).toBe(201);
@@ -187,7 +194,7 @@ integrationTest("a count surplus is valued at the average cost, then Förvalt in
   const averaged = await register({ purchasePriceMinor: 900 });
   const defaulted = await register({ purchasePriceMinor: 900 });
   const entered = await register({ purchasePriceMinor: 900 });
-  const unknown = await register();
+  const unknown = await withoutPurchasePrice(await register());
   await purchase(averaged, minutesAgo(30), 2, 1000);
 
   const saved = await count([
@@ -210,7 +217,7 @@ integrationTest("a count surplus is valued at the average cost, then Förvalt in
 });
 
 integrationTest("unknown opening cost takes a later fallback while a known zero survives replay", async () => {
-  const beer = await register();
+  const beer = await withoutPurchasePrice(await register());
   const at = minutesAgo(40);
   const opening = await count([{ productId: beer, quantity: 2 }], at);
   const unknown = await count([{ productId: beer, quantity: 3 }], minutesAgo(30));
@@ -221,7 +228,8 @@ integrationTest("unknown opening cost takes a later fallback while a known zero 
   expect(changed.status).toBe(200);
   const fallback = await count([{ productId: beer, quantity: 4 }], minutesAgo(20));
   expect(fallback.items[0]).toMatchObject({ difference: 1, unitCostMinor: 900, unknownCost: false });
-  expect(fallback.movements[0]).toMatchObject({ averageCostAfterMinor: 225 });
+  // Stock without a known cost takes the first known cost rather than being averaged in at zero.
+  expect(fallback.movements[0]).toMatchObject({ averageCostAfterMinor: 900 });
 
   const free = await purchase(beer, minutesAgo(50), 1, 0);
   expect((await countDetails(opening.id)).items[0]).toMatchObject({ unitCostMinor: 0, unknownCost: false });
@@ -324,4 +332,11 @@ integrationTest("a found bottle enters stock at its counted fill and the catalog
     bottles: [{ productId: rum, found: true, remainingMl: 350, expectedMl: null }],
     movements: [],
   });
+});
+
+integrationTest("a found liquor bottle needs a purchase price in the catalogue", async () => {
+  const rum = await withoutPurchasePrice(await register({ kind: "liquor", container: undefined, shelf: undefined, volumeMl: 700 }));
+  const response = await request("/stock-counts", "POST", { partial: true, items: [], foundBottles: [{ productId: rum, remainingMl: 350 }] });
+  expect(response.status).toBe(400);
+  expect((await response.json()).error).toContain("inköpspris");
 });

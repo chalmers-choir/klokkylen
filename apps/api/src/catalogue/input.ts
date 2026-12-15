@@ -1,4 +1,5 @@
 import { containers, defaultPourMl, maxPourMl, maxProductDescriptionLength, maxProductImageUrlLength, maxProductTagLength, maxProductTags, maxProductUrlLength, productKinds, productTagKey, shelves } from "@klokkylen/contracts/catalogue";
+import { maxPriceMinor } from "@klokkylen/contracts/price-wire";
 import { maxStockQuantity } from "@klokkylen/contracts/stock-counts";
 import type { ProductDetails } from "@klokkylen/contracts/catalogue";
 
@@ -62,7 +63,7 @@ function readTags(value: unknown) {
 
 export function readProduct(
   input: Record<string, unknown>,
-  existing?: Pick<ProductDetails, "kind" | "alcoholByVolume" | "imageUrl">,
+  existing?: Pick<ProductDetails, "kind" | "alcoholByVolume" | "imageUrl"> & { defaultPurchasePriceMinor: number | null },
 ): Omit<ProductDetails, "description" | "imageUrl" | "productUrl" | "purchasePriceMinor" | "tags"> & {
   description?: string | null;
   imageUrl?: string | null;
@@ -77,14 +78,23 @@ export function readProduct(
   if (kind === "unit" && !isOneOf(shelves, shelf)) throw new RequestError("Välj hyllplan.");
   if (kind === "liquor" && shelf != null) throw new RequestError("Sprit har inget hyllplan.");
   const { volumeMl = null, alcoholByVolume = null, purchasePriceMinor: defaultPurchasePriceMinor } = input;
-  if (defaultPurchasePriceMinor != null && (
+  // Every product has a purchase price, so stock found in a count is never valued at zero. Leaving it out of an
+  // edit keeps the saved one.
+  if (defaultPurchasePriceMinor === null || (defaultPurchasePriceMinor === undefined && existing?.defaultPurchasePriceMinor == null)) {
+    throw new RequestError("Ange inköpspris i SEK.");
+  }
+  if (defaultPurchasePriceMinor !== undefined && (
     typeof defaultPurchasePriceMinor !== "number" || !Number.isInteger(defaultPurchasePriceMinor) ||
-    defaultPurchasePriceMinor < 0 || defaultPurchasePriceMinor > maxStockQuantity
+    defaultPurchasePriceMinor < 0 || defaultPurchasePriceMinor > maxPriceMinor
   )) {
     throw new RequestError("Ange ett giltigt inköpspris i SEK.");
   }
   const minLevel = readLevel(input.minLevel);
   const parLevel = readLevel(input.parLevel);
+  if (minLevel !== null && parLevel !== null && parLevel < minLevel) {
+    throw new RequestError("Påfyllningsnivån får inte vara lägre än miniminivån.");
+  }
+  if (kind === "liquor" && volumeMl === null) throw new RequestError("Ange flaskans volym.");
   if (volumeMl !== null && (
     typeof volumeMl !== "number" || !Number.isInteger(volumeMl) || volumeMl < 1 || volumeMl > 2147483647
   )) {

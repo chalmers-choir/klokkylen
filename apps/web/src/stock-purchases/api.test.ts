@@ -66,7 +66,7 @@ test.skipIf(!available)("a receipt saved from the browser lists, reads back and 
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
     const { id: productId } = await catalogueRequest<{ id: string }>("", jsonRequest("POST", {
-      name: "Discounted cans " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [],
+      name: "Discounted cans " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
       initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
     }));
     const draft = { ...draftLine(), productId, quantity: "2", unitsPerPack: "3", exactNet: "71,03", note: "Rabatt" };
@@ -93,12 +93,10 @@ test.skipIf(!available)("a receipt saved from the browser lists, reads back and 
     const later = new Date(Date.now() + 10 * 60_000).toISOString();
     await expect(saveStockPurchase({ effectiveAt: later, lines: [{ productId, quantity: 1, netAmountMinor: 100 }] }))
       .rejects.toMatchObject({ status: 400, code: "FUTURE_EFFECTIVE_TIME", message: expect.stringContaining("fem minuter") });
-    // Liquor arrives as bottles of the product's volume, so a liquor product without one is refused.
-    const { id: liquor } = await catalogueRequest<{ id: string }>("", jsonRequest("POST", {
-      name: "Sprit " + crypto.randomUUID(), kind: "liquor", barcodes: [], initialPrice: { amountMinor: 0, effectiveDate: "2025-01-01" },
-    }));
-    await expect(saveStockPurchase({ effectiveAt, lines: [{ productId: liquor, quantity: 1, netAmountMinor: 100 }] }))
-      .rejects.toMatchObject({ status: 400, code: "INVALID_INPUT" });
+    // Liquor arrives as bottles of the product's volume, so a liquor product can't be registered without one.
+    await expect(catalogueRequest<{ id: string }>("", jsonRequest("POST", {
+      name: "Sprit " + crypto.randomUUID(), kind: "liquor", barcodes: [], purchasePriceMinor: 1000, initialPrice: { amountMinor: 0, effectiveDate: "2025-01-01" },
+    }))).rejects.toMatchObject({ status: 400, message: "Ange flaskans volym." });
 
     const voidPurchase = queryClient.getMutationCache().build(queryClient, voidStockPurchaseOptions(queryClient));
     expect(await voidPurchase.execute({ id: receipt.id, reason: "Fel kvitto" }))

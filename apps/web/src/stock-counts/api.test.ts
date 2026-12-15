@@ -73,7 +73,7 @@ test.skipIf(!available)("the browser queries and mutations share the live Stock 
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
     const { id: productId } = await catalogueRequest<{ id: string }>("", jsonRequest("POST", {
-      name: "Stock count HTTP " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [],
+      name: "Stock count HTTP " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
       initialPrice: { amountMinor: 1000, effectiveDate: "2025-01-01" },
     }));
     const items = [{ productId, quantity: 5, note: "Reserv", openingUnitCostMinor: 900 }];

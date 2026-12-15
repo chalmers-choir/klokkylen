@@ -121,6 +121,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
     await withInventoryTransaction(db, async (tx) => {
       const [product] = await tx.select({
         kind: products.kind, alcoholByVolume: products.alcoholByVolume, imageUrl: products.imageUrl,
+        defaultPurchasePriceMinor: products.defaultPurchasePriceMinor,
       }).from(products).where(eq(products.id, id)).for("update");
       if (!product) throw new RequestError("Produkten finns inte.", 404);
       const { barcodes, tagEntries, ...details } = readProduct(body, product);
