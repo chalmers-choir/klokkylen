@@ -9,6 +9,7 @@ type Signal =
 
 type Event = { requestId: string } & (
   { event: "request"; method: string; route: string; status: number; durationMs: number }
+  | { event: "unexpected-error"; errorName: string; sqlState?: string }
   | { event: Signal }
 );
 
@@ -20,6 +21,22 @@ const httpMethods = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "O
 export function signal(event: Signal) {
   const request = observation.getStore();
   request?.observe({ event, requestId: request.requestId });
+}
+
+/**
+ * Records a request that failed unexpectedly. Only the error class and, for a PostgreSQL error, its SQLSTATE are
+ * kept: messages can carry request data, so they never reach the logs.
+ */
+export function reportError(error: unknown) {
+  const request = observation.getStore();
+  if (!request) return;
+  const cause = error instanceof Error && error.cause !== undefined ? error.cause : error;
+  const errorName = cause instanceof Error ? cause.constructor.name : typeof cause;
+  const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
+  request.observe({
+    event: "unexpected-error", requestId: request.requestId, errorName,
+    ...(typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) && { sqlState: code }),
+  });
 }
 
 export function observeRequests(observe: Observe): MiddlewareHandler {

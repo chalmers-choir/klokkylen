@@ -5,19 +5,15 @@ import {
 } from "@klokkylen/contracts/liquor";
 import { parseBottleActionBody, type BottleActionInput } from "@klokkylen/contracts/liquor-wire";
 import type { ViewerEnv } from "../auth/viewer";
-import { RequestError, readBody, recordId } from "../http-input";
-import { InventoryOperationConflict, inventoryOperation, withInventoryOperation } from "../inventory/operations";
+import { ConflictError, RequestError, readBody, recordId } from "../http-input";
+import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import type { InventoryTransaction } from "../inventory/transaction";
-import { bottleRemainingAt, LedgerError, post, recordTimes } from "../ledger";
-import { ledgerErrorStatus } from "../records/routes";
+import { bottleRemainingAt, post, recordTimes } from "../ledger";
 import { bottleProduct, isLiquorProduct, listLiquor, liquorBottle, productLiquorBottles } from "./queries";
+import { routeErrors } from "../http-errors";
 
 /** A bottle that can't take the action, such as Töm on a bottle that is already empty. */
-class BottleConflict extends Error {
-  constructor(readonly code: "BOTTLE_ALREADY_OPENED" | "BOTTLE_EMPTY", message: string) {
-    super(message);
-  }
-}
+class BottleConflict extends ConflictError<"BOTTLE_ALREADY_OPENED" | "BOTTLE_EMPTY"> {}
 
 function failure(code: LiquorErrorCode, error: string): LiquorErrorBody {
   return { code, error };
@@ -53,15 +49,9 @@ export function liquorRoutes(db: PostgresJsDatabase | undefined) {
     await next();
   });
   if (!db) return routes.all("*", (c) => c.json(failure("LIQUOR_UNAVAILABLE", "Liquor database is unavailable."), 503));
-  routes.onError((error, c) => {
-    if (error instanceof InventoryOperationConflict) return c.json(failure(error.code, error.message), 409);
-    if (error instanceof RequestError) {
-      return c.json(failure(error.status === 404 ? "NOT_FOUND" : "INVALID_INPUT", error.message), error.status);
-    }
-    if (error instanceof BottleConflict) return c.json(failure(error.code, error.message), 409);
-    if (error instanceof LedgerError) return c.json(failure(error.code, error.message), ledgerErrorStatus[error.code]);
-    return c.json(failure("LIQUOR_REQUEST_FAILED", "Could not complete the liquor request."), 500);
-  });
+  routes.onError(routeErrors({
+    failure: failure("LIQUOR_REQUEST_FAILED", "Could not complete the liquor request."), codeRequestErrors: true,
+  }));
 
   routes.get("/", async (c) => c.json(await listLiquor(db)));
 

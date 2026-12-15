@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
@@ -37,7 +37,8 @@ export function WriteOffsPage() {
   const [prefill, setPrefill] = useState<WriteOffPrefill>();
   const open = Boolean(record || draft);
   const catalogue = useQuery({ ...productsQuery, enabled: open });
-  const list = useQuery(writeOffsQuery(kind));
+  const list = useInfiniteQuery(writeOffsQuery(kind));
+  const items = list.data?.pages.flat();
   const { name, create, empty } = kinds[kind];
 
   function close() {
@@ -71,10 +72,10 @@ export function WriteOffsPage() {
           <AlertTitle>{list.error.message}</AlertTitle>
           <Button variant="link" className="w-fit px-0" onClick={() => void list.refetch()}>Försök igen</Button>
         </Alert>}
-        {list.isSuccess && !list.data.length && (
+        {list.isSuccess && !items?.length && (
           <p className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground" role="status">{empty}</p>
         )}
-        {[...byMonth(list.data ?? [])].map(([month, records]) => (
+        {[...byMonth(items ?? [])].map(([month, records]) => (
           <section key={month} className="overflow-hidden rounded-xl border bg-card">
             <h2 className="border-b bg-muted/45 px-4 py-2.5 text-sm font-semibold capitalize sm:px-5">{month}</h2>
             <ul className="divide-y">
@@ -95,6 +96,10 @@ export function WriteOffsPage() {
             </ul>
           </section>
         ))}
+        {list.hasNextPage && <Button type="button" variant="outline" className="h-11 justify-self-center"
+          disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
+          {list.isFetchingNextPage ? "Läser in fler…" : "Visa fler"}
+        </Button>}
       </div>
 
       <AppDialog open={open} onClose={close} wide key={record ?? (draft ? "new" : "closed")} title={record ? name : create}>

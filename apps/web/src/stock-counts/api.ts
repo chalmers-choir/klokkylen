@@ -1,9 +1,9 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { stockCountPaths, type SaveStockCountBody, type StockCountErrorCode } from "@klokkylen/contracts/stock-counts";
 import { isCountableBottleList, isExpectedBottleList, isExpectedStockList, isStockCount, isStockCountList } from "@klokkylen/contracts/stock-count-wire";
 import { ApiError, apiRequest } from "~/shared/api";
 import { submitInventoryOperation } from "~/shared/inventory-operation";
-import { pageQueryRefresh } from "~/shared/page-query";
+import { listPagePath, listPaging, pageQueryRefresh } from "~/shared/page-query";
 
 const fallback = "Det gick inte att nå inventeringarna. Försök igen.";
 
@@ -40,10 +40,11 @@ async function validatedStockCount<T>(path: string, check: (value: unknown) => v
   return data;
 }
 
-export const stockCountsQuery = queryOptions({
-  ...pageQueryRefresh,
+/** Stock counts, newest first, a page at a time. */
+export const stockCountsQuery = infiniteQueryOptions({
+  ...pageQueryRefresh, ...listPaging,
   queryKey: ["stock-counts"],
-  queryFn: ({ signal }) => validatedStockCount("", isStockCountList, { signal }),
+  queryFn: ({ signal, pageParam }) => validatedStockCount(listPagePath("", pageParam), isStockCountList, { signal }),
 });
 
 export function stockCountQuery(id: string) {

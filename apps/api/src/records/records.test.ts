@@ -24,7 +24,7 @@ function request(path: string, method = "GET", body?: unknown, key?: string) {
 
 async function register() {
   const response = await request("/products", "POST", {
-    name: "Void and backdate beer " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [],
+    name: "Void and backdate beer " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
     initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
   });
   expect(response.status).toBe(201);
@@ -207,4 +207,26 @@ integrationTest("price records display the Oslo effective day independently of w
   expect(Date.parse(detail.recordedAt)).toBeLessThan(Date.parse(detail.effectiveAt));
   const listed = await (await request("/records?kind=price")).json();
   expect(listed.find((record: { id: string }) => record.id === id)).toMatchObject({ effectiveAt: detail.effectiveAt });
+});
+
+integrationTest("pages through the record log after the last record of each page", async () => {
+  const product = await register();
+  for (const day of ["2030-01-01", "2030-02-01", "2030-03-01", "2030-04-01"]) {
+    expect((await request(`/products/${product}/prices`, "POST", { amountMinor: 3000, effectiveDate: day })).status).toBe(201);
+  }
+  const all: { id: string }[] = await (await request(`/records?productId=${product}&kind=price`)).json();
+  expect(all).toHaveLength(5);
+
+  const pages: string[][] = [];
+  let before: string | undefined;
+  do {
+    const response = await request(`/records?productId=${product}&kind=price&limit=2${before ? `&before=${before}` : ""}`);
+    expect(response.status).toBe(200);
+    const page: { id: string }[] = await response.json();
+    pages.push(page.map(({ id }) => id));
+    before = page.length === 2 ? page.at(-1)!.id : undefined;
+  } while (before);
+  expect(pages.flat()).toEqual(all.map(({ id }) => id));
+  expect(pages.map((page) => page.length)).toEqual([2, 2, 1]);
+  expect((await request("/records?before=not-a-record")).status).toBe(404);
 });

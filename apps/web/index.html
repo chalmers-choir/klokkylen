@@ -3,9 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" href="data:," />
+    <meta name="description" content="CSK:s kyl och lager" />
+    <meta name="theme-color" content="#1d567a" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Klokkylen" />
+    <meta name="color-scheme" content="light dark" />
+    <script src="/theme.js"></script>
     <title>Klokkylen</title>
     <style>
+      html { background: #edf4f7; }
+      html.dark { background: #0b1720; }
+      html.dark #root:empty::before { border-color: #95b0c2; border-right-color: transparent; }
       /* Shown until React mounts, so the page never sits blank while the bundle loads. */
       #root:empty {
         display: flex;

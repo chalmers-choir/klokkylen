@@ -9,6 +9,7 @@ import { InventoryOperationConflict, inventoryOperation, withInventoryOperation 
 import { readObservation } from "../stock-counts/input";
 import { pendingReport } from "./reports";
 import { resolveEmptyReport } from "./resolve";
+import { routeErrors } from "../http-errors";
 
 export function reportRoutes(db: PostgresJsDatabase | undefined) {
   const routes = new Hono<ViewerEnv>();
@@ -18,13 +19,12 @@ export function reportRoutes(db: PostgresJsDatabase | undefined) {
     c.header("Cache-Control", "no-store");
     await next();
   });
-  routes.onError((error, c) => {
-    if (error instanceof InventoryOperationConflict) return c.json({
-      code: error.code, error: "Sparförsöket matchar en tidigare begäran. Ladda om rapporterna och försök igen.",
-    }, 409);
-    if (error instanceof RequestError) return c.json({ error: error.message }, error.status);
-    return c.json({ error: "Det gick inte att hantera rapporten." }, 500);
-  });
+  routes.onError(routeErrors({
+    failure: { error: "Det gick inte att hantera rapporten." },
+    expected: (error) => error instanceof InventoryOperationConflict ? {
+      status: 409, body: { code: error.code, error: "Sparförsöket matchar en tidigare begäran. Ladda om rapporterna och försök igen." },
+    } : undefined,
+  }));
 
   routes.get("/", async (c) => c.json(await db.select({
     id: emptyReports.id,

@@ -1,12 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { productsQuery } from "~/catalogue/api";
-import { preparePageQuery } from "~/shared/page-query";
-
-
-import { readStockRecordsSearch } from "~/records/search";
-import { RecordsPage } from "~/records/records-page";
 import { recordsQuery } from "~/records/api";
-import { filtersOf } from "~/records/search";
+import { RecordsPage } from "~/records/records-page";
+import { filtersOf, readStockRecordsSearch } from "~/records/search";
+import { preparePageQuery } from "~/shared/page-query";
 
 export const Route = createFileRoute("/admin/records")({
   validateSearch: readStockRecordsSearch,
@@ -14,7 +11,8 @@ export const Route = createFileRoute("/admin/records")({
   loader: async ({ cause, context: { queryClient, session }, deps: { liquorBarcode, draft, filters } }) => {
     if (!session?.admin || cause === "stay") return;
     await Promise.all([
-      preparePageQuery(queryClient, recordsQuery(filters)),
+      // The page shows its own error and retry control if the first page fails.
+      queryClient.ensureInfiniteQueryData({ ...recordsQuery(filters), revalidateIfStale: true }).catch(() => undefined),
       liquorBarcode || draft ? preparePageQuery(queryClient, productsQuery) : undefined,
     ]);
   },

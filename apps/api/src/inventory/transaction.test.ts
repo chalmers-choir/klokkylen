@@ -15,7 +15,7 @@ function post(path: string, body: object) {
 
 test.skipIf(!available)("a concurrent void of a count and a backdated Inköp are posted one after the other", async () => {
   const product = await post("/products", {
-    name: `Reconciliation ${crypto.randomUUID()}`, kind: "unit", container: "can", shelf: "beer", barcodes: [],
+    name: `Reconciliation ${crypto.randomUUID()}`, kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
     initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
   });
   expect(product.status).toBe(201);

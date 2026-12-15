@@ -1,14 +1,16 @@
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { StockCountInput } from "@klokkylen/contracts/stock-count-wire";
 import { products, stockCountRecords } from "../db/schema";
-import { RequestError } from "../http-input";
+import { ConflictError, RequestError } from "../http-input";
 import type { InventoryTransaction } from "../inventory/transaction";
 import { bottlesAt, lastMovementAsOf, post, recordTimes, type LineToPost } from "../ledger";
 import { supersedePendingReports } from "../reports/reports";
 
 /** A full count left out a drink its Zero check covers. */
-export class ZeroCheckRequired extends Error {
-  readonly code = "ZERO_CHECK_REQUIRED";
+export class ZeroCheckRequired extends ConflictError<"ZERO_CHECK_REQUIRED"> {
+  constructor(message: string) {
+    super("ZERO_CHECK_REQUIRED", message);
+  }
 }
 
 /**
@@ -60,7 +62,7 @@ export async function saveStockCount(
 
   if (input.foundBottles?.length) {
     const found = await tx.select({
-      id: products.id, volumeMl: products.volumeMl, costMinor: products.defaultPurchasePriceMinor,
+      id: products.id, name: products.name, volumeMl: products.volumeMl, costMinor: products.defaultPurchasePriceMinor,
     }).from(products).where(and(eq(products.kind, "liquor"), inArray(products.id, input.foundBottles.map(({ productId }) => productId))));
     const byId = new Map(found.map((product) => [product.id, product]));
     for (const { productId, remainingMl } of input.foundBottles) {
@@ -68,8 +70,12 @@ export async function saveStockCount(
       if (!product?.volumeMl || remainingMl > product.volumeMl) {
         throw new RequestError("Choose a liquor product with a bottle volume and enter a fill within that volume.");
       }
+      // A found bottle enters stock at the catalogue's purchase price, so it must have one.
+      if (product.costMinor === null) {
+        throw new RequestError(`Ange inköpspris för ${product.name} i produktkatalogen innan du räknar in en hittad flaska.`);
+      }
       bottleLines.push({
-        productId, note: null, bottles: { count: 1, volumeMl: product.volumeMl, costMinor: product.costMinor ?? 0, countedMl: remainingMl },
+        productId, note: null, bottles: { count: 1, volumeMl: product.volumeMl, costMinor: product.costMinor, countedMl: remainingMl },
       });
     }
   }

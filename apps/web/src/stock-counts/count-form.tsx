@@ -24,7 +24,7 @@ import { countableBottlesQuery, expectedBottlesQuery, expectedStockQuery } from 
 import { BottleCountRow, BottleFill, FoundBottleEntry } from "./bottle-count";
 import {
   countedAt, discardStockCountDraft, emptyStockCountDraft, keepStockCountDraft, readStockCountDraft, stockCountBody,
-  type CountDraftItem, type StockCountDraft,
+  type CountDraftItem,
 } from "./count-draft";
 import { bottleReview, countReview } from "./count-review";
 import { saveStockCountOptions } from "./mutations";

@@ -1,9 +1,9 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { isWriteOff, isWriteOffList } from "@klokkylen/contracts/write-off-wire";
 import { writeOffPaths, type SaveWriteOffBody, type WriteOffErrorCode, type WriteOffKind } from "@klokkylen/contracts/write-offs";
 import { ApiError, apiRequest } from "~/shared/api";
 import { submitInventoryOperation } from "~/shared/inventory-operation";
-import { pageQueryRefresh } from "~/shared/page-query";
+import { listPagePath, listPaging, pageQueryRefresh } from "~/shared/page-query";
 
 const fallback = "Det gick inte att nå svinn och representation. Försök igen.";
 
@@ -40,11 +40,12 @@ async function validatedWriteOff<T>(path: string, check: (value: unknown) => val
   return data;
 }
 
+/** One kind's write-offs, newest first, a page at a time. */
 export function writeOffsQuery(kind: WriteOffKind) {
-  return queryOptions({
-    ...pageQueryRefresh,
+  return infiniteQueryOptions({
+    ...pageQueryRefresh, ...listPaging,
     queryKey: ["write-offs", kind],
-    queryFn: ({ signal }) => validatedWriteOff(writeOffPaths[kind], isWriteOffList, { signal }),
+    queryFn: ({ signal, pageParam }) => validatedWriteOff(listPagePath(writeOffPaths[kind], pageParam), isWriteOffList, { signal }),
   });
 }
 

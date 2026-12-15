@@ -44,7 +44,7 @@ test.skipIf(!available)("Svinn saved from the browser lists and reads back again
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
     const { id } = await catalogueRequest<{ id: string }>("", jsonRequest("POST", {
-      name: "Web write-off " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [],
+      name: "Web write-off " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
       initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
     }));
     const purchase = await app.request("/api/stock-purchases", {
@@ -58,8 +58,8 @@ test.skipIf(!available)("Svinn saved from the browser lists and reads back again
     });
     expect(result).toMatchObject({ kind: "waste", reason: "spilt", movements: [{ quantity: -2, unitCostMinor: 1000, balanceAfter: 1 }] });
     expect(await queryClient.fetchQuery(writeOffQuery("waste", result.id))).toEqual(result);
-    expect((await queryClient.fetchQuery(writeOffsQuery("waste"))).some(({ id }) => id === result.id)).toBe(true);
-    expect((await queryClient.fetchQuery(writeOffsQuery("representation"))).some(({ id }) => id === result.id)).toBe(false);
+    expect((await queryClient.fetchInfiniteQuery(writeOffsQuery("waste"))).pages.flat().some(({ id }) => id === result.id)).toBe(true);
+    expect((await queryClient.fetchInfiniteQuery(writeOffsQuery("representation"))).pages.flat().some(({ id }) => id === result.id)).toBe(false);
   } finally {
     queryClient.clear();
     fetch.mockRestore();

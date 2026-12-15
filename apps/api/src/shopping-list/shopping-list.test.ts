@@ -18,7 +18,7 @@ async function setup() {
   async function register(levels: Levels = {}, extra: Record<string, unknown> = {}) {
     const name = "Att köpa beer " + crypto.randomUUID();
     const response = await admin.request("/products", "POST", {
-      name, kind: "unit", container: "can", shelf: "beer", barcodes: [],
+      name, kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
       initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" }, ...levels, ...extra,
     });
     expect(response.status).toBe(201);
@@ -87,13 +87,14 @@ integrationTest("min and par levels are saved with the product and validated", a
   expect(await read()).toMatchObject({ minLevel: 2, parLevel: 8 });
 
   const edit = (levels: Levels) => admin.request(`/products/${drink.id}`, "PUT", {
-    name: drink.name, kind: "unit", container: "can", shelf: "beer", barcodes: [], ...levels,
+    name: drink.name, kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000, ...levels,
   });
   expect((await edit({ minLevel: 2, parLevel: 2 })).status).toBe(200);
   expect(await read()).toMatchObject({ minLevel: 2, parLevel: 2 });
   expect((await edit({ minLevel: 2, parLevel: -1 })).status).toBe(400);
   expect((await edit({ minLevel: -1 })).status).toBe(400);
   expect((await edit({ minLevel: 1.5 })).status).toBe(400);
+  expect((await edit({ minLevel: 4, parLevel: 3 })).status).toBe(400);
   expect((await edit({ minLevel: 4, parLevel: 6 })).status).toBe(200);
   expect(await read()).toMatchObject({ minLevel: 4, parLevel: 6 });
   expect((await edit({})).status).toBe(200);
@@ -104,12 +105,12 @@ integrationTest("min and par levels are saved with the product and validated", a
 
 integrationTest("liquor restock levels use ml and the suggestion is par minus balance", async () => {
   const { register, buy, list } = await setup();
-  const liquor = await register({ minLevel: 700, parLevel: 500 }, {
+  const liquor = await register({ minLevel: 700, parLevel: 1400 }, {
     kind: "liquor", volumeMl: 700, container: null, shelf: null,
   });
   await buy(liquor.id, 1);
   const entry = (await list()).belowMinimum.find(({ productId }) => productId === liquor.id);
-  expect(entry).toMatchObject({ kind: "liquor", balance: 700, minLevel: 700, parLevel: 500, suggestedQuantity: -200 });
+  expect(entry).toMatchObject({ kind: "liquor", balance: 700, minLevel: 700, parLevel: 1400, suggestedQuantity: 700 });
 });
 
 integrationTest("wishes are grouped by product with distinct member counts and leave the list once archived", async () => {

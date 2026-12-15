@@ -23,7 +23,7 @@ function request(path: string, method = "GET", body?: unknown, key?: string) {
 async function register(container: "can" | "bottle" = "can") {
   const name = "Stock purchase beer " + crypto.randomUUID();
   const response = await request("/products", "POST", {
-    name, kind: "unit", container, shelf: "beer", barcodes: [],
+    name, kind: "unit", container, shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
     initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
   });
   expect(response.status).toBe(201);
@@ -129,7 +129,7 @@ integrationTest("keeps the receipt with packs, pant and notes, and saves the ent
 integrationTest("rejects lines an Inköp can't record", async () => {
   const beer = await register();
   const bottle = await register("bottle");
-  const gin = await request("/products", "POST", { name: "Stock purchase gin " + crypto.randomUUID(), kind: "liquor", barcodes: [] });
+  const gin = await request("/products", "POST", { name: "Stock purchase gin " + crypto.randomUUID(), kind: "liquor", barcodes: [], purchasePriceMinor: 1000 });
   const { id: ginId } = await gin.json() as { id: string };
   const save = (lines: object[], effectiveAt = minutesAgo(10)) => request("/stock-purchases", "POST", { effectiveAt, lines });
   const line = { productId: beer.id, quantity: 3, netAmountMinor: 3000 };

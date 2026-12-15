@@ -122,8 +122,7 @@ function VoidStockPurchase({ stockPurchase, redo, onClose, onVoided }: {
  * An Inköp with its receipt and movements. A saved Inköp can be voided, optionally opening a form prefilled with it;
  * a voided one stays visible, struck through, and can be entered again.
  */
-export function StockPurchaseDetails({ id, catalogue, inline, onRedo }: {
-  inline?: boolean;
+export function StockPurchaseDetails({ id, catalogue, onRedo }: {
   id: string;
   catalogue: ProductList;
   /** Opens the Inköp form, which picks up the prefilled values kept on the device. Without it the details are read-only. */

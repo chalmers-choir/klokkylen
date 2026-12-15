@@ -33,6 +33,7 @@ test("correlates request, database, and Hub outcomes using registered route patt
     { event: "hub-start-failed", requestId: ids[1] },
     expect.objectContaining({ event: "request", requestId: ids[1], status: 303, route: "/api/auth/sign-in" }),
     expect.objectContaining({ event: "request", requestId: ids[2], status: 500, route: "/api/products/*", durationMs: expect.any(Number) }),
+    { event: "unexpected-error", requestId: ids[2], errorName: "Error" },
   ]));
   expect(JSON.stringify(events)).not.toContain(secret);
   expect(await failed.text()).not.toContain(secret);

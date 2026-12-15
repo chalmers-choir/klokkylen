@@ -1,7 +1,10 @@
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { recordPaths, type RecordErrorCode, type VoidRecordBody } from "@klokkylen/contracts/ledger";
-import { isVoidedRecord } from "@klokkylen/contracts/ledger-wire";
+import { isRecordActorList, isRecordDetail, isRecordList, isVoidedRecord } from "@klokkylen/contracts/ledger-wire";
 import { ApiError, apiRequest } from "~/shared/api";
 import { submitInventoryOperation } from "~/shared/inventory-operation";
+import { listPagePath, listPaging, pageQueryRefresh } from "~/shared/page-query";
+import type { RecordLogFilters } from "./search";
 
 const fallback = "Det gick inte att makulera. Försök igen.";
 
@@ -36,10 +39,6 @@ function invalidResponse() {
   return new ApiError("Det gick inte att läsa makuleringen. Läs in sidan igen.", 502, "INVALID_RESPONSE");
 }
 
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import { pageQueryRefresh } from "~/shared/page-query";
-import { isRecordActorList, isRecordDetail, isRecordList } from "@klokkylen/contracts/ledger-wire";
-import type { RecordLogFilters } from "./search";
 
 async function readRecord<T>(path: string, check: (value: unknown) => value is T, signal: AbortSignal): Promise<T> {
   let data: unknown;
@@ -49,10 +48,8 @@ async function readRecord<T>(path: string, check: (value: unknown) => value is T
   return data;
 }
 
-export const recordsPageSize = 50;
-
-function recordsPath(filters: RecordLogFilters, limit: number) {
-  const params = new URLSearchParams({ limit: String(limit) });
+function recordsPath(filters: RecordLogFilters, before: string | undefined) {
+  const params = new URLSearchParams();
   const add = (name: string, values: readonly string[] | string | undefined) => {
     for (const value of typeof values === "string" ? [values] : values ?? []) params.append(name, value);
   };
@@ -60,13 +57,14 @@ function recordsPath(filters: RecordLogFilters, limit: number) {
   add("product", filters.products); add("tag", filters.tags); add("range", filters.range);
   add("from", filters.from); add("through", filters.through);
   if (filters.liquor) params.set("liquor", "1");
-  return `${recordPaths.base}?${params}`;
+  return listPagePath(recordPaths.base, before, params);
 }
 
-export function recordsQuery(filters: RecordLogFilters, limit = recordsPageSize) {
-  return queryOptions({
-    ...pageQueryRefresh, queryKey: ["records", filters, limit], placeholderData: keepPreviousData,
-    queryFn: ({ signal }) => readRecord(recordsPath(filters, limit), isRecordList, signal),
+/** The record log, a page at a time. Each page after the first continues after the last record of the one before. */
+export function recordsQuery(filters: RecordLogFilters) {
+  return infiniteQueryOptions({
+    ...pageQueryRefresh, ...listPaging, queryKey: ["records", filters], placeholderData: keepPreviousData,
+    queryFn: ({ signal, pageParam }) => readRecord(recordsPath(filters, pageParam), isRecordList, signal),
   });
 }
 export const recordActorsQuery = queryOptions({

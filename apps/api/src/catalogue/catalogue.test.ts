@@ -22,6 +22,7 @@ const sample = {
   kind: "unit",
   shelf: "cider-seltzer",
   container: "can",
+  purchasePriceMinor: 1000,
   initialPrice: { amountMinor: 4500, effectiveDate: "2026-01-01" },
 };
 
@@ -164,7 +165,7 @@ integrationTest("projects active shelf drinks and current prices for the fridge"
   expect(cider.status).toBe(201);
   const { id } = await cider.json();
   const liquor = await request("", "POST", {
-    ...sample, name: "Liquor " + suffix, kind: "liquor", shelf: null, barcodes: [], tags: ["Ekfat"],
+    ...sample, name: "Liquor " + suffix, kind: "liquor", shelf: null, volumeMl: 700, barcodes: [], tags: ["Ekfat"],
   });
   expect(liquor.status).toBe(201);
   const liquorId = (await liquor.json()).id;
@@ -349,4 +350,19 @@ integrationTest("catalogue and fridge read the applicable Oslo price using Postg
   } finally {
     setSystemTime();
   }
+});
+
+integrationTest("requires a purchase price, a bottle volume for liquor, and a par level no lower than the min level", async () => {
+  const name = "Validated drink " + crypto.randomUUID();
+  const { purchasePriceMinor: _, ...withoutPrice } = sample;
+  expect((await request("", "POST", { ...withoutPrice, name, barcodes: [] })).status).toBe(400);
+  expect((await request("", "POST", { ...sample, name, barcodes: [], purchasePriceMinor: null })).status).toBe(400);
+  expect((await request("", "POST", { ...sample, name, kind: "liquor", shelf: null, container: null, barcodes: [] })).status).toBe(400);
+  expect((await request("", "POST", { ...sample, name, barcodes: [], minLevel: 5, parLevel: 4 })).status).toBe(400);
+  const saved = await request("", "POST", { ...sample, name, barcodes: [], minLevel: 4, parLevel: 4 });
+  expect(saved.status).toBe(201);
+  const { id } = await saved.json();
+  // An edit that leaves the price out keeps the saved one.
+  const { initialPrice: __, ...edit } = withoutPrice;
+  expect((await request(`/${id}`, "PUT", { ...edit, name, barcodes: [] })).status).toBe(200);
 });

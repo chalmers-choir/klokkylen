@@ -181,7 +181,7 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
             </FormField>}
           </form.Field>}
           <form.Field name="purchasePrice" validators={{ onSubmit: ({ value }) =>
-            decimal(value, { label: "ett inköpspris", max: maxStockQuantity / 100 }),
+            decimal(value, { label: "ett inköpspris", max: maxStockQuantity / 100, required: true }),
           }}>
             {(field) => <FormInput field={field} label="Inköpspris (SEK)"
               control={{ inputMode: "decimal" }} />}
@@ -192,7 +192,12 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
                 control={{ inputMode: "numeric" }}
                 description={<FieldDescription id="min-level-hint">Visas i Att köpa vid eller under nivån.{!isUnit && " Anges i ml."}</FieldDescription>} />}
             </form.Field>
-            <form.Field name="parLevel" validators={{ onSubmit: ({ value }) => wholeNumber(value, 0, maxStockQuantity, false) }}>
+            <form.Field name="parLevel" validators={{ onSubmit: ({ value, fieldApi }) => {
+              const invalid = wholeNumber(value, 0, maxStockQuantity, false);
+              const minLevel = fieldApi.form.getFieldValue("minLevel").trim();
+              if (invalid || !value.trim() || !minLevel) return invalid;
+              return Number(value) < Number(minLevel) ? "Påfyllningsnivån får inte vara lägre än miniminivån." : undefined;
+            } }}>
               {(field) => <FormInput field={field} label="Påfyllningsnivå (valfri)" descriptionId="par-level-hint"
                 control={{ inputMode: "numeric" }}
                 description={<FieldDescription id="par-level-hint">Föreslagen mängd att köpa är nivån minus saldot.{!isUnit && " Anges i ml."}</FieldDescription>} />}

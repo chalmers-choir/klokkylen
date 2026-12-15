@@ -22,7 +22,7 @@ function request(path: string, method = "GET", body?: unknown, key?: string) {
 
 async function register(kind: "liquor" | "unit" = "liquor") {
   const response = await request("/products", "POST", {
-    name: "Bottle test " + crypto.randomUUID(), kind, barcodes: [],
+    name: "Bottle test " + crypto.randomUUID(), kind, barcodes: [], purchasePriceMinor: 1000,
     ...(kind === "unit" ? { container: "can", shelf: "beer" } : { volumeMl: 700, alcoholByVolume: 40 }),
     initialPrice: { amountMinor: 0, effectiveDate: "2025-01-01" },
   });

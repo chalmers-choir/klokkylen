@@ -1,10 +1,11 @@
-import { asc, desc, eq, or, sql } from "drizzle-orm";
+import { asc, eq, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { ExpectedStock, StockCount, StockCountSummary } from "@klokkylen/contracts/stock-counts";
 import { auditActorName } from "../auth/audit-actor-name";
 import { emptyReports, liquorBottles, products, recordLines, records, stockCountRecords, stockMovements } from "../db/schema";
 import { RequestError } from "../http-input";
 import { lastMovementAsOf, recordMovements } from "../ledger";
+import { afterRecord, newestRecordsFirst, type ListPage } from "../records/page";
 
 const summaryFields = {
   id: records.id,
@@ -21,10 +22,11 @@ function serializeSummary({ effectiveAt, recordedAt, ...summary }: {
   return { ...summary, effectiveAt: effectiveAt.toISOString(), recordedAt: recordedAt.toISOString() };
 }
 
-export async function listStockCounts(db: PostgresJsDatabase): Promise<StockCountSummary[]> {
+export async function listStockCounts(db: PostgresJsDatabase, { limit, before }: ListPage): Promise<StockCountSummary[]> {
   const rows = await db.select(summaryFields).from(records)
     .innerJoin(stockCountRecords, eq(stockCountRecords.recordId, records.id))
-    .orderBy(desc(records.effectiveAt), desc(records.recordedAt), desc(records.id));
+    .where(afterRecord(before))
+    .orderBy(...newestRecordsFirst).limit(limit);
   return rows.map(serializeSummary);
 }
 

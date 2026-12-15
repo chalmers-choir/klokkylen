@@ -11,7 +11,8 @@ export const Route = createFileRoute("/admin/write-offs")({
   loader: async ({ cause, context: { queryClient, session }, deps: { kind, record, draft } }) => {
     if (!session?.admin || cause === "stay") return;
     await Promise.all([
-      preparePageQuery(queryClient, writeOffsQuery(kind)),
+      // The page handles its own query errors and retry controls.
+      queryClient.ensureInfiniteQueryData({ ...writeOffsQuery(kind), revalidateIfStale: true }).catch(() => undefined),
       record ? preparePageQuery(queryClient, writeOffQuery(kind, record)) : undefined,
       record || draft ? preparePageQuery(queryClient, productsQuery) : undefined,
     ]);

@@ -73,7 +73,7 @@ test.skipIf(!available)("the browser queries and mutations share the live Stock 
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
     const { id: productId } = await catalogueRequest<{ id: string }>("", jsonRequest("POST", {
-      name: "Stock count HTTP " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [],
+      name: "Stock count HTTP " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
       initialPrice: { amountMinor: 1000, effectiveDate: "2025-01-01" },
     }));
     const items = [{ productId, quantity: 5, note: "Reserv", openingUnitCostMinor: 900 }];
@@ -87,7 +87,7 @@ test.skipIf(!available)("the browser queries and mutations share the live Stock 
       effectiveAt, status: "saved", partial: true,
       items: [{ productId, quantity: 5, note: "Reserv", openingStock: true, unitCostMinor: 900, unknownCost: false }],
     });
-    expect(await queryClient.fetchQuery(stockCountsQuery)).toContainEqual({
+    expect((await queryClient.fetchInfiniteQuery(stockCountsQuery)).pages.flat()).toContainEqual({
       id: saved.id, status: "saved", effectiveAt, recordedAt: saved.recordedAt, partial: true, fromReport: false,
     });
     expect((await queryClient.fetchQuery(expectedStockQuery(undefined))).find(({ id }) => id === productId)?.expectedStock).toBe(5);

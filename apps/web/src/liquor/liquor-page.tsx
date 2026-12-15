@@ -39,7 +39,7 @@ function LevelsLine({ minLevel, parLevel }: Levels) {
 function LiquorRow({ product, levels, onSelect }: { product: LiquorProduct; levels?: Levels; onSelect?: () => void }) {
   const className = "flex w-full cursor-pointer items-center gap-3 p-4 text-left hover:bg-muted/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:p-5";
   const contents = <>
-    <span className="flex h-14 w-10 shrink-0 items-end justify-center rounded-md bg-muted/70 p-1.5 text-[#865432]">
+    <span className="flex h-14 w-10 shrink-0 items-end justify-center rounded-md bg-muted/70 p-1.5 text-(--wood-ink)">
       <ProductArt container="bottle" imageUrl={product.imageUrl} className="size-full" />
     </span>
     <span className="min-w-0 flex-1">
@@ -74,7 +74,7 @@ function BottleLevel({ bottle }: { bottle: LiquorBottle }) {
     <div role="meter" aria-label="Kvar i flaskan" aria-valuemin={0} aria-valuemax={bottle.volumeMl} aria-valuenow={Math.max(bottle.remainingMl, 0)}
       aria-valuetext={`${formatCentilitres(Math.max(bottle.remainingMl, 0))} av ${formatCentilitres(bottle.volumeMl)}`}
       className="h-2 overflow-hidden rounded-full bg-muted">
-      <div className="h-full bg-[#865432]" style={{ width: `${percent}%` }} />
+      <div className="h-full bg-(--wood-ink)" style={{ width: `${percent}%` }} />
     </div>
     <span className="text-sm text-muted-foreground tabular-nums">
       {statusLabels[bottle.status]} · {formatCentilitres(Math.max(bottle.remainingMl, 0))} av {formatCentilitres(bottle.volumeMl)}

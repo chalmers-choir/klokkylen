@@ -2,23 +2,15 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { readHistoryDate, readHistoryRange } from "@klokkylen/contracts/history";
-import {
-  recordKindLabels, recordKinds, recordPaths,
-  type LedgerErrorCode, type RecordActorOption, type RecordErrorBody, type RecordErrorCode, type VoidedRecord,
-} from "@klokkylen/contracts/ledger";
+import { recordKindLabels, recordKinds, recordPaths, type RecordActorOption, type RecordErrorBody, type RecordErrorCode, type VoidedRecord } from "@klokkylen/contracts/ledger";
 import { parseVoidRecordBody } from "@klokkylen/contracts/ledger-wire";
 import type { ViewerEnv } from "../auth/viewer";
-import { RequestError, readBody, recordId } from "../http-input";
-import { InventoryOperationConflict, inventoryOperation, withInventoryOperation } from "../inventory/operations";
+import { RequestError, readBody, readListPage, recordId } from "../http-input";
+import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { LedgerError, voidRecord } from "../ledger";
+import { routeErrors } from "../http-errors";
 
 /** HTTP status of each ledger error, shared by every record write. */
-export const ledgerErrorStatus: Record<LedgerErrorCode, 400 | 409> = {
-  FUTURE_EFFECTIVE_TIME: 400,
-  REASON_REQUIRED: 400,
-  RECORD_ALREADY_VOID: 409,
-};
-
 function failure(code: RecordErrorCode, error: string): RecordErrorBody {
   return { code, error };
 }
@@ -31,14 +23,9 @@ export function recordRoutes(db: PostgresJsDatabase | undefined) {
     await next();
   });
   if (!db) return routes.all("*", (c) => c.json(failure("RECORDS_UNAVAILABLE", "Stock database is unavailable."), 503));
-  routes.onError((error, c) => {
-    if (error instanceof InventoryOperationConflict) return c.json(failure(error.code, error.message), 409);
-    if (error instanceof RequestError) {
-      return c.json(failure(error.status === 404 ? "NOT_FOUND" : "INVALID_INPUT", error.message), error.status);
-    }
-    if (error instanceof LedgerError) return c.json(failure(error.code, error.message), ledgerErrorStatus[error.code]);
-    return c.json(failure("RECORD_REQUEST_FAILED", "Could not complete the record request."), 500);
-  });
+  routes.onError(routeErrors({
+    failure: failure("RECORD_REQUEST_FAILED", "Could not complete the record request."), codeRequestErrors: true,
+  }));
 
   routes.get("/actors", async (c) => {
     const rows = await db.execute<RecordActorOption>(sql`
@@ -61,7 +48,8 @@ export function recordRoutes(db: PostgresJsDatabase | undefined) {
     const from = c.req.query("from");
     const through = c.req.query("through");
     const q = c.req.query("q")?.replaceAll("\0", "").trim().slice(0, 100);
-    const limit = Math.min(Math.max(Number(c.req.query("limit") ?? 50) || 50, 1), 500);
+    // Keyset paging: the next page starts after the record the previous page ended with.
+    const { limit, before: cursor } = readListPage(c);
     if (kinds.some((kind) => !(recordKinds as readonly string[]).includes(kind))) throw new RequestError("Invalid record kind.");
     if (status && status !== "saved" && status !== "void") throw new RequestError("Invalid record status.");
     if (!range) throw new RequestError("Invalid range.");
@@ -95,6 +83,9 @@ export function recordRoutes(db: PostgresJsDatabase | undefined) {
       where true
         ${kinds.length ? sql`and r.kind::text = any(${list(kinds, "text")})` : sql``}
         ${status ? sql`and r.status::text = ${status}` : sql``}
+        ${cursor ? sql`and (r.effective_at, r.recorded_at, r.id) < (
+          select cursor.effective_at, cursor.recorded_at, cursor.id from klokkylen.records cursor where cursor.id = ${cursor}::uuid
+        )` : sql``}
         ${hours ? sql`and r.effective_at >= statement_timestamp() - ${hours} * interval '1 hour'` : sql``}
         ${from ? sql`and r.effective_at >= (${from}::date::timestamp at time zone 'Europe/Oslo')` : sql``}
         ${through ? sql`and r.effective_at < ((${through}::date + 1)::timestamp at time zone 'Europe/Oslo')` : sql``}

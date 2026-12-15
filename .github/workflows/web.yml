@@ -1,10 +1,16 @@
-name: Web checks
+name: Checks
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   web:
@@ -16,6 +22,35 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
+      - run: bun run lint
       - run: git diff --exit-code -- apps/web/src/routeTree.gen.ts
-      - run: bun test apps/web
+      - run: bun test apps/web shared
       - run: bun run --cwd apps/web build
+
+  # The API, ledger and contract suites need PostgreSQL; without a database they skip and pass.
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: klokkylen
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: klokkylen_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U klokkylen -d klokkylen_test"
+          --health-interval 2s --health-timeout 2s --health-retries 15
+    env:
+      DATABASE_URL: postgres://klokkylen:ci-only@127.0.0.1:5432/klokkylen_test
+      CATALOGUE_TEST_DATABASE_URL: postgres://klokkylen:ci-only@127.0.0.1:5432/klokkylen_test
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun run check:generated
+      - run: bun run --cwd apps/api db:migrate
+      - run: bun run test:db
+      - run: bun run --cwd apps/api build

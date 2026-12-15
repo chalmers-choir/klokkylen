@@ -2,7 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, Outlet, useLocation, useRouter } from "@tanstack/react-router";
 import {
-  ChartColumn, Ellipsis, Flag, History, Package, Refrigerator, ScrollText, ShoppingBasket, Trash2, Warehouse, X,
+  ChartColumn, Ellipsis, Flag, Package, Refrigerator, ScrollText, ShoppingBasket, Trash2, Warehouse, X,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -14,6 +14,7 @@ import { Badge } from "~/shared/ui/badge";
 import { Button } from "~/shared/ui/button";
 import { cn } from "~/shared/utils";
 import { shoppingListQuery } from "~/shopping-list/api";
+import { ThemePicker } from "~/shared/theme-picker";
 
 const rootRoute = getRouteApi("__root__");
 
@@ -68,19 +69,18 @@ function TabLink({ link, count }: { link: NavLink; count: number }) {
 
 /** The tab bar a phone uses to move around. */
 function TabBar({ accountActions }: { accountActions: ReactNode }) {
-  const [open, setOpen] = useState(false);
+  // The sheet belongs to the page it was opened on, so it closes itself whenever the page changes.
+  const [openOn, setOpenOn] = useState<string>();
   const counts = useNavCounts(true);
   const pathname = useLocation({ select: (location) => location.pathname });
   const moreActive = moreLinks.some(({ to }) => to === pathname);
   const pendingMore = moreLinks.reduce((sum, { to }) => sum + (counts[to] ?? 0), 0);
-
-  // The sheet closes itself whenever the page changes.
-  useEffect(() => setOpen(false), [pathname]);
+  const open = openOn === pathname;
 
   return (
     <nav aria-label="Huvudmeny" className="tab-bar md:hidden">
       {primaryLinks.map((link) => <TabLink key={link.to} link={link} count={counts[link.to] ?? 0} />)}
-      <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Root open={open} onOpenChange={(next) => setOpenOn(next ? pathname : undefined)}>
         <Dialog.Trigger className="tab-link" aria-current={moreActive ? "page" : undefined}>
           <span className="tab-indicator" data-active={moreActive || open ? "" : undefined}>
             <Ellipsis aria-hidden="true" className="size-5" />
@@ -172,6 +172,7 @@ function AccountActions({ name, pending, error, onSignOut }: {
           {pending ? "Loggar ut…" : "Logga ut"}
         </Button>
       </div>
+      <ThemePicker />
       {error && <p role="alert" className="text-destructive">{error}</p>}
     </div>
   );

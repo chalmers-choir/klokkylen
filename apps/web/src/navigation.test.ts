@@ -1,8 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
-import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
-import { stockPurchaseQuery } from "./stock-purchases/api";
 
 const admin = { accountId: "test-admin", name: "Test admin", admin: true, renewalRequired: false };
 const testRecordId = "b5706cbc-475d-441b-8a8c-a8fc296078d6";

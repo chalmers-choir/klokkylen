@@ -187,7 +187,7 @@ function DrinkSlot({ drink, onSelect, firstPage }: { drink: FridgeDrink; onSelec
         </div>
         <div id={badgeId} className="pointer-events-none absolute inset-0">
           {drink.availability !== "In stock" && (
-            <Badge className={cn("absolute top-1 right-0 px-1.5", soldOut ? "bg-foreground text-card" : "border-amber-200 bg-amber-50 text-amber-950")}>
+            <Badge className={cn("absolute top-1 right-0 px-1.5", soldOut ? "bg-foreground text-card" : "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100")}>
               {availabilityLabels[drink.availability]}
             </Badge>
           )}
