@@ -230,3 +230,32 @@ integrationTest("pages through the record log after the last record of each page
   expect(pages.map((page) => page.length)).toEqual([2, 2, 1]);
   expect((await request("/records?before=not-a-record")).status).toBe(404);
 });
+
+integrationTest("downloads every matching record as Swedish Excel CSV despite list pagination", async () => {
+  const note = '=Klok;"CSV"';
+  const day = "2000-01-02";
+  const rows = await client!`
+    insert into klokkylen.records (kind, effective_at, recorded_at, note)
+    select 'price', '2000-01-02T00:00:00Z', '2000-01-02T00:00:00Z', ${note}
+    from generate_series(1, 130)
+    returning id
+  `;
+  try {
+    const response = await request(`/records/export.csv?kind=price&from=${day}&through=${day}&limit=1`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-disposition")).toContain("handelser.csv");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    expect(bytes.subarray(0, 3)).toEqual(new Uint8Array([239, 187, 191]));
+    const csv = new TextDecoder().decode(bytes);
+    expect(csv.split("\r\n")).toHaveLength(132);
+    expect(csv).toContain('2000-01-02 01:00:00');
+    expect(csv).toContain('"\'=Klok;""CSV"""');
+    for (const path of ["/valuation/export.csv?view=liquor", "/history/export.csv?range=24h&view=liquor"]) {
+      const download = await request(path);
+      expect(download.status).toBe(200);
+      expect(await download.text()).toContain(";Sprit;");
+    }
+  } finally {
+    await client!`delete from klokkylen.records where id in ${client!(rows.map(({ id }) => id))}`;
+  }
+});

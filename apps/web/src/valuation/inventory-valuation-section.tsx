@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { InventoryValuation, InventoryView } from "@klokkylen/contracts/valuation";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
-import { Button } from "~/shared/ui/button";
+import { Button, buttonVariants } from "~/shared/ui/button";
 import { formatPrice } from "~/catalogue/format";
 import { valuationQuery } from "./api";
 
@@ -12,7 +12,11 @@ export function InventoryValuationSection({ view }: { view: InventoryView }) {
 
   return (
     <section aria-labelledby="inventory-valuation">
-      <h2 id="inventory-valuation" className="mb-3 text-xl font-semibold">Aktuellt lagervärde</h2>
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="inventory-valuation" className="text-xl font-semibold">Aktuellt lagervärde</h2>
+        {valuation.data && <a href={`/api/valuation/export.csv?${new URLSearchParams({ at: valuation.data.at, view })}`}
+          className={buttonVariants({ variant: "outline" })}>Ladda ned CSV</a>}
+      </header>
       {valuation.isPending && <p role="status" className="text-sm text-muted-foreground">Beräknar lagervärde…</p>}
       {valuation.isError && <Alert variant="destructive">
         <AlertTitle>{valuation.error.message}</AlertTitle>

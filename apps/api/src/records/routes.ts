@@ -1,5 +1,8 @@
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
+import type postgres from "postgres";
+import type { Context } from "hono";
+import { csvDownload, csvMoney, csvTime } from "../csv";
 import { sql } from "drizzle-orm";
 import { readHistoryDate, readHistoryRange } from "@klokkylen/contracts/history";
 import { recordKindLabels, recordKinds, recordPaths, type RecordActorOption, type RecordErrorBody, type RecordErrorCode, type VoidedRecord } from "@klokkylen/contracts/ledger";
@@ -15,8 +18,13 @@ function failure(code: RecordErrorCode, error: string): RecordErrorBody {
   return { code, error };
 }
 
+type RecordExportRow = Omit<import("@klokkylen/contracts/ledger").RecordSummary, "effectiveAt" | "recordedAt" | "voidedAt"> & {
+  effectiveAt: Date; recordedAt: Date; voidedAt: Date | null;
+  note: string | null; purchaseMinor: string | null; receiptTotalMinor: number | null; writeOffMinor: string | null;
+};
+
 /** Writes that apply to a record of any kind. */
-export function recordRoutes(db: PostgresJsDatabase | undefined) {
+export function recordRoutes(db: PostgresJsDatabase | undefined, client?: postgres.Sql) {
   const routes = new Hono<ViewerEnv>();
   routes.use("*", async (c, next) => {
     c.header("Cache-Control", "no-store");
@@ -38,7 +46,7 @@ export function recordRoutes(db: PostgresJsDatabase | undefined) {
     return c.json([...rows].sort((a, b) => a.label.localeCompare(b.label, "sv-SE")));
   });
 
-  routes.get("/", async (c) => {
+  function recordsQuery(c: Context, exporting: boolean) {
     const kinds = [...c.req.queries("kind") ?? []];
     const products = [...c.req.queries("product") ?? [], ...c.req.queries("productId") ?? []];
     const tags = [...c.req.queries("tag") ?? []];
@@ -49,7 +57,7 @@ export function recordRoutes(db: PostgresJsDatabase | undefined) {
     const through = c.req.query("through");
     const q = c.req.query("q")?.replaceAll("\0", "").trim().slice(0, 100);
     // Keyset paging: the next page starts after the record the previous page ended with.
-    const { limit, before: cursor } = readListPage(c);
+    const { limit, before: cursor } = exporting ? { limit: undefined, before: undefined } : readListPage(c);
     if (kinds.some((kind) => !(recordKinds as readonly string[]).includes(kind))) throw new RequestError("Invalid record kind.");
     if (status && status !== "saved" && status !== "void") throw new RequestError("Invalid record status.");
     if (!range) throw new RequestError("Invalid range.");
@@ -63,14 +71,23 @@ export function recordRoutes(db: PostgresJsDatabase | undefined) {
     const hours = range === "all" ? undefined : range === "24h" ? 24 : Number(range) * 24;
     const needle = q ? q.toLocaleLowerCase("sv-SE") : undefined;
     const matchingKinds = needle ? recordKinds.filter((kind) => recordKindLabels[kind].toLocaleLowerCase("sv-SE").includes(needle)) : [];
-    const rows = await db.execute(sql`
+    return sql`
       select r.id, r.kind, r.status, r.effective_at as "effectiveAt", r.recorded_at as "recordedAt",
         r.actor_name as "savedBy", supplier.name as "supplierName", r.voided_at as "voidedAt", r.voided_by_name as "voidedBy", r.void_reason as "voidReason",
         exists (select 1 from klokkylen.empty_reports er where er.count_id = r.id) as "fromReport",
         prod.names as "productNames", price.amount_minor as "priceMinor"
+        ${exporting ? sql`, r.note,
+          receipt.receipt_total_minor as "receiptTotalMinor",
+          (select sum(line.net_amount_minor) from klokkylen.purchase_receipt_lines line
+            join klokkylen.record_lines item on item.id = line.record_line_id where item.record_id = r.id) as "purchaseMinor",
+          case when r.kind in ('waste', 'representation') then (
+            select sum(abs(m.quantity) * m.unit_cost_minor)
+            from klokkylen.stock_movements m where m.record_id = r.id
+          ) end as "writeOffMinor"` : sql``}
       from klokkylen.records r
       left join klokkylen.suppliers supplier on supplier.id = r.supplier_id
       left join klokkylen.price_records price on price.record_id = r.id
+      ${exporting ? sql`left join klokkylen.purchase_receipts receipt on receipt.record_id = r.id` : sql``}
       left join lateral (
         select coalesce(array_agg(distinct p.name order by p.name), '{}') as names, coalesce(array_agg(distinct p.id), '{}') as ids
         from (
@@ -103,9 +120,22 @@ export function recordRoutes(db: PostgresJsDatabase | undefined) {
           ${matchingKinds.length ? sql`or r.kind::text = any(${list([...matchingKinds], "text")})` : sql``}
         )` : sql``}
       order by r.effective_at desc, r.recorded_at desc, r.id desc
-      limit ${limit}
-    `);
-    return c.json(rows);
+      ${limit === undefined ? sql`` : sql`limit ${limit}`}
+    `;
+  }
+
+  routes.get("/", async (c) => c.json(await db.execute(recordsQuery(c, false))));
+  routes.get("/export.csv", (c) => {
+    if (!client) return c.json(failure("RECORDS_UNAVAILABLE", "Stock database is unavailable."), 503);
+    return csvDownload<RecordExportRow>(client, recordsQuery(c, true), "handelser", [
+      "Händelse-ID", "Typ", "Status", "Gäller (Europe/Oslo)", "Sparad (Europe/Oslo)", "Sparad av", "Leverantör",
+      "Produkter", "Anteckning", "Inköp exkl. pant (SEK)", "Kvittobelopp (SEK)", "Svinn eller representation (SEK)",
+      "Försäljningspris (SEK)", "Makulerad (Europe/Oslo)", "Makulerad av", "Anledning",
+    ], (row) => [
+      row.id, recordKindLabels[row.kind], row.status === "void" ? "Makulerad" : "Sparad", csvTime(row.effectiveAt),
+      csvTime(row.recordedAt), row.savedBy, row.supplierName, row.productNames.join(", "), row.note, csvMoney(row.purchaseMinor),
+      csvMoney(row.receiptTotalMinor), csvMoney(row.writeOffMinor), csvMoney(row.priceMinor), csvTime(row.voidedAt), row.voidedBy, row.voidReason,
+    ]);
   });
 
   routes.get("/:id", async (c) => {

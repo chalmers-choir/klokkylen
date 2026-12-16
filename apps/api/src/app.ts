@@ -65,13 +65,13 @@ export function createApp(
   app.route("/wishes", wishRoutes(db));
   app.route("/shopping-list", shoppingListRoutes(db));
   app.route(stockPurchasePaths.base, stockPurchaseRoutes(db));
-  app.route(recordPaths.base, recordRoutes(db));
+  app.route(recordPaths.base, recordRoutes(db, client));
   app.route(writeOffPaths.waste, writeOffRoutes(db, "waste"));
   app.route(writeOffPaths.representation, writeOffRoutes(db, "representation"));
   app.route(suppliersPath, supplierRoutes(db));
   app.route("/liquor", liquorRoutes(db));
-  app.route("/valuation", valuationRoutes(db));
-  app.route("/history", historyRoutes(db));
+  app.route("/valuation", valuationRoutes(db, client));
+  app.route("/history", historyRoutes(db, client));
 
   app.get("/health", async (c) => {
     c.header("Cache-Control", "no-store");

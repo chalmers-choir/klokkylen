@@ -48,7 +48,7 @@ async function readRecord<T>(path: string, check: (value: unknown) => value is T
   return data;
 }
 
-function recordsPath(filters: RecordLogFilters, before: string | undefined) {
+function recordFiltersParams(filters: RecordLogFilters) {
   const params = new URLSearchParams();
   const add = (name: string, values: readonly string[] | string | undefined) => {
     for (const value of typeof values === "string" ? [values] : values ?? []) params.append(name, value);
@@ -57,14 +57,18 @@ function recordsPath(filters: RecordLogFilters, before: string | undefined) {
   add("product", filters.products); add("tag", filters.tags); add("range", filters.range);
   add("from", filters.from); add("through", filters.through);
   if (filters.liquor) params.set("liquor", "1");
-  return listPagePath(recordPaths.base, before, params);
+  return params;
+}
+
+export function recordsCsvUrl(filters: RecordLogFilters) {
+  return `/api${recordPaths.base}/export.csv?${recordFiltersParams(filters)}`;
 }
 
 /** The record log, a page at a time. Each page after the first continues after the last record of the one before. */
 export function recordsQuery(filters: RecordLogFilters) {
   return infiniteQueryOptions({
     ...pageQueryRefresh, ...listPaging, queryKey: ["records", filters], placeholderData: keepPreviousData,
-    queryFn: ({ signal, pageParam }) => readRecord(recordsPath(filters, pageParam), isRecordList, signal),
+    queryFn: ({ signal, pageParam }) => readRecord(listPagePath(recordPaths.base, pageParam, recordFiltersParams(filters)), isRecordList, signal),
   });
 }
 export const recordActorsQuery = queryOptions({

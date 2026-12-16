@@ -65,20 +65,24 @@ function stockAndValueAt(time: SQLWrapper) {
   `;
 }
 
-export async function valuationAt(db: PostgresJsDatabase, at?: Date): Promise<InventoryValuation> {
+export function valuationQuery(at?: Date, exporting = false) {
   const time = sql`valuation.at`;
   // Read all totals in one statement so they share a snapshot while records are being corrected.
-  const [totals] = await db.execute<Omit<InventoryValuation, "at"> & { at: Date }>(sql`
+  return sql`
     select valuation.at, inventory."knownPurchaseValueMinor", inventory."drinkPurchaseValueMinor", inventory."liquorPurchaseValueMinor",
       inventory."unknownCostUnits", inventory."unknownCostBottles", inventory."sellingValueMinor", inventory.inventory
-      , coalesce((select jsonb_agg(jsonb_build_object('productId', product.id, 'name', product.name, 'kind', product.kind, 'quantity', movement.balance_after)
+      ${exporting ? sql`` : sql`, coalesce((select jsonb_agg(jsonb_build_object('productId', product.id, 'name', product.name, 'kind', product.kind, 'quantity', movement.balance_after)
           order by product.name, product.id)
         from klokkylen.products product
         cross join lateral (${lastMovementAsOf(sql`product.id`, time)}) movement
-        where movement.balance_after < 0), '[]'::jsonb) as "negativeBalances"
+        where movement.balance_after < 0), '[]'::jsonb) as "negativeBalances"`}
     from (select ${at ? sql`${at.toISOString()}::timestamptz` : sql`statement_timestamp()`} as at) valuation
     cross join lateral (${stockAndValueAt(time)}) inventory
-  `);
+  `;
+}
+
+export async function valuationAt(db: PostgresJsDatabase, at?: Date): Promise<InventoryValuation> {
+  const [totals] = await db.execute<Omit<InventoryValuation, "at"> & { at: Date }>(valuationQuery(at));
   if (!totals) throw new Error("Valuation totals query returned no record.");
   return { ...totals, at: totals.at.toISOString() };
 }

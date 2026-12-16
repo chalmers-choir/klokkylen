@@ -53,6 +53,7 @@ export function InventoryHistorySection({ range, view }: { range: HistoryRange; 
     <header className="mb-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="inventory-history" className="text-xl font-semibold">Historik</h2>
+        <a href={`/api/history/export.csv?${new URLSearchParams({ range, view })}`} className={buttonVariants({ variant: "outline" })}>Ladda ned CSV</a>
         <Link to="/admin/records" className={buttonVariants({ variant: "outline" })}>
           Öppna händelser
         </Link>

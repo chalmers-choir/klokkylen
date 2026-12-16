@@ -16,7 +16,7 @@ import { submitInventoryOperation } from "~/shared/inventory-operation";
 import { refreshInventory } from "~/inventory/cache";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Badge } from "~/shared/ui/badge";
-import { Button } from "~/shared/ui/button";
+import { Button, buttonVariants } from "~/shared/ui/button";
 import { AppDialog } from "~/shared/ui/dialog";
 import { DatePicker, DateTimeField } from "~/shared/ui/date-picker";
 import { Input } from "~/shared/ui/input";
@@ -28,7 +28,7 @@ import { StockPurchaseDetails } from "~/stock-purchases/stock-purchase-details";
 import { StockPurchaseForm } from "~/stock-purchases/stock-purchase-form";
 import { WriteOffDetails } from "~/write-offs/write-off-details";
 import { WriteOffForm, type WriteOffPrefill } from "~/write-offs/write-off-form";
-import { recordQuery, recordsQuery, voidRecord } from "./api";
+import { recordsCsvUrl, recordQuery, recordsQuery, voidRecord } from "./api";
 import { Facts, MovementList, SectionHeading, Time, VoidedNotice } from "./detail-ui";
 import { RecordFilters } from "./record-date-filter";
 import { filtersOf, isFiltered, type RecordLogFilters, type StockRecordsSearch } from "./search";
@@ -91,6 +91,7 @@ export function RecordsPage() {
   return <section className="grid gap-4" aria-labelledby="records-title">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 id="records-title">Händelser</h1>
+      <a href={recordsCsvUrl(filters)} className={buttonVariants({ variant: "outline" })}>Ladda ned CSV</a>
     </header>
     <div>
       <RecordFilters key={filterReset} search={filters} onChange={changeFilters} searching={records.isPlaceholderData} />
