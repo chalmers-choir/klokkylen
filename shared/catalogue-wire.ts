@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import {
   containers,
+  maxAlcoholFreeAbv,
   maxPourMl,
   maxProductDescriptionLength,
   maxProductImageUrlLength,
@@ -66,8 +67,8 @@ export const productBodySchema = v.pipe(
   ),
   v.forward(
     v.check(
-      ({ shelf, alcoholByVolume }) => shelf !== "alcohol-free" || alcoholByVolume === 0,
-      "Ange 0 % alkoholhalt för hyllan Alkoholfritt.",
+      ({ shelf, alcoholByVolume }) => shelf !== "alcohol-free" || (alcoholByVolume !== null && alcoholByVolume <= maxAlcoholFreeAbv),
+      "Ange en alkoholhalt på högst 0,5 % för hyllan Alkoholfritt.",
     ),
     ["alcoholByVolume"],
   ),

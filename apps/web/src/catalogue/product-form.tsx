@@ -2,6 +2,7 @@ import {
   containers,
   defaultLiquorSellingPriceMinor,
   defaultPourMl,
+  maxAlcoholFreeAbv,
   maxPourMl,
   maxProductDescriptionLength,
   maxProductImageUrlLength,
@@ -130,7 +131,7 @@ export function ProductForm({
   const shelf = useStore(form.store, (state) => state.values.shelf);
   const abv = useStore(form.store, (state) => state.values.abv);
   const isUnit = kind === "unit";
-  const hasAlcohol = Number(abv.trim().replace(",", ".")) > 0;
+  const exceedsAlcoholFreeLimit = Number(abv.trim().replace(",", ".")) > maxAlcoholFreeAbv;
 
   return (
     <Form submit={() => form.handleSubmit()}>
@@ -216,7 +217,8 @@ export function ProductForm({
               }}
               listeners={{
                 onChange: ({ value }) => {
-                  if (shelf === "alcohol-free" && Number(value.trim().replace(",", ".")) > 0) form.setFieldValue("shelf", "");
+                  if (shelf === "alcohol-free" && Number(value.trim().replace(",", ".")) > maxAlcoholFreeAbv)
+                    form.setFieldValue("shelf", "");
                 },
               }}
             >
@@ -257,7 +259,11 @@ export function ProductForm({
           {isUnit && (
             <form.Field name="shelf" validators={{ onSubmit: ({ value }) => requiredText(value, "Välj ett hyllplan.") }}>
               {(field) => (
-                <FormField field={field} label="Hyllplan" descriptionId={hasAlcohol || shelf === "alcohol-free" ? "shelf-hint" : undefined}>
+                <FormField
+                  field={field}
+                  label="Hyllplan"
+                  descriptionId={exceedsAlcoholFreeLimit || shelf === "alcohol-free" ? "shelf-hint" : undefined}
+                >
                   {(control) => (
                     <>
                       <NativeSelect
@@ -272,13 +278,13 @@ export function ProductForm({
                           Välj hyllplan
                         </NativeSelectOption>
                         {shelves.map((item) => (
-                          <NativeSelectOption key={item} value={item} disabled={item === "alcohol-free" && hasAlcohol}>
+                          <NativeSelectOption key={item} value={item} disabled={item === "alcohol-free" && exceedsAlcoholFreeLimit}>
                             {shelfLabels[item]}
                           </NativeSelectOption>
                         ))}
                       </NativeSelect>
-                      {(hasAlcohol || shelf === "alcohol-free") && (
-                        <FieldDescription id="shelf-hint">Hyllplanet Alkoholfritt kräver 0 % alkohol.</FieldDescription>
+                      {(exceedsAlcoholFreeLimit || shelf === "alcohol-free") && (
+                        <FieldDescription id="shelf-hint">Hyllplanet Alkoholfritt kräver högst 0,5 % alkohol.</FieldDescription>
                       )}
                     </>
                   )}

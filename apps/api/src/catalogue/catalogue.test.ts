@@ -234,17 +234,19 @@ integrationTest("validates product kind, shelf and barcode type", async () => {
 integrationTest("protects the Alcohol-free shelf and updates drink measurements", async () => {
   await expect(client!`insert into klokkylen.products (name, kind, shelf, container)
     values ('Legacy unknown ABV', 'unit', 'alcohol-free', 'can')`).rejects.toMatchObject({
-    constraint_name: "products_alcohol_free_explicit_zero_abv",
+    constraint_name: "products_alcohol_free_abv_limit",
   });
-  const name = "Sparkling water " + crypto.randomUUID();
+  const name = "Alcohol-free lager " + crypto.randomUUID();
   const product = { ...sample, name, shelf: "alcohol-free", volumeMl: 330, barcodes: [] };
-  expect((await request("", "POST", { ...product, alcoholByVolume: 4.5 })).status).toBe(400);
+  expect((await request("", "POST", { ...product, alcoholByVolume: 0.51 })).status).toBe(400);
   expect((await request("", "POST", product)).status).toBe(400);
   expect((await request("", "POST", { ...product, alcoholByVolume: 0, volumeMl: -1 })).status).toBe(400);
-  const created = await request("", "POST", { ...product, alcoholByVolume: 0 });
+  const created = await request("", "POST", { ...product, alcoholByVolume: 0.5 });
   expect(created.status).toBe(201);
   const { id } = await created.json();
-  expect((await request("/" + id, "PUT", { ...product, alcoholByVolume: 0.5 })).status).toBe(400);
+  expect((await request("/" + id, "PUT", { ...product, alcoholByVolume: 0.51 })).status).toBe(400);
+  expect((await request("/" + id, "PUT", { ...product, alcoholByVolume: 0 })).status).toBe(200);
+  expect((await request("/" + id, "PUT", { ...product, alcoholByVolume: 0.5 })).status).toBe(200);
   expect(
     (
       await request("/" + id, "PUT", {

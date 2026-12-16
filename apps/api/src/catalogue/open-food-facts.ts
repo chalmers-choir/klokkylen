@@ -1,4 +1,4 @@
-import { openFoodFactsImagePrefix, type BarcodeSuggestion } from "@klokkylen/contracts/catalogue";
+import { maxAlcoholFreeAbv, openFoodFactsImagePrefix, type BarcodeSuggestion } from "@klokkylen/contracts/catalogue";
 
 const fields = "product_name,quantity,product_quantity,product_quantity_unit,nutriments,image_front_url,packaging_tags,categories_tags";
 const millilitres: Record<string, number> = { ml: 1, cl: 10, l: 1000 };
@@ -22,8 +22,9 @@ function readVolumeMl(product: Record<string, unknown>) {
 /** Maps an Open Food Facts product to catalogue fields, dropping anything the catalogue would reject. */
 export function readOpenFoodFactsProduct(product: Record<string, unknown>): BarcodeSuggestion {
   const nutriments = product.nutriments && typeof product.nutriments === "object" ? (product.nutriments as Record<string, unknown>) : {};
-  const statedAbv = number(nutriments.alcohol_100g ?? nutriments.alcohol);
-  let alcoholByVolume = statedAbv !== null && statedAbv >= 0 && statedAbv <= 100 ? Math.round(statedAbv * 100) / 100 : null;
+  const parsedAbv = number(nutriments.alcohol_100g ?? nutriments.alcohol);
+  const statedAbv = parsedAbv !== null && parsedAbv >= 0 && parsedAbv <= 100 ? parsedAbv : null;
+  let alcoholByVolume = statedAbv === null ? null : Math.round(statedAbv * 100) / 100;
   const categories = tags(product.categories_tags);
   const has = (...names: string[]) => names.some((name) => categories.includes(name));
   let shelf: BarcodeSuggestion["shelf"] = has("en:ciders", "en:hard-seltzers")
@@ -33,10 +34,9 @@ export function readOpenFoodFactsProduct(product: Record<string, unknown>): Barc
       : categories.length
         ? "other"
         : null;
-  // The alcohol-free shelf requires exactly 0 %, so low-alcohol beers stay on the beer shelf.
-  if ((alcoholByVolume ?? 0) === 0 && has("en:non-alcoholic-beverages", "en:non-alcoholic-beers", "en:alcohol-free-beers")) {
+  if ((statedAbv ?? 0) <= maxAlcoholFreeAbv && has("en:non-alcoholic-beverages", "en:non-alcoholic-beers", "en:alcohol-free-beers")) {
     shelf = "alcohol-free";
-    alcoholByVolume = 0;
+    alcoholByVolume ??= 0;
   }
   const packaging = tags(product.packaging_tags);
   const image = text(product.image_front_url);

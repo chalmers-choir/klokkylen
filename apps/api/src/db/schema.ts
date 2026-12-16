@@ -1,4 +1,4 @@
-import { containers, productKinds, shelves, type CatalogueFieldsChanged } from "@klokkylen/contracts/catalogue";
+import { containers, maxAlcoholFreeAbv, productKinds, shelves, type CatalogueFieldsChanged } from "@klokkylen/contracts/catalogue";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -71,8 +71,8 @@ export const products = klokkylen.table(
     check("products_positive_volume", sql`${table.volumeMl} > 0`),
     check("products_abv_range", sql`${table.alcoholByVolume} between 0 and 100`),
     check(
-      "products_alcohol_free_explicit_zero_abv",
-      sql`${table.shelf} is distinct from 'alcohol-free' or ${table.alcoholByVolume} is not distinct from 0`,
+      "products_alcohol_free_abv_limit",
+      sql`${table.shelf} is distinct from 'alcohol-free' or (${table.alcoholByVolume} is not null and ${table.alcoholByVolume} <= ${sql.raw(String(maxAlcoholFreeAbv))})`,
     ),
   ],
 );

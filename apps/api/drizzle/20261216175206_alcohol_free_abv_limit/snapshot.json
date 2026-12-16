@@ -1,0 +1,67 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "0edd1b6a-8fc5-4b80-80ce-09c5abdc223f",
+  "prevIds": [
+    "dd62e96e-f2de-4284-a10f-037133a10485"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "klokkylen",
+        "products"
+      ],
+      "writes": [
+        "s|ck|klokkylen.products.products_alcohol_free_explicit_zero_abv",
+        "n|ck|klokkylen.products.products_alcohol_free_explicit_zero_abv",
+        "e|ck|klokkylen.products.products_alcohol_free_explicit_zero_abv",
+        "n|con|klokkylen.products.products_alcohol_free_explicit_zero_abv"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.products",
+        "n|sch|klokkylen",
+        "e|col|klokkylen.products.shelf",
+        "e|col|klokkylen.products.alcohol_by_volume"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "klokkylen",
+        "products"
+      ],
+      "writes": [
+        "s|ck|klokkylen.products.products_alcohol_free_abv_limit",
+        "n|ck|klokkylen.products.products_alcohol_free_abv_limit",
+        "e|ck|klokkylen.products.products_alcohol_free_abv_limit",
+        "n|con|klokkylen.products.products_alcohol_free_abv_limit"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.products",
+        "n|sch|klokkylen",
+        "n|col|klokkylen.products.shelf",
+        "n|col|klokkylen.products.alcohol_by_volume"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "products",
+        "name": "products_alcohol_free_abv_limit",
+        "value": "\"shelf\" is distinct from 'alcohol-free' or (\"alcohol_by_volume\" is not null and \"alcohol_by_volume\" <= 0.5)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"klokkylen\",\"products\",\"products_alcohol_free_explicit_zero_abv\"]"
+    }
+  ]
+}

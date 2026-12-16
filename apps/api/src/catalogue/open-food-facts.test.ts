@@ -22,6 +22,19 @@ test("maps a soft drink to the alcohol-free shelf with 0 % alcohol", () => {
   });
 });
 
+test.each([
+  [0.5, "alcohol-free", 0.5],
+  [0.504, "beer", 0.5],
+  [0.51, "beer", 0.51],
+] as const)("suggests the shelf for a beer with %f percent ABV", (statedAbv, shelf, alcoholByVolume) => {
+  expect(
+    readOpenFoodFactsProduct({
+      categories_tags: ["en:beers", "en:non-alcoholic-beers"],
+      nutriments: { alcohol_100g: statedAbv },
+    }),
+  ).toMatchObject({ shelf, alcoholByVolume });
+});
+
 test("maps a beer, reads volume from the stated quantity and drops foreign images", () => {
   expect(
     readOpenFoodFactsProduct({
