@@ -73,8 +73,8 @@ export function CountForm({ catalogue, onCancel, onSave }: { catalogue: ProductL
         return;
       }
       if (cannotSave) return;
-      const openingStock = new Set(rows.filter((row) => row.openingStock).map((row) => row.productId));
-      save.mutate(stockCountBody(value, review.partial, openingStock), {
+      const costEntryProducts = new Set(rows.filter((row) => row.canSetUnitCost).map((row) => row.productId));
+      save.mutate(stockCountBody(value, review.partial, costEntryProducts), {
         onSuccess: ({ id }) => {
           discardStockCountDraft(storage);
           onSave(id);
@@ -130,15 +130,14 @@ export function CountForm({ catalogue, onCancel, onSave }: { catalogue: ProductL
     form.setFieldValue("bottles", (current) => current.filter((bottle) => bottle.bottleId !== bottleId));
   }
 
-  // Opening stock is prefilled with Förvalt inköpspris once the review shows which drinks have no history.
+  // Prefill Förvalt inköpspris where the review lets the counter supply a unit cost.
   const prefilled = useRef(new Set<string>());
   useEffect(() => {
     if (!expected.data) return;
-    form.state.values.items.forEach((item, index) => {
-      const opening = !expected.data.some(({ id, expectedStock }) => id === item.productId && expectedStock !== null);
-      const cost = drinksById.get(item.productId)?.purchasePriceMinor;
-      if (!opening || item.openingCost || cost == null || prefilled.current.has(item.productId)) return;
-      prefilled.current.add(item.productId);
+    rows.forEach(({ productId, canSetUnitCost }, index) => {
+      const cost = drinksById.get(productId)?.purchasePriceMinor;
+      if (!canSetUnitCost || items[index]?.openingCost || cost == null || prefilled.current.has(productId)) return;
+      prefilled.current.add(productId);
       form.setFieldValue(`items[${index}].openingCost`, amountText(cost));
     });
   });
@@ -384,9 +383,11 @@ export function CountForm({ catalogue, onCancel, onSave }: { catalogue: ProductL
                       )}
                     </p>
                     {row.large && <p className="col-span-2 text-xs font-medium text-destructive">Stor skillnad – räkna gärna om</p>}
-                    {row.openingStock && (
+                    {row.canSetUnitCost && (
                       <div className="col-span-2 mt-1 grid gap-1.5 rounded-lg bg-muted/50 p-2.5">
-                        <p className="text-xs text-muted-foreground">Ingående lager. Ange inköpspris per styck, exklusive pant.</p>
+                        <p className="text-xs text-muted-foreground">
+                          {row.openingStock && "Ingående lager. "}Ange inköpspris per styck, exklusive pant.
+                        </p>
                         <form.Field
                           name={`items[${index}].openingCost`}
                           validators={{ onSubmit: ({ value }) => decimal(value, { label: "ett inköpspris", max: 1_000_000 }) }}

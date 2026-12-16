@@ -22,12 +22,22 @@ test("the review compares each counted drink with its expected stock, marking dr
   ];
   expect(countReview(counted, expected, true)).toEqual({
     rows: [
-      { productId: "lager", counted: 18, expected: 24, difference: -6, large: true, openingStock: false },
-      { productId: "cider", counted: 11, expected: 10, difference: 1, large: false, openingStock: false },
-      { productId: "stout", counted: 6, expected: null, difference: null, large: false, openingStock: true },
+      { productId: "lager", counted: 18, expected: 24, difference: -6, large: true, openingStock: false, canSetUnitCost: false },
+      { productId: "cider", counted: 11, expected: 10, difference: 1, large: false, openingStock: false, canSetUnitCost: false },
+      { productId: "stout", counted: 6, expected: null, difference: null, large: false, openingStock: true, canSetUnitCost: true },
     ],
     zeroCheck: [],
   });
+});
+
+test("a surplus can be given a unit cost after an earlier count left no known cost", () => {
+  const expected = [
+    { ...drink("uncosted", 0), averageCostKnown: false },
+    { ...drink("costed", 0), averageCostKnown: true },
+    { ...drink("no-surplus", 2), averageCostKnown: false },
+  ];
+  const counted = expected.map(({ id }) => ({ productId: id, quantity: 2 }));
+  expect(countReview(counted, expected, true).rows.map(({ canSetUnitCost }) => canSetUnitCost)).toEqual([true, false, false]);
 });
 
 test("a full count's Zero check lists uncounted drinks with expected stock, inactive ones only while some is expected", () => {

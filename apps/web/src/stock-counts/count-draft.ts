@@ -15,7 +15,7 @@ export type CountDraftItem = {
   /** The counted quantity as typed. */
   quantity: string;
   note: string;
-  /** Cost per unit of Opening stock as typed, for a drink without history. Blank uses Förvalt inköpspris. */
+  /** Cost per unit as typed, used when added stock has no known average cost. Blank uses Förvalt inköpspris. */
   openingCost: string;
 };
 
@@ -113,10 +113,10 @@ export function countedAt(draft: Pick<StockCountDraft, "countedAt" | "originalEf
 }
 
 /**
- * The request that saves the draft. Quantities must already be valid whole numbers. Drinks in `openingStock` have no
- * history, so a typed cost per unit is sent as their Opening stock cost.
+ * The request that saves the draft. Quantities must already be valid whole numbers. The review identifies the drinks
+ * that can use an entered unit cost because the ledger has no average cost for the stock being added.
  */
-export function stockCountBody(draft: StockCountDraft, partial: boolean, openingStock: ReadonlySet<string>): SaveStockCountBody {
+export function stockCountBody(draft: StockCountDraft, partial: boolean, costEntryProducts: ReadonlySet<string>): SaveStockCountBody {
   const effectiveAt = countedAt(draft);
   return {
     ...(effectiveAt && { effectiveAt: effectiveAt.toISOString() }),
@@ -128,7 +128,7 @@ export function stockCountBody(draft: StockCountDraft, partial: boolean, opening
       foundBottles: draft.foundBottles.map(({ productId, remainingMl }) => ({ productId, remainingMl })),
     }),
     items: draft.items.map(({ productId, quantity, note, openingCost }) => {
-      const cost = openingStock.has(productId) ? minorAmount(openingCost) : null;
+      const cost = costEntryProducts.has(productId) ? minorAmount(openingCost) : null;
       return {
         productId,
         quantity: Number(quantity),

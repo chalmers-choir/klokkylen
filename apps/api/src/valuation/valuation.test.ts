@@ -74,6 +74,35 @@ test("valuation reports an unavailable stock database", async () => {
   expect(response.status).toBe(503);
 });
 
+integrationTest("links unknown stock to the count that brought it on hand and clears it when that count is redone", async () => {
+  const productId = await withoutPurchasePrice(await register(300));
+  const times = [5, 4, 3, 2, 1].map((minutes) => new Date(Date.now() - minutes * 60_000).toISOString());
+  const count = (effectiveAt: string, quantity: number, openingUnitCostMinor?: number) =>
+    post("/stock-counts", { effectiveAt, partial: true, items: [{ productId, quantity, openingUnitCostMinor }] });
+
+  const first = await count(times[0]!, 4);
+  await count(times[1]!, 0);
+  const origin = await count(times[2]!, 10);
+  const next = await count(times[3]!, 13);
+  await count(times[4]!, 8);
+  await client!`update klokkylen.products set purchase_price_minor = 1000 where id = ${productId}`;
+  const uncosted = async (at?: string) => (await valuation(at)).uncostedDrinks.find((drink) => drink.productId === productId);
+  expect(await uncosted(times[0])).toMatchObject({ countId: first, quantity: 4 });
+  expect(await uncosted(times[1])).toBeUndefined();
+  expect(await uncosted()).toMatchObject({ countId: origin, quantity: 8 });
+
+  const voided = await app.request(`/api/records/${origin}/void`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "Ange inköpspris" }),
+  });
+  expect(voided.status).toBe(200);
+  expect(await uncosted()).toMatchObject({ quantity: 8, countId: next });
+  // An explicitly entered 0 kr is a known purchase cost.
+  await count(times[2]!, 10, 0);
+  expect(await uncosted()).toBeUndefined();
+});
+
 integrationTest("values remaining liquor at bottle cost and its configured price per shot", async () => {
   const before = await valuation();
   const liquor = await post("/products", {

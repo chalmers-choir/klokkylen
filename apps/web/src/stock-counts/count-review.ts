@@ -8,6 +8,7 @@ export type ReviewRow = {
   difference: number | null;
   large: boolean;
   openingStock: boolean;
+  canSetUnitCost: boolean;
 };
 
 /** A count difference worth a recount: at least 3 units and at least a fifth of the expected stock. */
@@ -20,9 +21,10 @@ export function isLargeDifference(expected: number, difference: number) {
  * check of uncounted drinks that must be confirmed as zero or given a quantity.
  */
 export function countReview(counted: { productId: string; quantity: number }[], expectedStock: ExpectedStock[], partial: boolean) {
-  const expectedById = new Map(expectedStock.map((drink) => [drink.id, drink.expectedStock]));
+  const expectedById = new Map(expectedStock.map((drink) => [drink.id, drink]));
   const rows = counted.map(({ productId, quantity }): ReviewRow => {
-    const expected = expectedById.get(productId) ?? null;
+    const drink = expectedById.get(productId);
+    const expected = drink?.expectedStock ?? null;
     const difference = expected === null ? null : quantity - expected;
     return {
       productId,
@@ -31,6 +33,7 @@ export function countReview(counted: { productId: string; quantity: number }[], 
       difference,
       large: expected !== null && difference !== null && isLargeDifference(expected, difference),
       openingStock: expected === null,
+      canSetUnitCost: difference === null || (difference > 0 && drink?.averageCostKnown === false),
     };
   });
   const countedIds = new Set(counted.map(({ productId }) => productId));
