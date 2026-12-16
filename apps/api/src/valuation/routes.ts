@@ -1,12 +1,12 @@
-import type postgres from "postgres";
+import { valuationQuerySchema } from "@klokkylen/contracts/public-wire";
 import type { InventoryValuation } from "@klokkylen/contracts/valuation";
-import { csvDownload, inventoryCsvCells, inventoryCsvColumns } from "../csv";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
+import type postgres from "postgres";
+import { csvDownload, inventoryCsvCells, inventoryCsvColumns } from "../csv";
+import { routeErrors } from "../http-errors";
 import { readQuery } from "../http-input";
 import { valuationAt, valuationQuery } from "./queries";
-import { valuationQuerySchema } from "@klokkylen/contracts/public-wire";
-import { routeErrors } from "../http-errors";
 
 export function valuationRoutes(db: PostgresJsDatabase | undefined, client?: postgres.Sql) {
   const routes = new Hono();
@@ -20,7 +20,10 @@ export function valuationRoutes(db: PostgresJsDatabase | undefined, client?: pos
     if (!client) return c.json({ error: "Lagerdatabasen är inte tillgänglig." }, 503);
     const { at, view } = readQuery(c, valuationQuerySchema);
     return csvDownload<{ at: Date; inventory: InventoryValuation["inventory"] }>(
-      client, valuationQuery(at, true), "lagervarde", inventoryCsvColumns,
+      client,
+      valuationQuery(at, true),
+      "lagervarde",
+      inventoryCsvColumns,
       (row) => inventoryCsvCells(row.at, view, row.inventory[view]),
     );
   });

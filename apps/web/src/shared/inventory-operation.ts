@@ -10,9 +10,7 @@ function storedKeys() {
   }
 }
 
-export async function submitInventoryOperation<T>(
-  scope: string, body: object, send: (request: RequestInit) => Promise<T>,
-) {
+export async function submitInventoryOperation<T>(scope: string, body: object, send: (request: RequestInit) => Promise<T>) {
   const serialized = JSON.stringify(body);
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([scope, serialized])));
   const entry = `klokkylen:operation:${btoa(String.fromCharCode(...new Uint8Array(hash)))}`;
@@ -31,15 +29,15 @@ export async function submitInventoryOperation<T>(
   };
   try {
     const result = await send({
-      method: "POST", body: serialized,
+      method: "POST",
+      body: serialized,
       headers: { "Content-Type": "application/json", "Idempotency-Key": key },
     });
     complete();
     return result;
   } catch (error) {
     // An interrupted request may have committed. Keep its key through retries and renewal.
-    if (error instanceof ApiError && error.status >= 400 && error.status < 500 &&
-        error.status !== 401 && error.status !== 403) complete();
+    if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 401 && error.status !== 403) complete();
     throw error;
   }
 }

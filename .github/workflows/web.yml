@@ -23,6 +23,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run lint
+      - run: bun run format:check
       - run: git diff --exit-code -- apps/web/src/routeTree.gen.ts
       - run: bun test apps/web shared
       - run: bun run --cwd apps/web build

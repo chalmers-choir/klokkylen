@@ -38,8 +38,18 @@ export function pruneExpiredSessions(db: PostgresJsDatabase, through: Date | SQL
 
 export function createSessions(
   db: PostgresJsDatabase,
-  { fetchUserInfo, tokenKey, now = () => new Date(), secure = false, acceptsIssuer = () => true }: {
-    fetchUserInfo: FetchUserInfo; tokenKey?: Buffer; now?: () => Date; secure?: boolean; acceptsIssuer?: (issuer: string) => boolean;
+  {
+    fetchUserInfo,
+    tokenKey,
+    now = () => new Date(),
+    secure = false,
+    acceptsIssuer = () => true,
+  }: {
+    fetchUserInfo: FetchUserInfo;
+    tokenKey?: Buffer;
+    now?: () => Date;
+    secure?: boolean;
+    acceptsIssuer?: (issuer: string) => boolean;
   },
 ) {
   const cookieName = sessionCookie(secure);
@@ -60,9 +70,13 @@ export function createSessions(
     }
     const expiresAt = new Date(signedInAt.getTime() + sessionLifetimeMs);
     const accountId = await db.transaction(async (tx) => {
-      const [account] = await tx.insert(accounts)
+      const [account] = await tx
+        .insert(accounts)
         .values({
-          issuer: member.issuer, subject: member.subject, displayName: member.displayName, hasAdminHistory: member.admin,
+          issuer: member.issuer,
+          subject: member.subject,
+          displayName: member.displayName,
+          hasAdminHistory: member.admin,
         })
         .onConflictDoUpdate({
           target: [accounts.issuer, accounts.subject],
@@ -85,17 +99,19 @@ export function createSessions(
   }
 
   async function findSession(tokenDigest: string, reader = db) {
-    const [session] = await reader.select({
-      accountId: accounts.id,
-      name: accounts.displayName,
-      issuer: accounts.issuer,
-      subject: accounts.subject,
-      encryptedHubToken: sessions.encryptedHubToken,
-      hubTokenExpiresAt: sessions.hubTokenExpiresAt,
-      admin: sessions.admin,
-      adminCheckedAt: sessions.adminCheckedAt,
-      expiresAt: sessions.expiresAt,
-    }).from(sessions)
+    const [session] = await reader
+      .select({
+        accountId: accounts.id,
+        name: accounts.displayName,
+        issuer: accounts.issuer,
+        subject: accounts.subject,
+        encryptedHubToken: sessions.encryptedHubToken,
+        hubTokenExpiresAt: sessions.hubTokenExpiresAt,
+        admin: sessions.admin,
+        adminCheckedAt: sessions.adminCheckedAt,
+        expiresAt: sessions.expiresAt,
+      })
+      .from(sessions)
       .innerJoin(accounts, eq(accounts.id, sessions.accountId))
       .where(and(eq(sessions.tokenDigest, tokenDigest), gt(sessions.expiresAt, now())));
     if (!session || !acceptsIssuer(session.issuer)) return undefined;
@@ -134,16 +150,18 @@ export function createSessions(
     return db.transaction(async (tx) => {
       // Sign-in also writes the account before its sessions.
       if (admin) {
-        await tx.update(accounts).set({ hasAdminHistory: true })
+        await tx
+          .update(accounts)
+          .set({ hasAdminHistory: true })
           .where(and(eq(accounts.id, session.accountId), eq(accounts.hasAdminHistory, false)));
       }
       const checkedAt = now();
       // Another process may have completed a newer check or ended this session during UserInfo.
-      const [saved] = await tx.update(sessions).set({ admin, adminCheckedAt: startedAt }).where(and(
-        eq(sessions.tokenDigest, tokenDigest),
-        gt(sessions.expiresAt, checkedAt),
-        lt(sessions.adminCheckedAt, startedAt),
-      )).returning({ expiresAt: sessions.expiresAt });
+      const [saved] = await tx
+        .update(sessions)
+        .set({ admin, adminCheckedAt: startedAt })
+        .where(and(eq(sessions.tokenDigest, tokenDigest), gt(sessions.expiresAt, checkedAt), lt(sessions.adminCheckedAt, startedAt)))
+        .returning({ expiresAt: sessions.expiresAt });
       if (!saved) return cachedRole(await findSession(tokenDigest, tx), now()) ?? "denied";
       return cachedRole({ ...session, admin, adminCheckedAt: startedAt }, now()) ?? "denied";
     });

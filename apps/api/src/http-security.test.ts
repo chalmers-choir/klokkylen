@@ -13,7 +13,9 @@ function app() {
 }
 
 const write = (headers: Record<string, string>) => ({
-  method: "POST", headers: { "Content-Type": "text/plain", ...headers }, body: "{}",
+  method: "POST",
+  headers: { "Content-Type": "text/plain", ...headers },
+  body: "{}",
 });
 
 test("refuses writes a browser marks as coming from another site or origin", async () => {
@@ -44,7 +46,9 @@ test("lets same-origin, trusted-origin and non-browser writes through to the acc
 
 test("refuses request bodies over the limit", async () => {
   const response = await app().request("/api/wishes/submit", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: "x".repeat(maxRequestBytes + 1),
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "x".repeat(maxRequestBytes + 1),
   });
   expect(response.status).toBe(413);
   expect(await response.json()).toMatchObject({ code: "PAYLOAD_TOO_LARGE" });
@@ -61,7 +65,10 @@ test("sends security headers and keeps route-specific ones", async () => {
 
 test("answers 429 with Retry-After once a client passes its limits, per client and per window", async () => {
   let now = 0;
-  const limited = new Hono().use("*", limitRequestRates({ requests: 4, writes: 2, windowMs: 60_000 }, () => now));
+  const limited = new Hono().use(
+    "*",
+    limitRequestRates({ requests: 4, writes: 2, windowMs: 60_000 }, () => now),
+  );
   limited.all("*", (c) => c.body(null, 204));
   const send = (headers: Record<string, string>, method = "GET") => limited.request("/", { method, headers });
   const alice = { cookie: "__Host-klokkylen_session=alice" };

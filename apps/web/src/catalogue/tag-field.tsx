@@ -1,19 +1,15 @@
-import { useState } from "react";
 import { Combobox } from "@base-ui/react/combobox";
+import { maxProductTagLength, maxProductTags, productTagKey } from "@klokkylen/contracts/catalogue";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { maxProductTagLength, maxProductTags, productTagKey } from "@klokkylen/contracts/catalogue";
+import { useState } from "react";
 import { Badge } from "~/shared/ui/badge";
 import { Button } from "~/shared/ui/button";
 import { Field, FieldLabel } from "~/shared/ui/field";
 import { Input } from "~/shared/ui/input";
 import { productTagsQuery } from "./api";
 
-export function TagField({ tags, onChange, disabled }: {
-  tags: string[];
-  onChange: (tags: string[]) => void;
-  disabled: boolean;
-}) {
+export function TagField({ tags, onChange, disabled }: { tags: string[]; onChange: (tags: string[]) => void; disabled: boolean }) {
   const [draft, setDraft] = useState("");
   const catalogue = useQuery(productTagsQuery);
   const available = catalogue.data ?? [];
@@ -23,8 +19,7 @@ export function TagField({ tags, onChange, disabled }: {
     const tagKey = productTagKey(tag);
     return tagKey.includes(key) && !assigned.has(tagKey);
   });
-  const create = key && !assigned.has(key) && !available.some((tag) => productTagKey(tag) === key)
-    ? draft.trim() : null;
+  const create = key && !assigned.has(key) && !available.some((tag) => productTagKey(tag) === key) ? draft.trim() : null;
   const atLimit = tags.length >= maxProductTags;
 
   return (
@@ -36,8 +31,15 @@ export function TagField({ tags, onChange, disabled }: {
             <li key={tag} className="min-w-0 max-w-full">
               <Badge variant="secondary" className="h-auto max-w-full gap-1 whitespace-normal">
                 <span className="min-w-0 wrap-anywhere">{tag}</span>
-                <Button type="button" variant="ghost" size="icon-xs" aria-label={`Ta bort taggen ${tag}`}
-                  onClick={() => onChange(tags.filter((item) => item !== tag))}><X /></Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Ta bort taggen ${tag}`}
+                  onClick={() => onChange(tags.filter((item) => item !== tag))}
+                >
+                  <X />
+                </Button>
               </Badge>
             </li>
           ))}
@@ -59,18 +61,24 @@ export function TagField({ tags, onChange, disabled }: {
           setDraft("");
         }}
       >
-        <Combobox.Input render={<Input />} id="product-tags" maxLength={maxProductTagLength}
-          placeholder="Sök efter eller skapa en tagg" />
+        <Combobox.Input render={<Input />} id="product-tags" maxLength={maxProductTagLength} placeholder="Sök efter eller skapa en tagg" />
         <Combobox.Portal>
           <Combobox.Positioner sideOffset={4} className="z-20 w-(--anchor-width) max-w-(--available-width)">
             <Combobox.Popup className="rounded-lg border bg-card text-sm shadow-md">
               <Combobox.Empty className="px-3 py-2 text-muted-foreground empty:hidden">
-                {catalogue.isPending ? "Läser in taggar…" : assigned.has(key) ? "Taggen har redan lagts till." : "Inga taggar tillgängliga."}
+                {catalogue.isPending
+                  ? "Läser in taggar…"
+                  : assigned.has(key)
+                    ? "Taggen har redan lagts till."
+                    : "Inga taggar tillgängliga."}
               </Combobox.Empty>
               <Combobox.List className="max-h-48 overflow-y-auto p-1 empty:hidden">
                 {(tag: string) => (
-                  <Combobox.Item key={tag} value={tag}
-                    className="cursor-pointer rounded-md px-2 py-1.5 wrap-anywhere data-highlighted:bg-muted">
+                  <Combobox.Item
+                    key={tag}
+                    value={tag}
+                    className="cursor-pointer rounded-md px-2 py-1.5 wrap-anywhere data-highlighted:bg-muted"
+                  >
                     {tag === create ? `Skapa ”${tag}”` : tag}
                   </Combobox.Item>
                 )}
@@ -82,7 +90,9 @@ export function TagField({ tags, onChange, disabled }: {
       {catalogue.isError && (
         <p role="status" className="text-sm text-muted-foreground">
           Det gick inte att läsa in taggförslag.{" "}
-          <Button type="button" variant="link" className="h-auto p-0" onClick={() => void catalogue.refetch()}>Försök igen</Button>
+          <Button type="button" variant="link" className="h-auto p-0" onClick={() => void catalogue.refetch()}>
+            Försök igen
+          </Button>
         </p>
       )}
     </Field>

@@ -1,6 +1,6 @@
-import * as v from "valibot";
-import { errorBodySchema } from "@klokkylen/contracts/public-wire";
 import type { WireSchema } from "@klokkylen/contracts/http-values";
+import { errorBodySchema } from "@klokkylen/contracts/public-wire";
+import * as v from "valibot";
 
 const accessMessages = {
   SIGN_IN_REQUIRED: "Logga in med CSK Hub igen.",
@@ -14,7 +14,9 @@ let activeRequests = new AbortController();
 
 export function subscribeToAccessRefusals(listener: (code: AccessCode) => void) {
   accessListeners.add(listener);
-  return () => { accessListeners.delete(listener); };
+  return () => {
+    accessListeners.delete(listener);
+  };
 }
 
 export function cancelPrivateRequests() {
@@ -27,7 +29,11 @@ function isAccessCode(code: unknown): code is AccessCode {
 }
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number, readonly code?: string) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
     super(message);
   }
 }

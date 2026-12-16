@@ -214,7 +214,11 @@
     display: block;
     height: 100%;
     background: repeating-linear-gradient(
-      90deg, var(--foreground) 0 8%, transparent 8% 15%, var(--foreground) 15% 19%, transparent 19% 25%
+      90deg,
+      var(--foreground) 0 8%,
+      transparent 8% 15%,
+      var(--foreground) 15% 19%,
+      transparent 19% 25%
     );
   }
 
@@ -253,7 +257,9 @@
 
   .liquor-cover {
     @apply flex flex-col items-center justify-center gap-2 rounded-xl border border-(--fridge-frame) bg-(--fridge-cover);
-    box-shadow: inset 0 1px 0 var(--fridge-highlight), 0 2px 0 var(--fridge-frame);
+    box-shadow:
+      inset 0 1px 0 var(--fridge-highlight),
+      0 2px 0 var(--fridge-frame);
   }
 
   .liquor-interior {
@@ -340,11 +346,19 @@
 }
 
 @keyframes camera-loading-rock {
-  from { transform: translateY(3%) rotate(-9deg); }
-  to { transform: translateY(-5%) rotate(9deg); }
+  from {
+    transform: translateY(3%) rotate(-9deg);
+  }
+  to {
+    transform: translateY(-5%) rotate(9deg);
+  }
 }
 
 @keyframes camera-loading-scan {
-  from { transform: translateY(-28%); }
-  to { transform: translateY(28%); }
+  from {
+    transform: translateY(-28%);
+  }
+  to {
+    transform: translateY(28%);
+  }
 }

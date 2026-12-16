@@ -10,13 +10,22 @@ export function wholeNumber(value: string, min: number, max: number, required = 
   }
 }
 
-export function decimal(value: string, { label, places = 2, min = 0, max = Infinity, required = false }: {
-  label: string;
-  places?: number;
-  min?: number;
-  max?: number;
-  required?: boolean;
-}) {
+export function decimal(
+  value: string,
+  {
+    label,
+    places = 2,
+    min = 0,
+    max = Infinity,
+    required = false,
+  }: {
+    label: string;
+    places?: number;
+    min?: number;
+    max?: number;
+    required?: boolean;
+  },
+) {
   const text = value.trim().replace(",", ".");
   if (!text) return required ? `Ange ${label}.` : undefined;
   const number = Number(text);

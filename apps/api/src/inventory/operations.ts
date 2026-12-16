@@ -20,14 +20,18 @@ export function inventoryOperation(key: string | undefined, accountId: string | 
   } catch {
     throw new RequestError("Send a valid inventory operation key.");
   }
-  const fingerprint = createHash("sha256").update(JSON.stringify([scope, payload])).digest("hex");
+  const fingerprint = createHash("sha256")
+    .update(JSON.stringify([scope, payload]))
+    .digest("hex");
   return { key, accountId, fingerprint };
 }
 
 export type InventoryOperation = ReturnType<typeof inventoryOperation>;
 
 export function withInventoryOperation<T extends { id: string }>(
-  db: PostgresJsDatabase, operation: InventoryOperation, command: (tx: InventoryTransaction) => Promise<T>,
+  db: PostgresJsDatabase,
+  operation: InventoryOperation,
+  command: (tx: InventoryTransaction) => Promise<T>,
 ) {
   return withInventoryTransaction(db, async (tx) => {
     if (!operation) return command(tx);

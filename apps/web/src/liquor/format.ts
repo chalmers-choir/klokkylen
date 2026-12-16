@@ -4,9 +4,7 @@ const centilitres = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 1 })
 
 export function formatBottleCount(quantity: number, state: "opened" | "unopened") {
   const singular = bottlePlural.select(quantity) === "one";
-  const label = state === "opened"
-    ? singular ? "öppnad" : "öppnade"
-    : singular ? "oöppnad" : "oöppnade";
+  const label = state === "opened" ? (singular ? "öppnad" : "öppnade") : singular ? "oöppnad" : "oöppnade";
   return `${bottleCount.format(quantity)} ${label}`;
 }
 

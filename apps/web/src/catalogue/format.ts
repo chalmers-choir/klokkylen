@@ -1,7 +1,12 @@
 import type { Price } from "@klokkylen/contracts/catalogue";
 
 const currency = new Intl.NumberFormat("sv-SE", { style: "currency", currency: "SEK", currencyDisplay: "code" });
-const signedCurrency = new Intl.NumberFormat("sv-SE", { style: "currency", currency: "SEK", currencyDisplay: "code", signDisplay: "exceptZero" });
+const signedCurrency = new Intl.NumberFormat("sv-SE", {
+  style: "currency",
+  currency: "SEK",
+  currencyDisplay: "code",
+  signDisplay: "exceptZero",
+});
 export const formatPrice = (amountMinor: number) => currency.format(amountMinor / 100);
 export const formatPriceChange = (amountMinor: number) => signedCurrency.format(amountMinor / 100);
 
@@ -40,12 +45,11 @@ export const shelfLabels = {
   other: "Övrigt",
 };
 
-export function drinkMeasurements({ volumeMl, alcoholByVolume }: {
-  volumeMl: number | null;
-  alcoholByVolume: number | null;
-}) {
+export function drinkMeasurements({ volumeMl, alcoholByVolume }: { volumeMl: number | null; alcoholByVolume: number | null }) {
   return [
     volumeMl == null ? null : formatDrinkVolume(volumeMl),
     alcoholByVolume == null ? null : `${measurement.format(alcoholByVolume)} %`,
-  ].filter(Boolean).join(" / ");
+  ]
+    .filter(Boolean)
+    .join(" / ");
 }

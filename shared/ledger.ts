@@ -1,14 +1,26 @@
 import type { InferOutput, InferInput } from "valibot";
-import type { voidRecordSchema, movementSchema, voidedRecordSchema, recordActorSchema, recordSummarySchema, recordDetailSchema } from "./ledger-wire";
+import type {
+  voidRecordSchema,
+  movementSchema,
+  voidedRecordSchema,
+  recordActorSchema,
+  recordSummarySchema,
+  recordDetailSchema,
+} from "./ledger-wire";
 /** Errors any record write can return from the stock ledger. */
-export type LedgerErrorCode =
-  | "FUTURE_EFFECTIVE_TIME"
-  | "REASON_REQUIRED"
-  | "RECORD_ALREADY_VOID";
+export type LedgerErrorCode = "FUTURE_EFFECTIVE_TIME" | "REASON_REQUIRED" | "RECORD_ALREADY_VOID";
 
 export type RecordStatus = "saved" | "void";
 
-export type RecordKind = "stock-purchase" | "stock-count" | "waste" | "representation" | "bottle-opening" | "bottle-emptying" | "price" | "sale";
+export type RecordKind =
+  | "stock-purchase"
+  | "stock-count"
+  | "waste"
+  | "representation"
+  | "bottle-opening"
+  | "bottle-emptying"
+  | "price"
+  | "sale";
 
 /** A record may take effect up to this long after the server's clock; the save then clamps it to the recorded time. */
 export const maxEffectiveLeadMs = 5 * 60_000;
@@ -59,12 +71,25 @@ export type RecordErrorCode =
 export type RecordErrorBody = { code: RecordErrorCode; error: string };
 
 export const recordKinds = [
-  "stock-purchase", "stock-count", "waste", "representation", "bottle-opening", "bottle-emptying", "price", "sale",
+  "stock-purchase",
+  "stock-count",
+  "waste",
+  "representation",
+  "bottle-opening",
+  "bottle-emptying",
+  "price",
+  "sale",
 ] as const satisfies readonly RecordKind[];
 
 export const recordKindLabels: Record<RecordKind, string> = {
-  "stock-purchase": "Inköp", "stock-count": "Inventering", waste: "Svinn", representation: "Representation",
-  "bottle-opening": "Öppna flaska", "bottle-emptying": "Töm flaska", price: "Pris", sale: "Försäljning",
+  "stock-purchase": "Inköp",
+  "stock-count": "Inventering",
+  waste: "Svinn",
+  representation: "Representation",
+  "bottle-opening": "Öppna flaska",
+  "bottle-emptying": "Töm flaska",
+  price: "Pris",
+  sale: "Försäljning",
 };
 
 /** A person who saved records, as a filter choice. The value is an account ID, or `name:` and a name for older records. */

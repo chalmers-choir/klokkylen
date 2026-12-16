@@ -1,8 +1,8 @@
-import * as v from "valibot";
-import { signInRoleSchema } from "@klokkylen/contracts/public-wire";
 import { parseInput } from "@klokkylen/contracts/http-values";
+import { signInRoleSchema } from "@klokkylen/contracts/public-wire";
 import { Hono, type Context } from "hono";
 import { deleteCookie, getSignedCookie, setCookie, setSignedCookie } from "hono/cookie";
+import * as v from "valibot";
 import { signal } from "../telemetry";
 import type { HubSignIn } from "./hub";
 import type { Sessions } from "./sessions";
@@ -59,7 +59,12 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
     if (!viewer) return c.json(signInRequired, 401);
     const access = await viewer.adminAccess();
     if (access === "renewal-required") signal("hub-renewal-required");
-    return c.json({ accountId: viewer.accountId, name: viewer.name, admin: access === "granted", renewalRequired: access === "renewal-required" });
+    return c.json({
+      accountId: viewer.accountId,
+      name: viewer.name,
+      admin: access === "granted",
+      renewalRequired: access === "renewal-required",
+    });
   });
 
   routes.post("/sign-out", async (c) => {
@@ -120,7 +125,10 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
     }
 
     const returnTo = localPath(decodeURIComponent(returnPath.join(".")));
-    const query = v.safeParse(v.object({ state: v.string(), code: v.pipe(v.string(), v.nonEmpty()), error: v.optional(v.never()) }), c.req.query());
+    const query = v.safeParse(
+      v.object({ state: v.string(), code: v.pipe(v.string(), v.nonEmpty()), error: v.optional(v.never()) }),
+      c.req.query(),
+    );
     if (!query.success || query.output.state !== state) {
       signal("hub-callback-failed");
       return hubFailed(c, returnTo);

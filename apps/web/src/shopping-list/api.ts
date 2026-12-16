@@ -6,5 +6,6 @@ import { pageQueryRefresh } from "~/shared/page-query";
 export const shoppingListQuery = queryOptions({
   ...pageQueryRefresh,
   queryKey: ["shopping-list"],
-  queryFn: ({ signal }) => checkedRequest(shoppingListSchema, "/shopping-list", "Det gick inte att läsa in Att köpa. Försök igen.", { signal }),
+  queryFn: ({ signal }) =>
+    checkedRequest(shoppingListSchema, "/shopping-list", "Det gick inte att läsa in Att köpa. Försök igen.", { signal }),
 });

@@ -1,5 +1,14 @@
 import type { InferOutput } from "valibot";
-import type { productDetailsSchema, productSchema, catalogueChangeValueSchema, catalogueChangeFieldsSchema, catalogueChangeSchema, productListSchema, fridgeDrinkSchema, barcodeSuggestionSchema } from "./catalogue-wire";
+import type {
+  productDetailsSchema,
+  productSchema,
+  catalogueChangeValueSchema,
+  catalogueChangeFieldsSchema,
+  catalogueChangeSchema,
+  productListSchema,
+  fridgeDrinkSchema,
+  barcodeSuggestionSchema,
+} from "./catalogue-wire";
 import type { priceSchema, priceEntrySchema } from "./price-wire";
 export const productKinds = ["unit", "liquor"] as const;
 export const shelves = ["beer", "cider-seltzer", "alcohol-free", "other"] as const;

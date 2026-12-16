@@ -15,7 +15,11 @@ const expected = [
 ];
 
 test("the review compares each counted drink with its expected stock, marking drinks without history as Opening stock", () => {
-  const counted = [{ productId: "lager", quantity: 18 }, { productId: "cider", quantity: 11 }, { productId: "stout", quantity: 6 }];
+  const counted = [
+    { productId: "lager", quantity: 18 },
+    { productId: "cider", quantity: 11 },
+    { productId: "stout", quantity: 6 },
+  ];
   expect(countReview(counted, expected, true)).toEqual({
     rows: [
       { productId: "lager", counted: 18, expected: 24, difference: -6, large: true, openingStock: false },
@@ -41,7 +45,14 @@ test("large differences need at least 3 units and a fifth of the expected stock"
 });
 
 test("bottle review compares the estimated fill in ml and includes uncounted bottles only in a full count", () => {
-  const first = { bottleId: "first", productId: "gin", productName: "Gin", volumeMl: 700, arrivedAt: "2026-12-10T10:00:00Z", remainingMl: 700 };
+  const first = {
+    bottleId: "first",
+    productId: "gin",
+    productName: "Gin",
+    volumeMl: 700,
+    arrivedAt: "2026-12-10T10:00:00Z",
+    remainingMl: 700,
+  };
   const second = { ...first, bottleId: "second", remainingMl: 350 };
   const counted = [{ bottleId: "first", remainingMl: fillMillilitres(700, 60) }];
   expect(bottleReview(counted, [first, second], false)).toEqual({

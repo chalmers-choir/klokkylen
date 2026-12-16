@@ -1,7 +1,13 @@
 import type { InferOutput, InferInput } from "valibot";
-import type { stockPurchaseLineSchema, stockPurchaseBodySchema, stockPurchaseReceiptSchema, stockPurchaseSummarySchema, stockPurchaseSchema } from "./stock-purchase-wire";
 import type { ProductDetails } from "./catalogue";
 import type { LedgerErrorCode } from "./ledger";
+import type {
+  stockPurchaseLineSchema,
+  stockPurchaseBodySchema,
+  stockPurchaseReceiptSchema,
+  stockPurchaseSummarySchema,
+  stockPurchaseSchema,
+} from "./stock-purchase-wire";
 
 export const stockPurchasePaths = {
   base: "/stock-purchases",
@@ -49,8 +55,6 @@ export function canPant(line: Pick<StockPurchaseLine, "quantity" | "unitsPerPack
   return stockPurchaseUnits(line) * rate;
 }
 
-export function recordedReceiptAmount(receipt: {
-  lines: readonly Pick<StockPurchaseLine, "netAmountMinor" | "pantMinor">[];
-}) {
+export function recordedReceiptAmount(receipt: { lines: readonly Pick<StockPurchaseLine, "netAmountMinor" | "pantMinor">[] }) {
   return receipt.lines.reduce((total, line) => total + line.netAmountMinor + (line.pantMinor ?? 0), 0);
 }

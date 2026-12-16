@@ -1,5 +1,5 @@
-import { and, asc, eq, sql, type SQL } from "drizzle-orm";
 import { bottleStatus, type LiquorBottle, type LiquorProduct } from "@klokkylen/contracts/liquor";
+import { and, asc, eq, sql, type SQL } from "drizzle-orm";
 import { catalogueTags, listedProduct } from "../catalogue/queries";
 import { liquorBottles, products, recordLines, records } from "../db/schema";
 import { currentBalance, type LedgerReader } from "../ledger/reads";
@@ -18,44 +18,49 @@ function bottleRecord(kind: "bottle-opening" | "bottle-emptying") {
 
 /** Liquor products with their balance and bottles in stock, by name. */
 export async function listLiquor(db: LedgerReader): Promise<LiquorProduct[]> {
-  const bottles = (condition: SQL) => sql<number>`(
+  const bottles = (condition: SQL) =>
+    sql<number>`(
     select count(*) from ${liquorBottles} where ${liquorBottles.productId} = ${products.id} and ${condition}
   )`.mapWith(Number);
-  return db.select({
-    id: products.id,
-    name: products.name,
-    imageUrl: products.imageUrl,
-    tags: catalogueTags,
-    volumeMl: products.volumeMl,
-    remainingMl: currentBalance(products.id).mapWith(Number),
-    opened: bottles(sql`${inStock} and ${liquorBottles.openedAt} is not null`),
-    unopened: bottles(sql`${inStock} and ${liquorBottles.openedAt} is null`),
-    hasPastStock: sql<boolean>`exists (
+  return db
+    .select({
+      id: products.id,
+      name: products.name,
+      imageUrl: products.imageUrl,
+      tags: catalogueTags,
+      volumeMl: products.volumeMl,
+      remainingMl: currentBalance(products.id).mapWith(Number),
+      opened: bottles(sql`${inStock} and ${liquorBottles.openedAt} is not null`),
+      unopened: bottles(sql`${inStock} and ${liquorBottles.openedAt} is null`),
+      hasPastStock: sql<boolean>`exists (
       select 1 from ${liquorBottles}
       join ${recordLines} on ${recordLines.id} = ${liquorBottles.recordLineId}
       join ${records} on ${records.id} = ${recordLines.recordId}
       where ${liquorBottles.productId} = ${products.id} and ${liquorBottles.remainingMl} <= 0 and ${records.status} = 'saved'
     )`,
-  }).from(products)
+    })
+    .from(products)
     .where(and(listedProduct, eq(products.kind, "liquor")))
     .orderBy(asc(sql`lower(${products.name})`), asc(products.id));
 }
 
 /** Bottles from purchases or counts, including stock confirmed by a count after its origin was voided. */
 export async function liquorBottlesWhere(db: LedgerReader, condition: SQL | undefined): Promise<LiquorBottle[]> {
-  const rows = await db.select({
-    id: liquorBottles.id,
-    productId: liquorBottles.productId,
-    originId: records.id,
-    originKind: records.kind,
-    arrivedAt: records.effectiveAt,
-    volumeMl: liquorBottles.volumeMl,
-    remainingMl: liquorBottles.remainingMl,
-    costMinor: liquorBottles.costMinor,
-    openedAt: liquorBottles.openedAt,
-    openingId: bottleRecord("bottle-opening"),
-    emptyingId: bottleRecord("bottle-emptying"),
-  }).from(liquorBottles)
+  const rows = await db
+    .select({
+      id: liquorBottles.id,
+      productId: liquorBottles.productId,
+      originId: records.id,
+      originKind: records.kind,
+      arrivedAt: records.effectiveAt,
+      volumeMl: liquorBottles.volumeMl,
+      remainingMl: liquorBottles.remainingMl,
+      costMinor: liquorBottles.costMinor,
+      openedAt: liquorBottles.openedAt,
+      openingId: bottleRecord("bottle-opening"),
+      emptyingId: bottleRecord("bottle-emptying"),
+    })
+    .from(liquorBottles)
     .innerJoin(recordLines, eq(recordLines.id, liquorBottles.recordLineId))
     .innerJoin(records, eq(records.id, recordLines.recordId))
     .where(and(sql`(${records.status} = 'saved' or ${inStock})`, condition))
@@ -86,7 +91,9 @@ export async function bottleProduct(db: LedgerReader, bottleId: string) {
 }
 
 export async function isLiquorProduct(db: LedgerReader, productId: string) {
-  const [product] = await db.select({ id: products.id }).from(products)
+  const [product] = await db
+    .select({ id: products.id })
+    .from(products)
     .where(and(listedProduct, eq(products.id, productId), eq(products.kind, "liquor")));
   return product !== undefined;
 }

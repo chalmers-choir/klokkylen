@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 140,
+  "trailingComma": "all",
+  "sortImports": {
+    "newlinesBetween": false,
+    "partitionByComment": true
+  },
+  "sortPackageJson": false,
+  "ignorePatterns": ["apps/web/src/routeTree.gen.ts", "apps/api/drizzle/**", "bun.lock"]
+}

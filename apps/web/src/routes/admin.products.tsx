@@ -4,7 +4,9 @@ import { productsQuery, productSearchQuery } from "~/catalogue/api";
 import { CataloguePage } from "~/catalogue/catalogue-page";
 
 export const Route = createFileRoute("/admin/products")({
-  validateSearch: (search: Record<string, unknown>): { create?: true; q?: string; product?: string; unpriced?: true; action?: "price" | "edit" } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { create?: true; q?: string; product?: string; unpriced?: true; action?: "price" | "edit" } => ({
     create: search.create === true ? true : undefined,
     product: typeof search.product === "string" && isRecordId(search.product) ? search.product.toLowerCase() : undefined,
     unpriced: search.unpriced === true ? true : undefined,

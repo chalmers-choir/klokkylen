@@ -4,7 +4,11 @@
   var media = window.matchMedia("(prefers-color-scheme: dark)");
   function apply() {
     var choice;
-    try { choice = localStorage.getItem("klokkylen-theme"); } catch { choice = null; }
+    try {
+      choice = localStorage.getItem("klokkylen-theme");
+    } catch {
+      choice = null;
+    }
     var dark = choice === "dark" || (choice !== "light" && media.matches);
     document.documentElement.classList.toggle("dark", dark);
     document.documentElement.style.colorScheme = dark ? "dark" : "light";
@@ -13,6 +17,8 @@
   }
   apply();
   media.addEventListener("change", apply);
-  window.addEventListener("storage", function (event) { if (event.key === "klokkylen-theme") apply(); });
+  window.addEventListener("storage", function (event) {
+    if (event.key === "klokkylen-theme") apply();
+  });
   window.addEventListener("klokkylen-theme", apply);
 })();

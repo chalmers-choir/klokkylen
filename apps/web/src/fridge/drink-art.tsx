@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { TriangleAlert } from "lucide-react";
 import type { ProductDetails } from "@klokkylen/contracts/catalogue";
+import { TriangleAlert } from "lucide-react";
+import { useState } from "react";
 import { cn } from "~/shared/utils";
 
 type ProductArtProps = Pick<ProductDetails, "container" | "imageUrl"> & {
@@ -11,26 +11,47 @@ type ProductArtProps = Pick<ProductDetails, "container" | "imageUrl"> & {
 };
 
 export function ProductArt({ imageUrl, container, ...imageProps }: ProductArtProps) {
-  return imageUrl
-    ? <LinkedProductArt key={imageUrl} imageUrl={imageUrl} container={container} {...imageProps} />
-    : <DrinkArt container={container} className={imageProps.className} />;
+  return imageUrl ? (
+    <LinkedProductArt key={imageUrl} imageUrl={imageUrl} container={container} {...imageProps} />
+  ) : (
+    <DrinkArt container={container} className={imageProps.className} />
+  );
 }
 
-function LinkedProductArt({ imageUrl, container, className, warnOnError, loading = "lazy", fetchPriority }: Omit<ProductArtProps, "imageUrl"> & {
+function LinkedProductArt({
+  imageUrl,
+  container,
+  className,
+  warnOnError,
+  loading = "lazy",
+  fetchPriority,
+}: Omit<ProductArtProps, "imageUrl"> & {
   imageUrl: string;
 }) {
   const [failed, setFailed] = useState(false);
 
   if (!failed) {
-    return <img src={imageUrl} alt="" loading={loading} fetchPriority={fetchPriority} referrerPolicy="no-referrer"
-      className={cn("object-contain object-bottom", className)} onError={() => setFailed(true)} />;
+    return (
+      <img
+        src={imageUrl}
+        alt=""
+        loading={loading}
+        fetchPriority={fetchPriority}
+        referrerPolicy="no-referrer"
+        className={cn("object-contain object-bottom", className)}
+        onError={() => setFailed(true)}
+      />
+    );
   }
 
   return (
     <>
       <DrinkArt container={container} className={className} />
       {warnOnError && (
-        <span title="Produktbilden kunde inte läsas in" className="absolute -top-1 -right-1 rounded-full bg-card p-0.5 text-amber-700 dark:text-amber-400">
+        <span
+          title="Produktbilden kunde inte läsas in"
+          className="absolute -top-1 -right-1 rounded-full bg-card p-0.5 text-amber-700 dark:text-amber-400"
+        >
           <TriangleAlert className="size-3.5" aria-hidden="true" />
           <span className="sr-only">Produktbilden kunde inte läsas in</span>
         </span>

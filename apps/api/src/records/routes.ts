@@ -1,19 +1,27 @@
-import * as v from "valibot";
 import { calendarDateSchema, inputIdSchema, statusSchema, textSchema } from "@klokkylen/contracts/http-values";
+import {
+  recordKindLabels,
+  recordKinds,
+  recordPaths,
+  type RecordActorOption,
+  type RecordErrorBody,
+  type RecordErrorCode,
+  type VoidedRecord,
+} from "@klokkylen/contracts/ledger";
+import { parseVoidRecordBody, recordKindSchema } from "@klokkylen/contracts/ledger-wire";
 import { historyRangeSchema } from "@klokkylen/contracts/public-wire";
+import { sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
-import type postgres from "postgres";
 import type { Context } from "hono";
-import { csvDownload, csvMoney, csvTime } from "../csv";
-import { sql } from "drizzle-orm";
-import { recordKindLabels, recordKinds, recordPaths, type RecordActorOption, type RecordErrorBody, type RecordErrorCode, type VoidedRecord } from "@klokkylen/contracts/ledger";
-import { parseVoidRecordBody, recordKindSchema } from "@klokkylen/contracts/ledger-wire";
+import type postgres from "postgres";
+import * as v from "valibot";
 import type { ViewerEnv } from "../auth/viewer";
+import { csvDownload, csvMoney, csvTime } from "../csv";
+import { routeErrors } from "../http-errors";
 import { RequestError, readInput, readJson, readListPage, recordId } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { LedgerError, voidRecord } from "../ledger";
-import { routeErrors } from "../http-errors";
 
 /** HTTP status of each ledger error, shared by every record write. */
 function failure(code: RecordErrorCode, error: string): RecordErrorBody {
@@ -21,8 +29,13 @@ function failure(code: RecordErrorCode, error: string): RecordErrorBody {
 }
 
 type RecordExportRow = Omit<import("@klokkylen/contracts/ledger").RecordSummary, "effectiveAt" | "recordedAt" | "voidedAt"> & {
-  effectiveAt: Date; recordedAt: Date; voidedAt: Date | null;
-  note: string | null; purchaseMinor: string | null; receiptTotalMinor: number | null; writeOffMinor: string | null;
+  effectiveAt: Date;
+  recordedAt: Date;
+  voidedAt: Date | null;
+  note: string | null;
+  purchaseMinor: string | null;
+  receiptTotalMinor: number | null;
+  writeOffMinor: string | null;
 };
 
 /** Writes that apply to a record of any kind. */
@@ -33,9 +46,12 @@ export function recordRoutes(db: PostgresJsDatabase | undefined, client?: postgr
     await next();
   });
   if (!db) return routes.all("*", (c) => c.json(failure("RECORDS_UNAVAILABLE", "Stock database is unavailable."), 503));
-  routes.onError(routeErrors({
-    failure: failure("RECORD_REQUEST_FAILED", "Could not complete the record request."), codeRequestErrors: true,
-  }));
+  routes.onError(
+    routeErrors({
+      failure: failure("RECORD_REQUEST_FAILED", "Could not complete the record request."),
+      codeRequestErrors: true,
+    }),
+  );
 
   routes.get("/actors", async (c) => {
     const rows = await db.execute<RecordActorOption>(sql`
@@ -50,24 +66,38 @@ export function recordRoutes(db: PostgresJsDatabase | undefined, client?: postgr
 
   function recordsQuery(c: Context, exporting: boolean) {
     const query = c.req.queries();
-    const filters = readInput(v.object({
-      kind: v.optional(v.array(recordKindSchema), []),
-      product: v.optional(v.array(inputIdSchema), []),
-      productId: v.optional(v.array(inputIdSchema), []),
-      tag: v.optional(v.array(textSchema(80)), []),
-      by: v.optional(v.array(v.union([inputIdSchema, v.pipe(textSchema(200), v.startsWith("name:"))])), []),
-      q: v.optional(v.string()), status: v.optional(statusSchema), range: v.optional(historyRangeSchema, "all"),
-      from: v.optional(calendarDateSchema), through: v.optional(calendarDateSchema),
-      liquor: v.optional(v.picklist(["0", "1"])),
-    }), {
-      ...c.req.query(), kind: query.kind, product: query.product, productId: query.productId, tag: query.tag, by: query.by,
-    });
+    const filters = readInput(
+      v.object({
+        kind: v.optional(v.array(recordKindSchema), []),
+        product: v.optional(v.array(inputIdSchema), []),
+        productId: v.optional(v.array(inputIdSchema), []),
+        tag: v.optional(v.array(textSchema(80)), []),
+        by: v.optional(v.array(v.union([inputIdSchema, v.pipe(textSchema(200), v.startsWith("name:"))])), []),
+        q: v.optional(v.string()),
+        status: v.optional(statusSchema),
+        range: v.optional(historyRangeSchema, "all"),
+        from: v.optional(calendarDateSchema),
+        through: v.optional(calendarDateSchema),
+        liquor: v.optional(v.picklist(["0", "1"])),
+      }),
+      {
+        ...c.req.query(),
+        kind: query.kind,
+        product: query.product,
+        productId: query.productId,
+        tag: query.tag,
+        by: query.by,
+      },
+    );
     const { kind: kinds, by, tag: tags, status, range, from, through } = filters;
     const products = [...filters.product, ...filters.productId];
     const q = filters.q?.replaceAll("\0", "").trim().slice(0, 100);
     const { limit, before: cursor } = exporting ? { limit: undefined, before: undefined } : readListPage(c);
     const list = (values: string[], cast: string) =>
-      sql`array[${sql.join(values.map((value) => sql`${value}`), sql`, `)}]::${sql.raw(cast)}[]`;
+      sql`array[${sql.join(
+        values.map((value) => sql`${value}`),
+        sql`, `,
+      )}]::${sql.raw(cast)}[]`;
     const actorIds = by.filter((value) => !value.startsWith("name:"));
     const actorNames = by.filter((value) => value.startsWith("name:")).map((value) => value.slice(5));
     const hours = range === "all" ? undefined : range === "24h" ? 24 : Number(range) * 24;
@@ -78,14 +108,18 @@ export function recordRoutes(db: PostgresJsDatabase | undefined, client?: postgr
         r.actor_name as "savedBy", supplier.name as "supplierName", r.voided_at as "voidedAt", r.voided_by_name as "voidedBy", r.void_reason as "voidReason",
         exists (select 1 from klokkylen.empty_reports er where er.count_id = r.id) as "fromReport",
         prod.names as "productNames", price.amount_minor as "priceMinor"
-        ${exporting ? sql`, r.note,
+        ${
+          exporting
+            ? sql`, r.note,
           receipt.receipt_total_minor as "receiptTotalMinor",
           (select sum(line.net_amount_minor) from klokkylen.purchase_receipt_lines line
             join klokkylen.record_lines item on item.id = line.record_line_id where item.record_id = r.id) as "purchaseMinor",
           case when r.kind in ('waste', 'representation') then (
             select sum(abs(m.quantity) * m.unit_cost_minor)
             from klokkylen.stock_movements m where m.record_id = r.id
-          ) end as "writeOffMinor"` : sql``}
+          ) end as "writeOffMinor"`
+            : sql``
+        }
       from klokkylen.records r
       left join klokkylen.suppliers supplier on supplier.id = r.supplier_id
       left join klokkylen.price_records price on price.record_id = r.id
@@ -102,25 +136,45 @@ export function recordRoutes(db: PostgresJsDatabase | undefined, client?: postgr
       where true
         ${kinds.length ? sql`and r.kind::text = any(${list(kinds, "text")})` : sql``}
         ${status ? sql`and r.status::text = ${status}` : sql``}
-        ${cursor ? sql`and (r.effective_at, r.recorded_at, r.id) < (
+        ${
+          cursor
+            ? sql`and (r.effective_at, r.recorded_at, r.id) < (
           select cursor.effective_at, cursor.recorded_at, cursor.id from klokkylen.records cursor where cursor.id = ${cursor}::uuid
-        )` : sql``}
+        )`
+            : sql``
+        }
         ${hours ? sql`and r.effective_at >= statement_timestamp() - ${hours} * interval '1 hour'` : sql``}
         ${from ? sql`and r.effective_at >= (${from}::date::timestamp at time zone 'Europe/Oslo')` : sql``}
         ${through ? sql`and r.effective_at < ((${through}::date + 1)::timestamp at time zone 'Europe/Oslo')` : sql``}
         ${products.length ? sql`and prod.ids && ${list(products, "uuid")}` : sql``}
-        ${tags.length ? sql`and exists (select 1 from klokkylen.product_tags t
-          where t.product_id = any(prod.ids) and t.tag_key = any(${list(tags, "text")}))` : sql``}
-        ${filters.liquor === "1" ? sql`and exists (select 1 from klokkylen.products lp
-          where lp.id = any(prod.ids) and lp.kind = 'liquor')` : sql``}
-        ${by.length ? sql`and ((r.account_id is not null and r.account_id = any(${list(actorIds, "uuid")}))
-          or (r.account_id is null and r.actor_name = any(${list(actorNames, "text")})))` : sql``}
-        ${needle ? sql`and (
+        ${
+          tags.length
+            ? sql`and exists (select 1 from klokkylen.product_tags t
+          where t.product_id = any(prod.ids) and t.tag_key = any(${list(tags, "text")}))`
+            : sql``
+        }
+        ${
+          filters.liquor === "1"
+            ? sql`and exists (select 1 from klokkylen.products lp
+          where lp.id = any(prod.ids) and lp.kind = 'liquor')`
+            : sql``
+        }
+        ${
+          by.length
+            ? sql`and ((r.account_id is not null and r.account_id = any(${list(actorIds, "uuid")}))
+          or (r.account_id is null and r.actor_name = any(${list(actorNames, "text")})))`
+            : sql``
+        }
+        ${
+          needle
+            ? sql`and (
           exists (select 1 from unnest(prod.names) n where strpos(lower(n), ${needle}) > 0)
           or strpos(lower(coalesce(r.actor_name, '')), ${needle}) > 0
           or strpos(lower(coalesce(supplier.name, '')), ${needle}) > 0
           ${matchingKinds.length ? sql`or r.kind::text = any(${list([...matchingKinds], "text")})` : sql``}
-        )` : sql``}
+        )`
+            : sql``
+        }
       order by r.effective_at desc, r.recorded_at desc, r.id desc
       ${limit === undefined ? sql`` : sql`limit ${limit}`}
     `;
@@ -129,15 +183,47 @@ export function recordRoutes(db: PostgresJsDatabase | undefined, client?: postgr
   routes.get("/", async (c) => c.json(await db.execute(recordsQuery(c, false))));
   routes.get("/export.csv", (c) => {
     if (!client) return c.json(failure("RECORDS_UNAVAILABLE", "Stock database is unavailable."), 503);
-    return csvDownload<RecordExportRow>(client, recordsQuery(c, true), "handelser", [
-      "Händelse-ID", "Typ", "Status", "Gäller (Europe/Oslo)", "Sparad (Europe/Oslo)", "Sparad av", "Leverantör",
-      "Produkter", "Anteckning", "Inköp exkl. pant (SEK)", "Kvittobelopp (SEK)", "Svinn eller representation (SEK)",
-      "Försäljningspris (SEK)", "Makulerad (Europe/Oslo)", "Makulerad av", "Anledning",
-    ], (row) => [
-      row.id, recordKindLabels[row.kind], row.status === "void" ? "Makulerad" : "Sparad", csvTime(row.effectiveAt),
-      csvTime(row.recordedAt), row.savedBy, row.supplierName, row.productNames.join(", "), row.note, csvMoney(row.purchaseMinor),
-      csvMoney(row.receiptTotalMinor), csvMoney(row.writeOffMinor), csvMoney(row.priceMinor), csvTime(row.voidedAt), row.voidedBy, row.voidReason,
-    ]);
+    return csvDownload<RecordExportRow>(
+      client,
+      recordsQuery(c, true),
+      "handelser",
+      [
+        "Händelse-ID",
+        "Typ",
+        "Status",
+        "Gäller (Europe/Oslo)",
+        "Sparad (Europe/Oslo)",
+        "Sparad av",
+        "Leverantör",
+        "Produkter",
+        "Anteckning",
+        "Inköp exkl. pant (SEK)",
+        "Kvittobelopp (SEK)",
+        "Svinn eller representation (SEK)",
+        "Försäljningspris (SEK)",
+        "Makulerad (Europe/Oslo)",
+        "Makulerad av",
+        "Anledning",
+      ],
+      (row) => [
+        row.id,
+        recordKindLabels[row.kind],
+        row.status === "void" ? "Makulerad" : "Sparad",
+        csvTime(row.effectiveAt),
+        csvTime(row.recordedAt),
+        row.savedBy,
+        row.supplierName,
+        row.productNames.join(", "),
+        row.note,
+        csvMoney(row.purchaseMinor),
+        csvMoney(row.receiptTotalMinor),
+        csvMoney(row.writeOffMinor),
+        csvMoney(row.priceMinor),
+        csvTime(row.voidedAt),
+        row.voidedBy,
+        row.voidReason,
+      ],
+    );
   });
 
   routes.get("/:id", async (c) => {
@@ -174,8 +260,11 @@ export function recordRoutes(db: PostgresJsDatabase | undefined, client?: postgr
       const row = await voidRecord(tx, { recordId: id, reason, accountId });
       if (!row) throw new RequestError("Record not found.", 404);
       return {
-        ...row, status: "void",
-        effectiveAt: row.effectiveAt.toISOString(), recordedAt: row.recordedAt.toISOString(), voidedAt: row.voidedAt.toISOString(),
+        ...row,
+        status: "void",
+        effectiveAt: row.effectiveAt.toISOString(),
+        recordedAt: row.recordedAt.toISOString(),
+        voidedAt: row.voidedAt.toISOString(),
       };
     });
     return c.json(voided);

@@ -12,17 +12,38 @@ export function systembolagetImage(imageId: number) {
   return `https://www.systembolaget.se/_next/image/?url=${encodeURIComponent(image)}&w=768&q=75`;
 }
 
-function can(name: string, group: string, slug: string, shelf: "beer" | "cider-seltzer", imageId: number,
-  alcoholByVolume: number, purchasePriceMinor: number): ReferenceProduct {
+function can(
+  name: string,
+  group: string,
+  slug: string,
+  shelf: "beer" | "cider-seltzer",
+  imageId: number,
+  alcoholByVolume: number,
+  purchasePriceMinor: number,
+): ReferenceProduct {
   return {
-    name, kind: "unit", shelf, container: "can", volumeMl: 330, alcoholByVolume, purchasePriceMinor, imageId,
+    name,
+    kind: "unit",
+    shelf,
+    container: "can",
+    volumeMl: 330,
+    alcoholByVolume,
+    purchasePriceMinor,
+    imageId,
     productUrl: `https://www.systembolaget.se/produkt/${group}/${slug}/`,
   };
 }
 
 function bottle(name: string, slug: string, imageId: number, alcoholByVolume: number, purchasePriceMinor: number): ReferenceProduct {
   return {
-    name, kind: "liquor", shelf: null, container: null, volumeMl: 700, alcoholByVolume, purchasePriceMinor, imageId,
+    name,
+    kind: "liquor",
+    shelf: null,
+    container: null,
+    volumeMl: 700,
+    alcoholByVolume,
+    purchasePriceMinor,
+    imageId,
     productUrl: `https://www.systembolaget.se/produkt/sprit/${slug}/`,
   };
 }

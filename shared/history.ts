@@ -1,6 +1,6 @@
 import * as v from "valibot";
-import { calendarDateSchema } from "./http-values";
 import type { InferOutput } from "valibot";
+import { calendarDateSchema } from "./http-values";
 import type { historyTotalsSchema, historyPointSchema, historySchema, topSellerSchema, estimatedProfitSchema } from "./public-wire";
 
 export const historyRanges = ["24h", "7", "30", "90", "365", "all"] as const;
@@ -12,7 +12,12 @@ export function readHistoryRange(value: unknown) {
 }
 
 export const historyRangeLabels: Record<HistoryRange, string> = {
-  "24h": "24 h", "7": "7 dagar", "30": "30 dagar", "90": "90 dagar", "365": "365 dagar", all: "Allt",
+  "24h": "24 h",
+  "7": "7 dagar",
+  "30": "30 dagar",
+  "90": "90 dagar",
+  "365": "365 dagar",
+  all: "Allt",
 };
 
 export function readHistoryDate(value: unknown) {

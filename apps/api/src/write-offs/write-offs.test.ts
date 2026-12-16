@@ -1,8 +1,8 @@
 import { afterAll, expect, test } from "bun:test";
-import postgres from "postgres";
+import type { LiquorProductDetail } from "@klokkylen/contracts/liquor";
 import type { StockPurchase } from "@klokkylen/contracts/stock-purchases";
 import type { WriteOff, WriteOffSummary } from "@klokkylen/contracts/write-offs";
-import type { LiquorProductDetail } from "@klokkylen/contracts/liquor";
+import postgres from "postgres";
 import { createApp } from "../app";
 import { signedInAsAdmin } from "../auth/test-access";
 
@@ -22,13 +22,16 @@ function request(path: string, method = "GET", body?: unknown, key?: string) {
 
 async function register(kind: "unit" | "liquor" = "unit") {
   const response = await request("/products", "POST", {
-    name: "Write-off drink " + crypto.randomUUID(), kind, barcodes: [], purchasePriceMinor: 1000,
+    name: "Write-off drink " + crypto.randomUUID(),
+    kind,
+    barcodes: [],
+    purchasePriceMinor: 1000,
     ...(kind === "unit"
       ? { container: "can", shelf: "beer", initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" } }
       : { volumeMl: 700 }),
   });
   expect(response.status).toBe(201);
-  return (await response.json() as { id: string }).id;
+  return ((await response.json()) as { id: string }).id;
 }
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -36,7 +39,7 @@ const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).
 async function purchase(productId: string, quantity: number, netAmountMinor: number, effectiveAt = minutesAgo(30)) {
   const response = await request("/stock-purchases", "POST", { effectiveAt, lines: [{ productId, quantity, netAmountMinor }] });
   expect(response.status).toBe(201);
-  return await response.json() as StockPurchase;
+  return (await response.json()) as StockPurchase;
 }
 
 async function balance(productId: string) {
@@ -54,18 +57,24 @@ integrationTest("Svinn lowers the balance and is valued at the average cost on h
   expect(await balance(beer)).toEqual({ quantity: 4, average: 2000 });
 
   const response = await save("waste", {
-    effectiveAt: minutesAgo(1), reason: "broken", lines: [{ productId: beer, quantity: 3, note: "Dropped crate" }], note: "Party",
+    effectiveAt: minutesAgo(1),
+    reason: "broken",
+    lines: [{ productId: beer, quantity: 3, note: "Dropped crate" }],
+    note: "Party",
   });
   expect(response.status).toBe(201);
-  const saved = await response.json() as WriteOff;
+  const saved = (await response.json()) as WriteOff;
   expect(saved).toMatchObject({
-    kind: "waste", status: "saved", reason: "broken", note: "Party",
+    kind: "waste",
+    status: "saved",
+    reason: "broken",
+    note: "Party",
     lines: [{ productId: beer, quantity: 3, note: "Dropped crate" }],
     movements: [{ productId: beer, quantity: -3, unitCostMinor: 2000, balanceBefore: 4, balanceAfter: 1, averageCostAfterMinor: 2000 }],
   });
   expect(await balance(beer)).toEqual({ quantity: 1, average: 2000 });
   expect(await (await request(`/waste/${saved.id}`)).json()).toEqual(saved);
-  const listed = await (await request("/waste")).json() as WriteOffSummary[];
+  const listed = (await (await request("/waste")).json()) as WriteOffSummary[];
   expect(listed.find(({ id }) => id === saved.id)).toMatchObject({ kind: "waste", reason: "broken" });
 });
 
@@ -74,9 +83,11 @@ integrationTest("Representation posts the same way without a reason category, an
   await purchase(beer, 5, 5000);
   const response = await save("representation", { effectiveAt: minutesAgo(1), lines: [{ productId: beer, quantity: 2 }] });
   expect(response.status).toBe(201);
-  const saved = await response.json() as WriteOff;
+  const saved = (await response.json()) as WriteOff;
   expect(saved).toMatchObject({
-    kind: "representation", reason: null, movements: [{ quantity: -2, unitCostMinor: 1000, balanceAfter: 3 }],
+    kind: "representation",
+    reason: null,
+    movements: [{ quantity: -2, unitCostMinor: 1000, balanceAfter: 3 }],
   });
   expect(await balance(beer)).toEqual({ quantity: 3, average: 1000 });
 
@@ -110,7 +121,10 @@ integrationTest("validates the reason category and the lines", async () => {
   expect(await balance(beer)).toEqual({ quantity: 5, average: 1000 });
 
   const old = await save("waste", {
-    lines: [line], reason: "expired", effectiveAt: minutesAgo(60 * 24 * 8), backdatingReason: "Found in old crate",
+    lines: [line],
+    reason: "expired",
+    effectiveAt: minutesAgo(60 * 24 * 8),
+    backdatingReason: "Found in old crate",
   });
   expect(old.status).toBe(201);
 });
@@ -119,13 +133,13 @@ integrationTest("voiding restores the balance and the write-off can be entered a
   const beer = await register();
   await purchase(beer, 4, 4000);
   const body = { effectiveAt: minutesAgo(5), reason: "spilt", lines: [{ productId: beer, quantity: 3 }] };
-  const saved = await (await save("waste", body)).json() as WriteOff;
+  const saved = (await (await save("waste", body)).json()) as WriteOff;
   expect(await balance(beer)).toEqual({ quantity: 1, average: 1000 });
 
   const voided = await request(`/records/${saved.id}/void`, "POST", { reason: "Wrong drink count" });
   expect(voided.status).toBe(200);
   expect(await balance(beer)).toEqual({ quantity: 4, average: 1000 });
-  const detail = await (await request(`/waste/${saved.id}`)).json() as WriteOff;
+  const detail = (await (await request(`/waste/${saved.id}`)).json()) as WriteOff;
   expect(detail).toMatchObject({ status: "void", voidReason: "Wrong drink count", lines: [{ quantity: 3 }], movements: [] });
   expect((await request(`/records/${saved.id}/void`, "POST", { reason: "Again" })).status).toBe(409);
 
@@ -138,18 +152,24 @@ integrationTest("an earlier change re-posts a later write-off at the new average
   const beer = await register();
   await purchase(beer, 2, 2000, minutesAgo(30));
   const dear = await purchase(beer, 2, 6000, minutesAgo(20));
-  const waste = await (await save("representation", { effectiveAt: minutesAgo(10), lines: [{ productId: beer, quantity: 2 }] })).json() as WriteOff;
+  const waste = (await (
+    await save("representation", { effectiveAt: minutesAgo(10), lines: [{ productId: beer, quantity: 2 }] })
+  ).json()) as WriteOff;
   expect(waste.movements[0]).toMatchObject({ unitCostMinor: 2000, balanceAfter: 2 });
 
   expect((await request(`/records/${dear.id}/void`, "POST", { reason: "Wrong receipt" })).status).toBe(200);
-  const after = await (await request(`/representation/${waste.id}`)).json() as WriteOff;
+  const after = (await (await request(`/representation/${waste.id}`)).json()) as WriteOff;
   expect(after.movements[0]).toMatchObject({ quantity: -2, unitCostMinor: 1000, balanceBefore: 2, balanceAfter: 0 });
   expect(await balance(beer)).toEqual({ quantity: 0, average: 1000 });
 
   // A backdated write-off before the remaining purchase leaves the balance negative and is flagged by the sign.
-  const early = await (await save("waste", {
-    effectiveAt: minutesAgo(40), reason: "broken", lines: [{ productId: beer, quantity: 1 }],
-  })).json() as WriteOff;
+  const early = (await (
+    await save("waste", {
+      effectiveAt: minutesAgo(40),
+      reason: "broken",
+      lines: [{ productId: beer, quantity: 1 }],
+    })
+  ).json()) as WriteOff;
   expect(early.movements[0]).toMatchObject({ balanceAfter: -1, unitCostMinor: 0 });
   expect(await balance(beer)).toEqual({ quantity: -1, average: 1000 });
 });
@@ -177,8 +197,10 @@ for (const kind of ["waste", "representation"] as const) {
   integrationTest(`${kind} records 20 cl from an individual bottle at its own cost and opens it`, async () => {
     const gin = await register("liquor");
     await purchase(gin, 1, 21000);
-    const stock = async () => await (await request(`/liquor/${gin}`)).json() as LiquorProductDetail;
-    const { bottles: [bottle] } = await stock();
+    const stock = async () => (await (await request(`/liquor/${gin}`)).json()) as LiquorProductDetail;
+    const {
+      bottles: [bottle],
+    } = await stock();
     const bottleId = bottle!.id;
     const effectiveAt = minutesAgo(10);
     const body = { effectiveAt, lines: [{ productId: gin, bottleId, amountCl: 20 }], ...(kind === "waste" && { reason: "spilt" }) };
@@ -202,14 +224,19 @@ integrationTest("an outflow beyond the expected fill can be resolved by counting
   const gin = await register("liquor");
   await purchase(gin, 1, 7000, minutesAgo(40));
   await purchase(gin, 1, 70000, minutesAgo(35));
-  const { bottles } = await (await request(`/liquor/${gin}`)).json() as LiquorProductDetail;
+  const { bottles } = (await (await request(`/liquor/${gin}`)).json()) as LiquorProductDetail;
   const bottleId = bottles[1]!.id;
-  const count = (remainingMl: number, effectiveAt: string) => request("/stock-counts", "POST", {
-    partial: true, effectiveAt, items: [], bottles: [{ bottleId, remainingMl }],
-  });
+  const count = (remainingMl: number, effectiveAt: string) =>
+    request("/stock-counts", "POST", {
+      partial: true,
+      effectiveAt,
+      items: [],
+      bottles: [{ bottleId, remainingMl }],
+    });
   expect((await count(70, minutesAgo(30))).status).toBe(201);
   const response = await save("representation", {
-    effectiveAt: minutesAgo(25), lines: [{ productId: gin, bottleId, amountCl: 20 }],
+    effectiveAt: minutesAgo(25),
+    lines: [{ productId: gin, bottleId, amountCl: 20 }],
   });
   expect(response.status).toBe(201);
   expect(await response.json()).toMatchObject({ movements: [{ quantity: -200, balanceAfter: 570, averageCostAfterMinor: 10 }] });

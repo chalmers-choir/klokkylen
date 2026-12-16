@@ -128,28 +128,31 @@ function CameraPreview({ onFrame, compact }: CameraProps) {
         return;
       }
       try {
-        const [, { BrowserMultiFormatReader }] = await Promise.all([
-          playPreview(preview),
-          import("@zxing/browser"),
-        ]);
+        const [, { BrowserMultiFormatReader }] = await Promise.all([playPreview(preview), import("@zxing/browser")]);
         if (signal.aborted) return;
         const hints = new Map([[DecodeHintType.TRY_HARDER, true]]);
         const reader = new BrowserMultiFormatReader(hints, {
           delayBetweenScanAttempts: 50,
           delayBetweenScanSuccess: 100,
         });
-        controls = reader.scan(preview, (result) => {
-          if (!signal.aborted) handleFrame(result?.getText().trim() || undefined, session);
-        }, (error) => {
-          if (error) stop();
-        });
+        controls = reader.scan(
+          preview,
+          (result) => {
+            if (!signal.aborted) handleFrame(result?.getText().trim() || undefined, session);
+          },
+          (error) => {
+            if (error) stop();
+          },
+        );
         if (signal.aborted) controls.stop();
       } catch (error) {
         if (signal.aborted) return;
         stop();
-        setCameraError(error instanceof DOMException && error.name === "NotAllowedError"
-          ? "Tillåt kameraåtkomst i webbläsaren och öppna skannern igen."
-          : "Kunde inte starta kameran. Stäng skannern och försök igen.");
+        setCameraError(
+          error instanceof DOMException && error.name === "NotAllowedError"
+            ? "Tillåt kameraåtkomst i webbläsaren och öppna skannern igen."
+            : "Kunde inte starta kameran. Stäng skannern och försök igen.",
+        );
       }
     }
 
@@ -163,31 +166,56 @@ function CameraPreview({ onFrame, compact }: CameraProps) {
   return (
     <div className={compact ? undefined : "pb-5"}>
       {cameraError ? (
-        <Alert variant="destructive"><AlertTitle>{cameraError}</AlertTitle></Alert>
+        <Alert variant="destructive">
+          <AlertTitle>{cameraError}</AlertTitle>
+        </Alert>
       ) : (
-        <div style={compact ? undefined : { aspectRatio: previewAspectRatio }}
+        <div
+          style={compact ? undefined : { aspectRatio: previewAspectRatio }}
           className={cn(
             "relative mx-auto grid w-full place-items-center overflow-hidden rounded-xl bg-muted",
             compact ? "h-[min(33dvh,16rem)]" : "max-w-[48.75dvh]",
-          )}>
-          <video ref={video} autoPlay muted playsInline
+          )}
+        >
+          <video
+            ref={video}
+            autoPlay
+            muted
+            playsInline
             onResize={(event) => {
               const aspectRatio = getVideoAspectRatio(event.currentTarget);
               if (aspectRatio !== undefined) setVideoAspectRatio(aspectRatio);
             }}
-            style={compact ? undefined : {
-              aspectRatio: videoAspectRatio ?? previewAspectRatio,
-              width: fitHeight ? "auto" : "100%",
-              height: fitHeight ? "100%" : "auto",
-            }}
-            className={compact
-              ? "absolute inset-0 size-full scale-125 object-cover"
-              : "absolute top-1/2 left-1/2 max-w-none -translate-1/2 scale-125"} />
+            style={
+              compact
+                ? undefined
+                : {
+                    aspectRatio: videoAspectRatio ?? previewAspectRatio,
+                    width: fitHeight ? "auto" : "100%",
+                    height: fitHeight ? "100%" : "auto",
+                  }
+            }
+            className={
+              compact
+                ? "absolute inset-0 size-full scale-125 object-cover"
+                : "absolute top-1/2 left-1/2 max-w-none -translate-1/2 scale-125"
+            }
+          />
           {!ready && (
-            <div role="status" className={cn("absolute inset-0 grid place-content-center justify-items-center bg-muted p-4 text-center font-semibold text-foreground",
-              compact ? "gap-2" : "gap-4")}>
-              <div aria-hidden="true" className={cn("camera-loading-art relative grid aspect-square place-items-center overflow-hidden rounded-[28%] bg-card/65",
-                compact && "max-w-[min(8rem,18dvh)]")}>
+            <div
+              role="status"
+              className={cn(
+                "absolute inset-0 grid place-content-center justify-items-center bg-muted p-4 text-center font-semibold text-foreground",
+                compact ? "gap-2" : "gap-4",
+              )}
+            >
+              <div
+                aria-hidden="true"
+                className={cn(
+                  "camera-loading-art relative grid aspect-square place-items-center overflow-hidden rounded-[28%] bg-card/65",
+                  compact && "max-w-[min(8rem,18dvh)]",
+                )}
+              >
                 <div className="absolute inset-[11%] grid grid-cols-2 grid-rows-2 text-primary">
                   <span className="size-1/3 self-start justify-self-start rounded-tl-lg border-t-2 border-l-2 border-current" />
                   <span className="size-1/3 self-start justify-self-end rounded-tr-lg border-t-2 border-r-2 border-current" />
@@ -204,8 +232,11 @@ function CameraPreview({ onFrame, compact }: CameraProps) {
           )}
           <Toast.Viewport className="absolute inset-x-3 bottom-3 z-10">
             {toasts.map((toast) => (
-              <Toast.Root key={toast.id} toast={toast}
-                className="flex items-center gap-2 rounded-lg border border-destructive/25 bg-card px-3 py-2 text-sm text-destructive shadow-lg data-[limited]:hidden data-[ending-style]:hidden">
+              <Toast.Root
+                key={toast.id}
+                toast={toast}
+                className="flex items-center gap-2 rounded-lg border border-destructive/25 bg-card px-3 py-2 text-sm text-destructive shadow-lg data-[limited]:hidden data-[ending-style]:hidden"
+              >
                 <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
                 <Toast.Title className="flex-1 font-medium" />
                 <Toast.Close render={<Button variant="ghost" size="icon-sm" aria-label="Stäng meddelande" />}>

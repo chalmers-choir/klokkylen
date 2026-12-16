@@ -17,12 +17,21 @@ export type PriceToSave = {
  */
 export async function savePrice(tx: InventoryTransaction, price: PriceToSave) {
   const recordedAt = await databaseTime(tx);
-  const [saved] = await tx.insert(records).values({
-    kind: "price", effectiveAt: sql`${price.effectiveDate}::date::timestamp at time zone 'Europe/Oslo'`, recordedAt, accountId: price.accountId,
-  }).returning({ id: records.id });
+  const [saved] = await tx
+    .insert(records)
+    .values({
+      kind: "price",
+      effectiveAt: sql`${price.effectiveDate}::date::timestamp at time zone 'Europe/Oslo'`,
+      recordedAt,
+      accountId: price.accountId,
+    })
+    .returning({ id: records.id });
   if (!saved) throw new Error("The price record insert returned no row.");
   await tx.insert(priceRecords).values({
-    recordId: saved.id, productId: price.productId, effectiveDate: price.effectiveDate, amountMinor: price.amountMinor,
+    recordId: saved.id,
+    productId: price.productId,
+    effectiveDate: price.effectiveDate,
+    amountMinor: price.amountMinor,
   });
   return { id: saved.id };
 }

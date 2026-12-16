@@ -1,18 +1,30 @@
+import {
+  inputIdSchema,
+  labelField,
+  listPageSize,
+  maxListPageSize,
+  parseInput,
+  textSchema,
+  type WireSchema,
+} from "@klokkylen/contracts/http-values";
 import type { Context } from "hono";
 import * as v from "valibot";
-import {
-  inputIdSchema, labelField, listPageSize, maxListPageSize, parseInput, textSchema, type WireSchema,
-} from "@klokkylen/contracts/http-values";
 
 export class RequestError extends Error {
-  constructor(message: string, readonly status: 400 | 404 | 409 = 400) {
+  constructor(
+    message: string,
+    readonly status: 400 | 404 | 409 = 400,
+  ) {
     super(message);
   }
 }
 
 /** A request that conflicts with the stock as it stands, answered 409 with a code the client can explain. */
 export class ConflictError<Code extends string = string> extends Error {
-  constructor(readonly code: Code, message: string) {
+  constructor(
+    readonly code: Code,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -36,8 +48,13 @@ export function recordId(value: string) {
 }
 
 const pageQuerySchema = v.object({
-  limit: v.optional(v.pipe(v.string(), v.regex(/^-?\d+$/), v.transform((value) =>
-    Math.min(Math.max(Number(value) || listPageSize, 1), maxListPageSize)))),
+  limit: v.optional(
+    v.pipe(
+      v.string(),
+      v.regex(/^-?\d+$/),
+      v.transform((value) => Math.min(Math.max(Number(value) || listPageSize, 1), maxListPageSize)),
+    ),
+  ),
   before: v.optional(v.string()),
 });
 

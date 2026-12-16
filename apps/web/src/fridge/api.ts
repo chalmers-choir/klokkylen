@@ -1,6 +1,6 @@
-import { queryOptions } from "@tanstack/react-query";
 import { fridgeListSchema } from "@klokkylen/contracts/catalogue-wire";
 import type { WireSchema } from "@klokkylen/contracts/http-values";
+import { queryOptions } from "@tanstack/react-query";
 import { checkedRequest } from "~/shared/api";
 import { pageQueryRefresh } from "~/shared/page-query";
 

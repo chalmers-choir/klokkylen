@@ -16,36 +16,91 @@ function systembolagetImage(imageId: number) {
   return `https://www.systembolaget.se/_next/image/?url=${encodeURIComponent(image)}&w=768&q=75`;
 }
 
-function beer(name: string, slug: string, imageId: number, volumeMl: number, alcoholByVolume: number, costMinor: number,
-  pantPerCanMinor: number, targetStock: number): DemoDrink {
+function beer(
+  name: string,
+  slug: string,
+  imageId: number,
+  volumeMl: number,
+  alcoholByVolume: number,
+  costMinor: number,
+  pantPerCanMinor: number,
+  targetStock: number,
+): DemoDrink {
   return {
-    name, kind: "unit", shelf: "beer", container: "can", volumeMl, alcoholByVolume, costMinor,
-    pantPerCanMinor, targetStock, imageUrl: systembolagetImage(imageId), source: `https://www.systembolaget.se/produkt/ol/${slug}/`,
+    name,
+    kind: "unit",
+    shelf: "beer",
+    container: "can",
+    volumeMl,
+    alcoholByVolume,
+    costMinor,
+    pantPerCanMinor,
+    targetStock,
+    imageUrl: systembolagetImage(imageId),
+    source: `https://www.systembolaget.se/produkt/ol/${slug}/`,
   };
 }
 
-function cider(name: string, slug: string, imageId: number, volumeMl: number, alcoholByVolume: number, costMinor: number,
-  targetStock: number): DemoDrink {
+function cider(
+  name: string,
+  slug: string,
+  imageId: number,
+  volumeMl: number,
+  alcoholByVolume: number,
+  costMinor: number,
+  targetStock: number,
+): DemoDrink {
   return {
-    name, kind: "unit", shelf: "cider-seltzer", container: "can", volumeMl, alcoholByVolume, costMinor,
-    pantPerCanMinor: 200, targetStock, imageUrl: systembolagetImage(imageId),
+    name,
+    kind: "unit",
+    shelf: "cider-seltzer",
+    container: "can",
+    volumeMl,
+    alcoholByVolume,
+    costMinor,
+    pantPerCanMinor: 200,
+    targetStock,
+    imageUrl: systembolagetImage(imageId),
     source: `https://www.systembolaget.se/produkt/cider-blanddrycker/${slug}/`,
   };
 }
 
 function soda(name: string, slug: string, listedPriceMinor: number, targetStock: number): DemoDrink {
   return {
-    name, kind: "unit", shelf: "alcohol-free", container: "can", volumeMl: 330, alcoholByVolume: 0,
-    costMinor: listedPriceMinor - defaultCanPantMinor, pantPerCanMinor: defaultCanPantMinor, targetStock, imageUrl: null,
+    name,
+    kind: "unit",
+    shelf: "alcohol-free",
+    container: "can",
+    volumeMl: 330,
+    alcoholByVolume: 0,
+    costMinor: listedPriceMinor - defaultCanPantMinor,
+    pantPerCanMinor: defaultCanPantMinor,
+    targetStock,
+    imageUrl: null,
     source: `https://www.ica.se/catering/ica-kvantum-mall-of-scandinavia-1004581/dryck/${slug}/`,
   };
 }
 
-function liquor(name: string, slug: string, imageId: number, volumeMl: number, alcoholByVolume: number,
-  costMinor: number, targetStock: number): DemoDrink {
+function liquor(
+  name: string,
+  slug: string,
+  imageId: number,
+  volumeMl: number,
+  alcoholByVolume: number,
+  costMinor: number,
+  targetStock: number,
+): DemoDrink {
   return {
-    name, kind: "liquor", shelf: null, container: null, volumeMl, alcoholByVolume, costMinor,
-    pantPerCanMinor: null, targetStock, imageUrl: systembolagetImage(imageId),
+    name,
+    kind: "liquor",
+    shelf: null,
+    container: null,
+    volumeMl,
+    alcoholByVolume,
+    costMinor,
+    pantPerCanMinor: null,
+    targetStock,
+    imageUrl: systembolagetImage(imageId),
     source: `https://www.systembolaget.se/produkt/sprit/${slug}/`,
   };
 }

@@ -1,13 +1,13 @@
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import { Hono } from "hono";
 import { parseWriteOffBody } from "@klokkylen/contracts/write-off-wire";
 import { writeOffPaths, type WriteOffErrorBody, type WriteOffErrorCode, type WriteOffKind } from "@klokkylen/contracts/write-offs";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { Hono } from "hono";
 import type { ViewerEnv } from "../auth/viewer";
+import { routeErrors } from "../http-errors";
 import { RequestError, readJson, readListPage, recordId } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { listWriteOffs, writeOffDetails } from "./queries";
 import { saveWriteOff } from "./save";
-import { routeErrors } from "../http-errors";
 
 function failure(code: WriteOffErrorCode, error: string): WriteOffErrorBody {
   return { code, error };
@@ -21,17 +21,23 @@ export function writeOffRoutes(db: PostgresJsDatabase | undefined, kind: WriteOf
     await next();
   });
   if (!db) return routes.all("*", (c) => c.json(failure("WRITE_OFFS_UNAVAILABLE", "Stock database is unavailable."), 503));
-  routes.onError(routeErrors({
-    failure: failure("WRITE_OFF_REQUEST_FAILED", "Could not complete the request."), codeRequestErrors: true,
-  }));
+  routes.onError(
+    routeErrors({
+      failure: failure("WRITE_OFF_REQUEST_FAILED", "Could not complete the request."),
+      codeRequestErrors: true,
+    }),
+  );
 
   routes.get("/", async (c) => c.json(await listWriteOffs(db, kind, readListPage(c))));
 
   routes.get(writeOffPaths.detail, async (c) => {
     const id = recordId(c.req.param("id"));
-    return c.json(await db.transaction((tx) => writeOffDetails(tx, kind, id), {
-      isolationLevel: "repeatable read", accessMode: "read only",
-    }));
+    return c.json(
+      await db.transaction((tx) => writeOffDetails(tx, kind, id), {
+        isolationLevel: "repeatable read",
+        accessMode: "read only",
+      }),
+    );
   });
 
   routes.post("/", async (c) => {
@@ -41,7 +47,8 @@ export function writeOffRoutes(db: PostgresJsDatabase | undefined, kind: WriteOf
     const { accountId } = c.get("viewer");
     const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, `${kind}-record`, input);
     const saved = await withInventoryOperation(db, operation, async (tx) =>
-      writeOffDetails(tx, kind, await saveWriteOff(tx, kind, input, accountId)));
+      writeOffDetails(tx, kind, await saveWriteOff(tx, kind, input, accountId)),
+    );
     return c.json(saved, 201);
   });
 

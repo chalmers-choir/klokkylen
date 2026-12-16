@@ -10,10 +10,7 @@ export const Route = createFileRoute("/admin/inventory")({
   loaderDeps: ({ search }) => ({ range: search.range }),
   loader: async ({ cause, context: { queryClient, session }, deps: { range } }) => {
     if (!session?.admin || cause === "stay") return;
-    await Promise.all([
-      preparePageQuery(queryClient, inventoryHistoryQuery(range)),
-      preparePageQuery(queryClient, valuationQuery),
-    ]);
+    await Promise.all([preparePageQuery(queryClient, inventoryHistoryQuery(range)), preparePageQuery(queryClient, valuationQuery)]);
   },
   component: InventoryPage,
 });

@@ -4,15 +4,30 @@ import { readThemeChoice, themeStorageKey } from "./theme";
 
 class MemoryStorage implements Storage {
   #items = new Map<string, string>();
-  get length() { return this.#items.size; }
-  clear() { this.#items.clear(); }
-  getItem(key: string) { return this.#items.get(key) ?? null; }
-  key(index: number) { return [...this.#items.keys()][index] ?? null; }
-  removeItem(key: string) { this.#items.delete(key); }
-  setItem(key: string, value: string) { this.#items.set(key, value); }
+  get length() {
+    return this.#items.size;
+  }
+  clear() {
+    this.#items.clear();
+  }
+  getItem(key: string) {
+    return this.#items.get(key) ?? null;
+  }
+  key(index: number) {
+    return [...this.#items.keys()][index] ?? null;
+  }
+  removeItem(key: string) {
+    this.#items.delete(key);
+  }
+  setItem(key: string, value: string) {
+    this.#items.set(key, value);
+  }
 }
 
-const original = { local: Object.getOwnPropertyDescriptor(globalThis, "localStorage"), session: Object.getOwnPropertyDescriptor(globalThis, "sessionStorage") };
+const original = {
+  local: Object.getOwnPropertyDescriptor(globalThis, "localStorage"),
+  session: Object.getOwnPropertyDescriptor(globalThis, "sessionStorage"),
+};
 let local: MemoryStorage;
 let session: MemoryStorage;
 
@@ -24,7 +39,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const [name, descriptor] of [["localStorage", original.local], ["sessionStorage", original.session]] as const) {
+  for (const [name, descriptor] of [
+    ["localStorage", original.local],
+    ["sessionStorage", original.session],
+  ] as const) {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor);
     else Reflect.deleteProperty(globalThis, name);
   }

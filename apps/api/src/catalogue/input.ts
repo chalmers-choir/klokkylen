@@ -1,6 +1,6 @@
-import * as v from "valibot";
 import { defaultPourMl, productTagKey } from "@klokkylen/contracts/catalogue";
 import { productBodySchema, productImageSchema, productUrlSchema } from "@klokkylen/contracts/catalogue-wire";
+import * as v from "valibot";
 import { RequestError, readInput } from "../http-input";
 
 export function readProduct(
@@ -17,14 +17,23 @@ export function readProduct(
     const key = productTagKey(name);
     if (!names.has(key)) names.set(key, name);
   }
-  const tagEntries = tags === undefined ? undefined :
-    [...names].sort(([left], [right]) => left < right ? -1 : 1).map(([key, name]) => ({ key, name }));
+  const tagEntries =
+    tags === undefined ? undefined : [...names].sort(([left], [right]) => (left < right ? -1 : 1)).map(([key, name]) => ({ key, name }));
 
   return {
-    ...product, kind, container: kind === "unit" ? container ?? null : null, shelf: shelf ?? null,
-    imageUrl: imageUrl === existing?.imageUrl || imageUrl === undefined ? undefined : imageUrl === null ? null : readInput(productImageSchema, imageUrl),
+    ...product,
+    kind,
+    container: kind === "unit" ? (container ?? null) : null,
+    shelf: shelf ?? null,
+    imageUrl:
+      imageUrl === existing?.imageUrl || imageUrl === undefined
+        ? undefined
+        : imageUrl === null
+          ? null
+          : readInput(productImageSchema, imageUrl),
     productUrl: productUrl == null ? productUrl : readInput(productUrlSchema, productUrl),
-    defaultPurchasePriceMinor: purchasePriceMinor, pourMl: kind === "liquor" ? pourMl ?? defaultPourMl : null,
+    defaultPurchasePriceMinor: purchasePriceMinor,
+    pourMl: kind === "liquor" ? (pourMl ?? defaultPourMl) : null,
     tagEntries,
   };
 }

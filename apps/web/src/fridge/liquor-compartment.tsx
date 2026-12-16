@@ -1,27 +1,25 @@
+import type { LiquorProduct } from "@klokkylen/contracts/liquor";
 import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
-import type { LiquorProduct } from "@klokkylen/contracts/liquor";
+import { liquorProductsQuery } from "~/liquor/api";
+import { formatBottleCount } from "~/liquor/format";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { cn } from "~/shared/utils";
-import { liquorProductsQuery } from "~/liquor/api";
-import { formatBottleCount } from "~/liquor/format";
 import { ProductArt } from "./drink-art";
 import { DrinkTags } from "./drink-tags";
 import { FridgeShelf } from "./fridge-shelf";
 
-export function LiquorCompartment({ view, perPage, admin }: {
-  view: "fridge" | "list";
-  perPage: number;
-  admin: boolean;
-}) {
+export function LiquorCompartment({ view, perPage, admin }: { view: "fridge" | "list"; perPage: number; admin: boolean }) {
   if (view === "list") {
     return admin ? <LiquorStock view={view} perPage={perPage} /> : null;
   }
 
   return (
     <div className="fridge-shell liquor-compartment">
-      {admin ? <LiquorStock view={view} perPage={perPage} /> : (
+      {admin ? (
+        <LiquorStock view={view} perPage={perPage} />
+      ) : (
         <section aria-labelledby="liquor-cover-title" className="liquor-cover">
           <Lock aria-hidden="true" className="size-6 text-primary" />
           <h2 id="liquor-cover-title" className="text-sm font-semibold">
@@ -39,11 +37,17 @@ function LiquorStock({ view, perPage }: { view: "fridge" | "list"; perPage: numb
 
   const status = (
     <>
-      {liquor.isPending && <p role="status" className="text-sm text-muted-foreground">Läser in sprit…</p>}
+      {liquor.isPending && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Läser in sprit…
+        </p>
+      )}
       {liquor.isError && (
         <Alert variant="destructive">
           <AlertTitle>{liquor.error.message}</AlertTitle>
-          <Button variant="link" className="w-fit px-0" onClick={() => void liquor.refetch()}>Försök igen</Button>
+          <Button variant="link" className="w-fit px-0" onClick={() => void liquor.refetch()}>
+            Försök igen
+          </Button>
         </Alert>
       )}
     </>
@@ -52,7 +56,9 @@ function LiquorStock({ view, perPage }: { view: "fridge" | "list"; perPage: numb
   if (view === "list") {
     return (
       <section aria-labelledby="liquor-list" className="rounded-xl border bg-card px-4 py-3">
-        <h2 id="liquor-list" className="text-sm font-semibold">Spritförråd</h2>
+        <h2 id="liquor-list" className="text-sm font-semibold">
+          Spritförråd
+        </h2>
         {status}
         {!!bottles?.length && (
           <ul className="divide-y">
@@ -76,13 +82,22 @@ function LiquorStock({ view, perPage }: { view: "fridge" | "list"; perPage: numb
       {bottles === undefined && <h2 className="px-1 text-sm font-semibold">Spritförråd</h2>}
       {status}
       {bottles && (
-        <FridgeShelf key={perPage} name="Spritförråd" items={bottles} perPage={perPage}
+        <FridgeShelf
+          key={perPage}
+          name="Spritförråd"
+          items={bottles}
+          perPage={perPage}
           renderItem={(product) => (
             <>
-              <div className="fridge-art"><ProductArt container="bottle" imageUrl={product.imageUrl} className="h-full w-auto max-w-full" /></div>
-              <div className="fridge-tag"><BottleLabel product={product} compact /></div>
+              <div className="fridge-art">
+                <ProductArt container="bottle" imageUrl={product.imageUrl} className="h-full w-auto max-w-full" />
+              </div>
+              <div className="fridge-tag">
+                <BottleLabel product={product} compact />
+              </div>
             </>
-          )} />
+          )}
+        />
       )}
     </div>
   );
@@ -103,7 +118,9 @@ function BottleLabel({ product, compact }: { product: LiquorProduct; compact?: b
           </span>
           <span className="sr-only">{counts}</span>
         </p>
-      ) : <p className="text-xs text-muted-foreground tabular-nums">{counts}</p>}
+      ) : (
+        <p className="text-xs text-muted-foreground tabular-nums">{counts}</p>
+      )}
     </>
   );
 }

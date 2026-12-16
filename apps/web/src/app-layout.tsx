@@ -2,24 +2,41 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, Outlet, useLocation, useRouter } from "@tanstack/react-router";
 import {
-  ChartColumn, Ellipsis, Flag, Package, Refrigerator, ScrollText, ShoppingBasket, Trash2, Warehouse, X,
+  ChartColumn,
+  Ellipsis,
+  Flag,
+  Package,
+  Refrigerator,
+  ScrollText,
+  ShoppingBasket,
+  Trash2,
+  Warehouse,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { hubSignInHref, sameSessionScope, sessionQuery, signOut } from "~/auth/api";
 import { SignInPage } from "~/auth/sign-in-page";
 import { pendingReportsQuery } from "~/reports/api";
+import { ThemePicker } from "~/shared/theme-picker";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Badge } from "~/shared/ui/badge";
 import { Button } from "~/shared/ui/button";
 import { cn } from "~/shared/utils";
 import { shoppingListQuery } from "~/shopping-list/api";
-import { ThemePicker } from "~/shared/theme-picker";
 
 const rootRoute = getRouteApi("__root__");
 
 type NavLink = {
-  to: "/" | "/admin/stock" | "/admin/shopping-list" | "/admin/records" | "/admin/products" | "/admin/write-offs" | "/admin/reports" | "/admin/inventory";
+  to:
+    | "/"
+    | "/admin/stock"
+    | "/admin/shopping-list"
+    | "/admin/records"
+    | "/admin/products"
+    | "/admin/write-offs"
+    | "/admin/reports"
+    | "/admin/inventory";
   label: string;
   icon: LucideIcon;
   search?: Record<string, unknown> | ((search: Record<string, unknown>) => Record<string, unknown>);
@@ -79,7 +96,9 @@ function TabBar({ accountActions }: { accountActions: ReactNode }) {
 
   return (
     <nav aria-label="Huvudmeny" className="tab-bar md:hidden">
-      {primaryLinks.map((link) => <TabLink key={link.to} link={link} count={counts[link.to] ?? 0} />)}
+      {primaryLinks.map((link) => (
+        <TabLink key={link.to} link={link} count={counts[link.to] ?? 0} />
+      ))}
       <Dialog.Root open={open} onOpenChange={(next) => setOpenOn(next ? pathname : undefined)}>
         <Dialog.Trigger className="tab-link" aria-current={moreActive ? "page" : undefined}>
           <span className="tab-indicator" data-active={moreActive || open ? "" : undefined}>
@@ -107,10 +126,14 @@ function TabBar({ accountActions }: { accountActions: ReactNode }) {
                     <Link {...target} activeOptions={navActiveOptions} className="sheet-tile">
                       <Icon aria-hidden="true" className="size-5 text-primary" />
                       <span className="min-w-0 flex-1 text-sm leading-snug font-medium">{label}</span>
-                      {count > 0 && <>
-                        <Badge variant="secondary" className="min-w-5 px-1.5 tabular-nums" aria-hidden="true">{count}</Badge>
-                        <span className="sr-only">{countLabel(target.to, count)}</span>
-                      </>}
+                      {count > 0 && (
+                        <>
+                          <Badge variant="secondary" className="min-w-5 px-1.5 tabular-nums" aria-hidden="true">
+                            {count}
+                          </Badge>
+                          <span className="sr-only">{countLabel(target.to, count)}</span>
+                        </>
+                      )}
                     </Link>
                   </li>
                 );
@@ -134,10 +157,14 @@ function SideNav({ accountActions }: { accountActions: ReactNode }) {
         <Link {...target} activeOptions={navActiveOptions} className="side-link">
           <Icon aria-hidden="true" className="size-5" />
           <span className="min-w-0 flex-1">{label}</span>
-          {count > 0 && <>
-            <Badge variant="secondary" className="min-w-5 px-1.5 tabular-nums" aria-hidden="true">{count}</Badge>
-            <span className="sr-only">{countLabel(target.to, count)}</span>
-          </>}
+          {count > 0 && (
+            <>
+              <Badge variant="secondary" className="min-w-5 px-1.5 tabular-nums" aria-hidden="true">
+                {count}
+              </Badge>
+              <span className="sr-only">{countLabel(target.to, count)}</span>
+            </>
+          )}
         </Link>
       </li>
     );
@@ -159,13 +186,20 @@ function SideNav({ accountActions }: { accountActions: ReactNode }) {
 }
 
 function BrandLink() {
-  return <Link to="/" className="flex min-w-0 items-center gap-2 font-semibold tracking-tight md:text-lg">
-    <img src="/icon-192.png?v=2" width={28} height={28} alt="" className="size-7 shrink-0" />
-    <span className="truncate">Klokkylen</span>
-  </Link>;
+  return (
+    <Link to="/" className="flex min-w-0 items-center gap-2 font-semibold tracking-tight md:text-lg">
+      <img src="/icon-192.png?v=2" width={28} height={28} alt="" className="size-7 shrink-0" />
+      <span className="truncate">Klokkylen</span>
+    </Link>
+  );
 }
 
-function AccountActions({ name, pending, error, onSignOut }: {
+function AccountActions({
+  name,
+  pending,
+  error,
+  onSignOut,
+}: {
   name: string | null;
   pending: boolean;
   error: string | undefined;
@@ -180,7 +214,11 @@ function AccountActions({ name, pending, error, onSignOut }: {
         </Button>
       </div>
       <ThemePicker />
-      {error && <p role="alert" className="text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -203,7 +241,12 @@ export function AppLayout() {
     if (accessChanged) void router.invalidate();
   }, [accessChanged, router]);
 
-  if (accessChanged) return <p role="status" className="layout-width py-6">Kontrollerar inloggningen…</p>;
+  if (accessChanged)
+    return (
+      <p role="status" className="layout-width py-6">
+        Kontrollerar inloggningen…
+      </p>
+    );
 
   if (!session) {
     return (
@@ -213,36 +256,48 @@ export function AppLayout() {
     );
   }
 
-  const accountActions = <AccountActions name={session.name} pending={logout.isPending}
-    error={logout.error?.message} onSignOut={() => logout.mutate()} />;
+  const accountActions = (
+    <AccountActions name={session.name} pending={logout.isPending} error={logout.error?.message} onSignOut={() => logout.mutate()} />
+  );
 
   return (
     <div className={session.admin ? "md:flex" : undefined}>
       {session.admin && <SideNav accountActions={accountActions} />}
       <div className="min-w-0 flex-1">
-      <header className={cn("sticky top-0 z-20 border-b bg-card", session.admin && "md:hidden")}>
-        <div className="layout-width flex items-center justify-between gap-2 py-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <BrandLink />
-            <Badge variant="secondary">Beta</Badge>
+        <header className={cn("sticky top-0 z-20 border-b bg-card", session.admin && "md:hidden")}>
+          <div className="layout-width flex items-center justify-between gap-2 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <BrandLink />
+              <Badge variant="secondary">Beta</Badge>
+            </div>
+            {!session.admin && accountActions}
           </div>
-          {!session.admin && accountActions}
-        </div>
-      </header>
-      <main className={cn("layout-width pt-6 sm:pt-10", session.admin ? "pb-28 md:pb-10" : "pb-10")}>
-        {session.renewalRequired && (
-          <Alert className="mb-6">
-            <AlertTitle>Din CSK Hub-inloggning har gått ut. Förnya den för att fortsätta administrera.</AlertTitle>
-            <Button variant="link" className="w-fit px-0" nativeButton={false}
-              render={<a href={renewalHref} onClick={(event) => {
-                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                void router.navigate({ href: renewalHref, reloadDocument: true });
-              }} />}>Förnya inloggningen</Button>
-          </Alert>
-        )}
-        <Outlet />
-      </main>
+        </header>
+        <main className={cn("layout-width pt-6 sm:pt-10", session.admin ? "pb-28 md:pb-10" : "pb-10")}>
+          {session.renewalRequired && (
+            <Alert className="mb-6">
+              <AlertTitle>Din CSK Hub-inloggning har gått ut. Förnya den för att fortsätta administrera.</AlertTitle>
+              <Button
+                variant="link"
+                className="w-fit px-0"
+                nativeButton={false}
+                render={
+                  <a
+                    href={renewalHref}
+                    onClick={(event) => {
+                      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                      event.preventDefault();
+                      void router.navigate({ href: renewalHref, reloadDocument: true });
+                    }}
+                  />
+                }
+              >
+                Förnya inloggningen
+              </Button>
+            </Alert>
+          )}
+          <Outlet />
+        </main>
       </div>
       {session.admin && <TabBar accountActions={accountActions} />}
     </div>

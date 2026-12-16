@@ -1,6 +1,13 @@
 import type { InferOutput, InferInput } from "valibot";
-import type { liquorProductSchema, liquorBottleSchema, bottleStatusSchema, liquorProductDetailSchema, bottleActionBodySchema, bottleActionResultSchema } from "./liquor-wire";
 import type { LedgerErrorCode } from "./ledger";
+import type {
+  liquorProductSchema,
+  liquorBottleSchema,
+  bottleStatusSchema,
+  liquorProductDetailSchema,
+  bottleActionBodySchema,
+  bottleActionResultSchema,
+} from "./liquor-wire";
 
 export const liquorPaths = {
   base: "/liquor",

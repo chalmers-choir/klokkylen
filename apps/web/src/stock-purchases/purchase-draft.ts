@@ -34,8 +34,9 @@ const lineFields = ["key", "productId", "quantity", "unitsPerPack", "unitPrice",
 const draftFields = ["arrival", "supplier", "receiptTotal", "receiptPant", "returnedPant", "receiptNote", "backdatingReason"] as const;
 
 function hasStrings<K extends string>(value: unknown, fields: readonly K[]): value is Record<K, string> {
-  return typeof value === "object" && value !== null &&
-    fields.every((field) => typeof (value as Record<string, unknown>)[field] === "string");
+  return (
+    typeof value === "object" && value !== null && fields.every((field) => typeof (value as Record<string, unknown>)[field] === "string")
+  );
 }
 
 export function readStockPurchaseDraft(storage: DeviceStorage | undefined): StockPurchaseDraft | null {
@@ -47,7 +48,7 @@ export function readStockPurchaseDraft(storage: DeviceStorage | undefined): Stoc
     const original = "originalEffectiveAt" in stored ? parseEventTime(stored.originalEffectiveAt) : null;
     return {
       ...(original && { originalEffectiveAt: original.toISOString() }),
-      ...Object.fromEntries(draftFields.map((field) => [field, stored[field]])) as Omit<StockPurchaseDraft, "lines">,
+      ...(Object.fromEntries(draftFields.map((field) => [field, stored[field]])) as Omit<StockPurchaseDraft, "lines">),
       lines: lines.map((line) => Object.fromEntries(lineFields.map((field) => [field, line[field]])) as LineDraft),
     };
   } catch {

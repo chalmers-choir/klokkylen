@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import type { InventoryValuation, InventoryView } from "@klokkylen/contracts/valuation";
+import { useQuery } from "@tanstack/react-query";
+import { formatPrice } from "~/catalogue/format";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button, buttonVariants } from "~/shared/ui/button";
-import { formatPrice } from "~/catalogue/format";
 import { valuationQuery } from "./api";
 
 const count = new Intl.NumberFormat("sv-SE");
@@ -13,15 +13,31 @@ export function InventoryValuationSection({ view }: { view: InventoryView }) {
   return (
     <section aria-labelledby="inventory-valuation">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="inventory-valuation" className="text-xl font-semibold">Aktuellt lagervärde</h2>
-        {valuation.data && <a href={`/api/valuation/export.csv?${new URLSearchParams({ at: valuation.data.at, view })}`}
-          className={buttonVariants({ variant: "outline" })}>Ladda ned CSV</a>}
+        <h2 id="inventory-valuation" className="text-xl font-semibold">
+          Aktuellt lagervärde
+        </h2>
+        {valuation.data && (
+          <a
+            href={`/api/valuation/export.csv?${new URLSearchParams({ at: valuation.data.at, view })}`}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            Ladda ned CSV
+          </a>
+        )}
       </header>
-      {valuation.isPending && <p role="status" className="text-sm text-muted-foreground">Beräknar lagervärde…</p>}
-      {valuation.isError && <Alert variant="destructive">
-        <AlertTitle>{valuation.error.message}</AlertTitle>
-        <Button type="button" variant="link" className="w-fit px-0" onClick={() => void valuation.refetch()}>Försök igen</Button>
-      </Alert>}
+      {valuation.isPending && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Beräknar lagervärde…
+        </p>
+      )}
+      {valuation.isError && (
+        <Alert variant="destructive">
+          <AlertTitle>{valuation.error.message}</AlertTitle>
+          <Button type="button" variant="link" className="w-fit px-0" onClick={() => void valuation.refetch()}>
+            Försök igen
+          </Button>
+        </Alert>
+      )}
       {valuation.data && <ValuationTotals value={valuation.data} view={view} />}
     </section>
   );
@@ -33,10 +49,19 @@ function ValuationTotals({ value, view }: { value: InventoryValuation; view: Inv
   const negativeBalances = value.negativeBalances.filter((item) => item.kind === (view === "drinks" ? "unit" : "liquor"));
   return (
     <div className="rounded-xl border bg-card p-4 sm:p-5">
-      {negativeBalances.length > 0 && <div role="alert" className="mb-4 rounded-md bg-muted px-3 py-2 text-sm">
-        <p>Negativt lagersaldo:</p>
-        <ul>{negativeBalances.map((item) => <li key={item.productId}>{item.name}: {count.format(item.quantity)}{item.kind === "liquor" ? " ml" : ""}</li>)}</ul>
-      </div>}
+      {negativeBalances.length > 0 && (
+        <div role="alert" className="mb-4 rounded-md bg-muted px-3 py-2 text-sm">
+          <p>Negativt lagersaldo:</p>
+          <ul>
+            {negativeBalances.map((item) => (
+              <li key={item.productId}>
+                {item.name}: {count.format(item.quantity)}
+                {item.kind === "liquor" ? " ml" : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <section>
           <h3 className="font-semibold">Inköpsvärde</h3>
@@ -53,12 +78,16 @@ function ValuationTotals({ value, view }: { value: InventoryValuation; view: Inv
           {(figures.missingSellingPrice > 0 || figures.unknownMeasurements > 0) && (
             <p className="text-sm text-muted-foreground">Delsumma med känt värde</p>
           )}
-          {figures.missingSellingPrice > 0 && <p className="mt-2 rounded-md bg-muted px-3 py-2 text-sm">
-            Försäljningspris saknas ({items}) {count.format(figures.missingSellingPrice)}
-          </p>}
-          {figures.unknownMeasurements > 0 && <p className="mt-2 rounded-md bg-muted px-3 py-2 text-sm">
-            Volym eller alkoholhalt saknas (flaskor) {count.format(figures.unknownMeasurements)}
-          </p>}
+          {figures.missingSellingPrice > 0 && (
+            <p className="mt-2 rounded-md bg-muted px-3 py-2 text-sm">
+              Försäljningspris saknas ({items}) {count.format(figures.missingSellingPrice)}
+            </p>
+          )}
+          {figures.unknownMeasurements > 0 && (
+            <p className="mt-2 rounded-md bg-muted px-3 py-2 text-sm">
+              Volym eller alkoholhalt saknas (flaskor) {count.format(figures.unknownMeasurements)}
+            </p>
+          )}
         </section>
       </div>
     </div>

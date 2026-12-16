@@ -2,7 +2,12 @@ import { expect, test } from "bun:test";
 import type { StockCount } from "@klokkylen/contracts/stock-counts";
 import { localDateTime } from "~/shared/date-time";
 import {
-  discardStockCountDraft, emptyStockCountDraft, keepStockCountDraft, readStockCountDraft, stockCountBody, stockCountDraftFrom,
+  discardStockCountDraft,
+  emptyStockCountDraft,
+  keepStockCountDraft,
+  readStockCountDraft,
+  stockCountBody,
+  stockCountDraftFrom,
   stockCountDraftKey,
 } from "./count-draft";
 
@@ -10,8 +15,12 @@ function memoryStorage(initial: Record<string, string> = {}) {
   const values = new Map(Object.entries(initial));
   return {
     getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => { values.set(key, value); },
-    removeItem: (key: string) => { values.delete(key); },
+    setItem: (key: string, value: string) => {
+      values.set(key, value);
+    },
+    removeItem: (key: string) => {
+      values.delete(key);
+    },
   };
 }
 
@@ -22,7 +31,8 @@ test("an unfinished count is kept on the device until it is saved or cleared", (
   const storage = memoryStorage();
   expect(readStockCountDraft(storage)).toBeNull();
   const draft = {
-    ...emptyStockCountDraft(), countedAt: "2026-12-01T18:30",
+    ...emptyStockCountDraft(),
+    countedAt: "2026-12-01T18:30",
     items: [{ productId: lager, quantity: "12", note: "Reserv", openingCost: "" }],
     bottles: [{ bottleId: lager, remainingMl: 420 }],
     foundBottles: [{ key: "found", productId: stout, remainingMl: 350 }],
@@ -36,21 +46,32 @@ test("an unfinished count is kept on the device until it is saved or cleared", (
 test("a stored count from another version, or a refusing device, is ignored", () => {
   expect(readStockCountDraft(memoryStorage({ [stockCountDraftKey]: "{" }))).toBeNull();
   expect(readStockCountDraft(memoryStorage({ [stockCountDraftKey]: JSON.stringify({ items: [{ productId: lager }] }) }))).toBeNull();
-  const refusing = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("denied"); }, removeItem: () => {} };
+  const refusing = {
+    getItem: () => {
+      throw new Error("denied");
+    },
+    setItem: () => {
+      throw new Error("denied");
+    },
+    removeItem: () => {},
+  };
   expect(readStockCountDraft(refusing)).toBeNull();
   expect(() => keepStockCountDraft(refusing, emptyStockCountDraft())).not.toThrow();
 });
 
 test("the request saves counted quantities, notes and Opening stock costs, at the time saved unless a time is given", () => {
   const draft = {
-    ...emptyStockCountDraft(), note: " Kvällsräkning ",
+    ...emptyStockCountDraft(),
+    note: " Kvällsräkning ",
     items: [
       { productId: lager, quantity: "12", note: "", openingCost: "9,50" },
       { productId: stout, quantity: "0", note: " Tomt ", openingCost: "" },
     ],
   };
   expect(stockCountBody(draft, true, new Set([lager]))).toEqual({
-    partial: true, note: "Kvällsräkning", backdatingReason: null,
+    partial: true,
+    note: "Kvällsräkning",
+    backdatingReason: null,
     items: [
       { productId: lager, quantity: 12, note: null, openingUnitCostMinor: 950 },
       { productId: stout, quantity: 0, note: "Tomt" },
@@ -65,7 +86,8 @@ test("the request saves counted quantities, notes and Opening stock costs, at th
 
 test("Makulera och gör om fills the form with the voided count's quantities, notes and time", () => {
   const count = {
-    effectiveAt: "2026-12-01T17:30:00.123Z", note: "Kvällsräkning",
+    effectiveAt: "2026-12-01T17:30:00.123Z",
+    note: "Kvällsräkning",
     bottles: [
       { bottleId: stout, remainingMl: 0, found: false },
       { bottleId: lager, productId: stout, remainingMl: 420, found: true },
@@ -77,8 +99,10 @@ test("Makulera och gör om fills the form with the voided count's quantities, no
   } as unknown as StockCount;
   const draft = stockCountDraftFrom(count);
   expect(draft).toEqual({
-    countedAt: localDateTime(new Date(count.effectiveAt)), originalEffectiveAt: count.effectiveAt,
-    note: "Kvällsräkning", backdatingReason: "",
+    countedAt: localDateTime(new Date(count.effectiveAt)),
+    originalEffectiveAt: count.effectiveAt,
+    note: "Kvällsräkning",
+    backdatingReason: "",
     bottles: [{ bottleId: stout, remainingMl: 0 }],
     foundBottles: [{ key: lager, productId: stout, remainingMl: 420 }],
     items: [

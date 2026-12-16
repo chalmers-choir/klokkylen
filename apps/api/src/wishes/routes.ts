@@ -1,12 +1,12 @@
+import { wishBodySchema } from "@klokkylen/contracts/public-wire";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
-import { wishBodySchema } from "@klokkylen/contracts/public-wire";
 import { signInRequired, type ViewerEnv } from "../auth/viewer";
 import { drinkWishes, wishGroups } from "../db/schema";
+import { routeErrors } from "../http-errors";
 import { RequestError, readBody, recordId } from "../http-input";
 import { activeWishes } from "./queries";
-import { routeErrors } from "../http-errors";
 
 export function wishRoutes(db: PostgresJsDatabase | undefined) {
   const routes = new Hono<ViewerEnv>();
@@ -25,9 +25,15 @@ export function wishRoutes(db: PostgresJsDatabase | undefined) {
     const { productUrl: product } = await readBody(c, wishBodySchema);
     await db.transaction(async (tx) => {
       // Keep the active group locked until the member wish is saved, including when it already existed.
-      const [group] = await tx.insert(wishGroups).values(product).onConflictDoUpdate({
-        target: wishGroups.productNumber, targetWhere: active, set: { productNumber: product.productNumber },
-      }).returning({ id: wishGroups.id });
+      const [group] = await tx
+        .insert(wishGroups)
+        .values(product)
+        .onConflictDoUpdate({
+          target: wishGroups.productNumber,
+          targetWhere: active,
+          set: { productNumber: product.productNumber },
+        })
+        .returning({ id: wishGroups.id });
       if (!group) throw new Error("Wish group save returned no record.");
       await tx.insert(drinkWishes).values({ groupId: group.id, accountId }).onConflictDoNothing();
     });
@@ -40,8 +46,11 @@ export function wishRoutes(db: PostgresJsDatabase | undefined) {
     const accountId = c.get("viewer").accountId;
     if (!accountId) return c.json(signInRequired, 401);
     const id = recordId(c.req.param("id"));
-    const [archived] = await db.update(wishGroups).set({ archivedAt: sql`now()`, archivedBy: accountId })
-      .where(and(eq(wishGroups.id, id), active)).returning({ id: wishGroups.id });
+    const [archived] = await db
+      .update(wishGroups)
+      .set({ archivedAt: sql`now()`, archivedBy: accountId })
+      .where(and(eq(wishGroups.id, id), active))
+      .returning({ id: wishGroups.id });
     if (!archived) throw new RequestError("Önskemålet är inte längre aktivt.", 404);
     return c.json(archived);
   });

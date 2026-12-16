@@ -15,7 +15,10 @@ test("stock count input normalizes IDs, date offsets and notes before a write", 
   const item = { productId: upperCaseId, quantity: 0, note: "  Reserv  " };
   expect(parseStockCountBody({ partial: false, items: [item], effectiveAt: "2026-12-09T10:00:00+01:00" })).toEqual({
     value: {
-      effectiveAt: new Date("2026-12-09T09:00:00Z"), partial: false, note: null, backdatingReason: null,
+      effectiveAt: new Date("2026-12-09T09:00:00Z"),
+      partial: false,
+      note: null,
+      backdatingReason: null,
       items: [{ ...item, productId: upperCaseId.toLowerCase(), note: "Reserv", openingUnitCostMinor: null }],
     },
   });

@@ -1,6 +1,6 @@
-import type { InferOutput } from "valibot";
 import { sessionSchema, signInMethodsSchema } from "@klokkylen/contracts/public-wire";
 import { isCancelledError, queryOptions, type QueryClient } from "@tanstack/react-query";
+import type { InferOutput } from "valibot";
 import { ApiError, checkedData, cancelPrivateRequests, subscribeToAccessRefusals } from "~/shared/api";
 import { claimDeviceData, forgetDeviceData } from "~/shared/device-data";
 
@@ -15,7 +15,10 @@ export const sessionQuery = queryOptions({
     if (!response.ok && response.status !== 401) {
       throw new ApiError("Det gick inte att läsa inloggningen. Försök igen.", response.status);
     }
-    const session: Session | null = response.status === 401 ? null : checkedData(sessionSchema, await response.json(), "Det gick inte att läsa inloggningen. Försök igen.");
+    const session: Session | null =
+      response.status === 401
+        ? null
+        : checkedData(sessionSchema, await response.json(), "Det gick inte att läsa inloggningen. Försök igen.");
     signal.throwIfAborted();
     if (session) claimDeviceData(session.accountId);
     await clearPreviousScope(client, session);
@@ -36,16 +39,17 @@ export const signInMethodsQuery = queryOptions({
 });
 
 export function sameSessionScope(previous: Session | null | undefined, next: Session | null | undefined) {
-  return previous?.accountId === next?.accountId && previous?.admin === next?.admin
-    && previous?.renewalRequired === next?.renewalRequired;
+  return previous?.accountId === next?.accountId && previous?.admin === next?.admin && previous?.renewalRequired === next?.renewalRequired;
 }
 
 async function clearPreviousScope(client: QueryClient, next: Session | null) {
   const previous = client.getQueryData(sessionQuery.queryKey);
   if (previous === undefined || sameSessionScope(previous, next)) return;
 
-  const privateQueries = { predicate: ({ queryKey: [key] }: { queryKey: readonly unknown[] }) =>
-    key !== sessionQuery.queryKey[0] && key !== signInMethodsQuery.queryKey[0] };
+  const privateQueries = {
+    predicate: ({ queryKey: [key] }: { queryKey: readonly unknown[] }) =>
+      key !== sessionQuery.queryKey[0] && key !== signInMethodsQuery.queryKey[0],
+  };
   cancelPrivateRequests();
   await client.cancelQueries(privateQueries, { silent: true });
   client.removeQueries(privateQueries);
@@ -59,9 +63,14 @@ export function watchSessionAccess(client: QueryClient) {
 
     void client.fetchQuery({ ...sessionQuery, staleTime: 0, retry: false }).catch(async (error: unknown) => {
       if (isCancelledError(error) || client.getQueryData(sessionQuery.queryKey) !== previous) return;
-      const session = code === "SIGN_IN_REQUIRED" ? null : {
-        ...previous, admin: false, renewalRequired: code === "HUB_RENEWAL_REQUIRED",
-      };
+      const session =
+        code === "SIGN_IN_REQUIRED"
+          ? null
+          : {
+              ...previous,
+              admin: false,
+              renewalRequired: code === "HUB_RENEWAL_REQUIRED",
+            };
       await clearPreviousScope(client, session);
       if (client.getQueryData(sessionQuery.queryKey) === previous) client.setQueryData(sessionQuery.queryKey, session);
     });

@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
-import postgres from "postgres";
 import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
 import type { PendingEmptyReport, StockCountSummary } from "@klokkylen/contracts/stock-counts";
+import postgres from "postgres";
 import { memberTestApp, testDrink } from "../auth/member-test-app";
 
 const url = process.env.CATALOGUE_TEST_DATABASE_URL;
@@ -17,7 +17,11 @@ async function setup() {
   const countedAt = new Date(Date.now() - 10_000).toISOString();
 
   async function count(productId: string, quantity: number, countedAt?: string) {
-    const response = await admin.request("/stock-counts", "POST", { items: [{ productId, quantity }], effectiveAt: countedAt, partial: true });
+    const response = await admin.request("/stock-counts", "POST", {
+      items: [{ productId, quantity }],
+      effectiveAt: countedAt,
+      partial: true,
+    });
     expect(response.status).toBe(201);
     return response.json();
   }
@@ -36,17 +40,17 @@ async function setup() {
   const path = (id: string) => `/products/fridge/${id}/empty-report`;
   const resolution = (id: string) => `/reports/${id}/resolution`;
   async function fridge(id: string) {
-    return (await (await other.request("/products/fridge")).json() as FridgeDrink[]).find((drink) => drink.id === id);
+    return ((await (await other.request("/products/fridge")).json()) as FridgeDrink[]).find((drink) => drink.id === id);
   }
   async function pending(id: string) {
     const response = await admin.request("/reports");
     expect(response.status).toBe(200);
-    return (await response.json() as PendingEmptyReport[]).find((report) => report.productId === id);
+    return ((await response.json()) as PendingEmptyReport[]).find((report) => report.productId === id);
   }
   async function listedCount(id: string) {
     const response = await admin.request("/stock-counts");
     expect(response.status).toBe(200);
-    return (await response.json() as StockCountSummary[]).find((count) => count.id === id);
+    return ((await response.json()) as StockCountSummary[]).find((count) => count.id === id);
   }
 
   return { app, admin, member, other, register, count, path, resolution, fridge, pending, listedCount };
@@ -92,7 +96,9 @@ integrationTest("saves a resolution as a partial count of the reported drink alo
   expect(resolved.status).toBe(201);
   const { id: countId } = await resolved.json();
   expect(await (await admin.request(`/stock-counts/${countId}`)).json()).toMatchObject({
-    status: "saved", partial: true, items: [{ productId: id, quantity: 0 }],
+    status: "saved",
+    partial: true,
+    items: [{ productId: id, quantity: 0 }],
     movements: [{ productId: id, quantity: -8, balanceBefore: 8, balanceAfter: 0 }],
   });
   expect(await fridge(id)).toMatchObject({ availability: "Sold out", reportedEmpty: false });
@@ -102,7 +108,9 @@ integrationTest("saves a resolution as a partial count of the reported drink alo
   expect(voided.status).toBe(200);
   expect(await listedCount(countId)).toMatchObject({ status: "void", fromReport: true });
   expect(await (await admin.request(`/stock-counts/${countId}`)).json()).toMatchObject({
-    status: "void", voidReason: "Hittade en back i förrådet", report: { decision: "confirmed" },
+    status: "void",
+    voidReason: "Hittade en back i förrådet",
+    report: { decision: "confirmed" },
   });
   expect(await fridge(id)).toMatchObject({ availability: "In stock", reportedEmpty: false });
   expect(await pending(id)).toBeUndefined();
@@ -114,8 +122,7 @@ integrationTest("returns the original partial count when an Empty report resolut
   expect((await member.request(path(id), "POST")).status).toBe(201);
   const report = await pending(id);
   const headers = { "Idempotency-Key": crypto.randomUUID() };
-  const resolve = (quantity: number) =>
-    admin.request(resolution(report!.id), "POST", { decision: "denied", quantity }, headers);
+  const resolve = (quantity: number) => admin.request(resolution(report!.id), "POST", { decision: "denied", quantity }, headers);
 
   const original = await resolve(3);
   expect(original.status).toBe(201);
@@ -164,7 +171,9 @@ integrationTest("preserves report decisions and supersedes pending reports with 
   const [supersededByPurchase] = await client!`select superseded_at, superseded_by_stock_purchase_id, decision
     from klokkylen.empty_reports where id = ${pendingRestock!.id}`;
   expect(supersededByPurchase).toMatchObject({
-    superseded_at: expect.any(Date), superseded_by_stock_purchase_id: stockPurchaseId, decision: null,
+    superseded_at: expect.any(Date),
+    superseded_by_stock_purchase_id: stockPurchaseId,
+    decision: null,
   });
   expect(await pending(id)).toBeUndefined();
   expect(await fridge(id)).toMatchObject({ availability: "In stock", reportedEmpty: false });
@@ -176,7 +185,9 @@ integrationTest("preserves report decisions and supersedes pending reports with 
   const [supersededByCount] = await client!`select superseded_at, superseded_by_count_id, decision
     from klokkylen.empty_reports where id = ${pendingCount!.id}`;
   expect(supersededByCount).toMatchObject({
-    superseded_at: expect.any(Date), superseded_by_count_id: supersedingCountId, decision: null,
+    superseded_at: expect.any(Date),
+    superseded_by_count_id: supersedingCountId,
+    decision: null,
   });
   expect(await pending(id)).toBeUndefined();
   expect(await fridge(id)).toMatchObject({ reportedEmpty: false });

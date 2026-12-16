@@ -2,7 +2,11 @@ import { expect, test } from "bun:test";
 import type { StockPurchase } from "@klokkylen/contracts/stock-purchases";
 import { localDateTime } from "~/shared/date-time";
 import {
-  discardStockPurchaseDraft, keepStockPurchaseDraft, readStockPurchaseDraft, stockPurchaseDraftFrom, stockPurchaseDraftKey,
+  discardStockPurchaseDraft,
+  keepStockPurchaseDraft,
+  readStockPurchaseDraft,
+  stockPurchaseDraftFrom,
+  stockPurchaseDraftKey,
 } from "./purchase-draft";
 import { draftLine, receiptAmounts } from "./receipt-draft";
 
@@ -11,14 +15,23 @@ function deviceStorage() {
   return {
     items,
     getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => { items.set(key, value); },
-    removeItem: (key: string) => { items.delete(key); },
+    setItem: (key: string, value: string) => {
+      items.set(key, value);
+    },
+    removeItem: (key: string) => {
+      items.delete(key);
+    },
   };
 }
 
 const unfinished = {
   lines: [{ ...draftLine(), productId: "cider", quantity: "2", unitPrice: "11,84", note: "Half price" }],
-  arrival: "2026-12-01T18:30:00", supplier: "Coop", receiptTotal: "23,68", receiptPant: "", returnedPant: "4,00", receiptNote: "Coop",
+  arrival: "2026-12-01T18:30:00",
+  supplier: "Coop",
+  receiptTotal: "23,68",
+  receiptPant: "",
+  returnedPant: "4,00",
+  receiptNote: "Coop",
   backdatingReason: "",
 };
 
@@ -38,9 +51,15 @@ test("a damaged or unavailable device store gives an empty form instead of faili
     expect(readStockPurchaseDraft(storage)).toBeNull();
   }
   const broken = {
-    getItem: () => { throw new Error("SecurityError"); },
-    setItem: () => { throw new Error("QuotaExceededError"); },
-    removeItem: () => { throw new Error("SecurityError"); },
+    getItem: () => {
+      throw new Error("SecurityError");
+    },
+    setItem: () => {
+      throw new Error("QuotaExceededError");
+    },
+    removeItem: () => {
+      throw new Error("SecurityError");
+    },
   };
   expect(readStockPurchaseDraft(broken)).toBeNull();
   expect(() => keepStockPurchaseDraft(broken, unfinished)).not.toThrow();
@@ -51,12 +70,31 @@ test("a damaged or unavailable device store gives an empty form instead of faili
 test("Makulera och gör om prefills a form that saves the same receipt again", () => {
   const time = "2026-11-20T17:45:01.234Z";
   const voided: StockPurchase = {
-    id: crypto.randomUUID(), status: "void", effectiveAt: time, recordedAt: time, accountId: null, savedBy: "Admin",
+    id: crypto.randomUUID(),
+    status: "void",
+    effectiveAt: time,
+    recordedAt: time,
+    accountId: null,
+    savedBy: "Admin",
     supplier: { id: crypto.randomUUID(), name: "Systembolaget" },
-    backdatingReason: null, voidedAt: time, voidedBy: "Admin", voidReason: "Wrong price",
-    receiptTotalMinor: -150, pantMinor: null, returnedPantMinor: 500, note: "Includes snacks",
+    backdatingReason: null,
+    voidedAt: time,
+    voidedBy: "Admin",
+    voidReason: "Wrong price",
+    receiptTotalMinor: -150,
+    pantMinor: null,
+    returnedPantMinor: 500,
+    note: "Includes snacks",
     lines: [
-      { id: crypto.randomUUID(), productId: "pack", quantity: 2, unitsPerPack: 6, netAmountMinor: 12000, pantMinor: 2400, note: "Discount" },
+      {
+        id: crypto.randomUUID(),
+        productId: "pack",
+        quantity: 2,
+        unitsPerPack: 6,
+        netAmountMinor: 12000,
+        pantMinor: 2400,
+        note: "Discount",
+      },
       { id: crypto.randomUUID(), productId: "cans", quantity: 3, unitsPerPack: null, netAmountMinor: 3600, pantMinor: 300, note: null },
       { id: crypto.randomUUID(), productId: "bottles", quantity: 3, unitsPerPack: null, netAmountMinor: 1000, pantMinor: null, note: null },
     ],
@@ -66,8 +104,14 @@ test("Makulera och gör om prefills a form that saves the same receipt again", (
   const draft = stockPurchaseDraftFrom(voided);
 
   expect(draft).toMatchObject({
-    arrival: localDateTime(new Date(time)), originalEffectiveAt: time, supplier: "Systembolaget", receiptTotal: "-1,50", receiptPant: "", returnedPant: "5,00",
-    receiptNote: "Includes snacks", backdatingReason: "",
+    arrival: localDateTime(new Date(time)),
+    originalEffectiveAt: time,
+    supplier: "Systembolaget",
+    receiptTotal: "-1,50",
+    receiptPant: "",
+    returnedPant: "5,00",
+    receiptNote: "Includes snacks",
+    backdatingReason: "",
     lines: [
       { productId: "pack", quantity: "2", unitsPerPack: "6", unitPrice: "10,00", exactNet: "", pantPerCan: "", note: "Discount" },
       { productId: "cans", quantity: "3", unitsPerPack: "", unitPrice: "12,00", exactNet: "", pantPerCan: "1,00", note: "" },
@@ -75,8 +119,9 @@ test("Makulera och gör om prefills a form that saves the same receipt again", (
     ],
   });
   const again = receiptAmounts(draft.lines.map((line) => ({ draft: line, isCan: cans.has(line.productId) })));
-  expect(again.amounts.map(({ submitted, pantMinor }) => [submitted.netAmountMinor, pantMinor]))
-    .toEqual(voided.lines.map(({ netAmountMinor, pantMinor }) => [netAmountMinor, pantMinor]));
+  expect(again.amounts.map(({ submitted, pantMinor }) => [submitted.netAmountMinor, pantMinor])).toEqual(
+    voided.lines.map(({ netAmountMinor, pantMinor }) => [netAmountMinor, pantMinor]),
+  );
 
   const separatePant = stockPurchaseDraftFrom({ ...voided, pantMinor: 900, lines: [{ ...voided.lines[1]!, pantMinor: 0 }] });
   expect(separatePant).toMatchObject({ receiptPant: "9,00", lines: [{ pantPerCan: "" }] });

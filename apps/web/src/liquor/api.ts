@@ -1,8 +1,6 @@
-import { queryOptions } from "@tanstack/react-query";
-import {
-  liquorPaths, type BottleActionBody, type BottleActionKind, type LiquorErrorCode,
-} from "@klokkylen/contracts/liquor";
+import { liquorPaths, type BottleActionBody, type BottleActionKind, type LiquorErrorCode } from "@klokkylen/contracts/liquor";
 import { isBottleActionResult, isLiquorProductDetail, isLiquorProductList } from "@klokkylen/contracts/liquor-wire";
+import { queryOptions } from "@tanstack/react-query";
 import { ApiError, apiRequest } from "~/shared/api";
 import { submitInventoryOperation } from "~/shared/inventory-operation";
 
@@ -43,9 +41,8 @@ export const liquorProductsQuery = queryOptions({
 export function liquorBottlesQuery(productId: string) {
   return queryOptions({
     queryKey: [...liquorProductsQuery.queryKey, productId],
-    queryFn: ({ signal }) => validatedLiquor(
-      liquorPaths.detail.replace(":productId", encodeURIComponent(productId)), isLiquorProductDetail, { signal },
-    ),
+    queryFn: ({ signal }) =>
+      validatedLiquor(liquorPaths.detail.replace(":productId", encodeURIComponent(productId)), isLiquorProductDetail, { signal }),
     staleTime: 30_000,
   });
 }
@@ -53,6 +50,5 @@ export function liquorBottlesQuery(productId: string) {
 /** Saves Öppna or Töm for a bottle, keeping the operation key until the result is known. */
 export function saveBottleAction(bottleId: string, kind: BottleActionKind, body: BottleActionBody) {
   const path = (kind === "bottle-opening" ? liquorPaths.opening : liquorPaths.emptying).replace(":id", encodeURIComponent(bottleId));
-  return submitInventoryOperation(liquorPaths.base + path, body,
-    (request) => validatedLiquor(path, isBottleActionResult, request));
+  return submitInventoryOperation(liquorPaths.base + path, body, (request) => validatedLiquor(path, isBottleActionResult, request));
 }

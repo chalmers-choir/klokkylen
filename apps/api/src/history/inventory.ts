@@ -1,7 +1,7 @@
+import { defaultLiquorSellingPriceMinor } from "@klokkylen/contracts/catalogue";
+import type { HistoryRange, InventoryHistory } from "@klokkylen/contracts/history";
 import { sql, type SQLWrapper } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import type { HistoryRange, InventoryHistory } from "@klokkylen/contracts/history";
-import { defaultLiquorSellingPriceMinor } from "@klokkylen/contracts/catalogue";
 import { sellingPriceAt } from "../catalogue/pricing";
 import { inventoryFigures, liquorValue, standardDrinks } from "../valuation/figures";
 import { estimatedProfitBetween } from "./profit";
@@ -17,11 +17,12 @@ function bucketAt(at: SQLWrapper, range: HistoryRange) {
 }
 
 function historyPoints(range: HistoryRange) {
-  const from = range === "all"
-    ? sql`coalesce(
+  const from =
+    range === "all"
+      ? sql`coalesce(
         (select date_trunc('day', min(effective_at), 'Europe/Oslo') - interval '1 millisecond' from movements),
         ends_at - interval '24 hours')`
-    : sql`ends_at - ${range === "24h" ? 24 : Number(range) * 24} * interval '1 hour'`;
+      : sql`ends_at - ${range === "24h" ? 24 : Number(range) * 24} * interval '1 hour'`;
 
   return sql`
     with clock as (

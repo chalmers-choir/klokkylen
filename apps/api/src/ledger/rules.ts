@@ -38,7 +38,7 @@ const countMovement: MovementRule = ({ quantity: counted, unitCostMinor: fallbac
   const usesFallback = quantity > 0 && !before.averageCostKnown;
   return {
     quantity,
-    unitCostMinor: usesFallback ? fallback ?? 0 : before.averageCostMinor,
+    unitCostMinor: usesFallback ? (fallback ?? 0) : before.averageCostMinor,
     costKnown: before.averageCostKnown || (usesFallback && fallback !== null),
   };
 };
@@ -51,7 +51,8 @@ function liquorBottle(bottle: BottleRunning | null) {
 /** Drinks leaving stock use the average unit cost or the bottle’s own cost per ml. */
 const writeOff: PostingRule = {
   movement: ({ quantity }, before, bottle) => ({
-    quantity: -quantity, unitCostMinor: bottle?.costPerMlMinor ?? before.averageCostMinor,
+    quantity: -quantity,
+    unitCostMinor: bottle?.costPerMlMinor ?? before.averageCostMinor,
   }),
   precedence: 1,
 };
@@ -59,9 +60,8 @@ const writeOff: PostingRule = {
 export const postingRules: Record<PostingKind, PostingRule> = {
   // A liquor bottle arrives full, at its own cost per ml.
   "stock-purchase": {
-    movement: ({ quantity, unitCostMinor }, _before, bottle) => bottle
-      ? { quantity: bottle.volumeMl, unitCostMinor: bottle.costPerMlMinor }
-      : { quantity, unitCostMinor: unitCostMinor ?? 0 },
+    movement: ({ quantity, unitCostMinor }, _before, bottle) =>
+      bottle ? { quantity: bottle.volumeMl, unitCostMinor: bottle.costPerMlMinor } : { quantity, unitCostMinor: unitCostMinor ?? 0 },
     precedence: 0,
   },
   "stock-count": { movement: countMovement, precedence: 1 },

@@ -1,9 +1,12 @@
-import { queryOptions } from "@tanstack/react-query";
 import {
-  barcodeResultSchema, catalogueChangeListSchema, productListSchema, productTagListSchema,
+  barcodeResultSchema,
+  catalogueChangeListSchema,
+  productListSchema,
+  productTagListSchema,
 } from "@klokkylen/contracts/catalogue-wire";
-import { priceEntryListSchema } from "@klokkylen/contracts/price-wire";
 import { savedIdSchema, type WireSchema } from "@klokkylen/contracts/http-values";
+import { priceEntryListSchema } from "@klokkylen/contracts/price-wire";
+import { queryOptions } from "@tanstack/react-query";
 import { checkedRequest } from "~/shared/api";
 import { pageQueryRefresh } from "~/shared/page-query";
 
@@ -42,9 +45,10 @@ export const productTagsQuery = queryOptions({
 export function sellingPricesQuery(productId: string) {
   return queryOptions({
     queryKey: ["selling-prices", productId],
-    queryFn: ({ signal }) => checkedRequest(
-      priceEntryListSchema, `/products/${productId}/prices`, "Det gick inte att läsa försäljningspriserna. Försök igen.", { signal },
-    ),
+    queryFn: ({ signal }) =>
+      checkedRequest(priceEntryListSchema, `/products/${productId}/prices`, "Det gick inte att läsa försäljningspriserna. Försök igen.", {
+        signal,
+      }),
   });
 }
 

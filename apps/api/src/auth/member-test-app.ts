@@ -37,6 +37,7 @@ export const testDrink = () => ({
   kind: "unit",
   container: "can",
   shelf: "beer",
-  barcodes: [], purchasePriceMinor: 1000,
+  barcodes: [],
+  purchasePriceMinor: 1000,
   initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
 });

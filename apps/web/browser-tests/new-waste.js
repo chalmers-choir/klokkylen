@@ -15,11 +15,11 @@ async (page) => {
     const quantity = dialog.getByLabel("Antal");
     await quantity.fill("3", { timeout: 3000 });
     await dialog.getByRole("button", { name: "Lägg till dryck" }).click();
-    if (await quantity.count() !== 2 || await quantity.first().inputValue() !== "3") {
+    if ((await quantity.count()) !== 2 || (await quantity.first().inputValue()) !== "3") {
       throw new Error("Adding a line changed the existing quantity or failed to add a row.");
     }
     await dialog.getByRole("button", { name: "Ta bort rad 2" }).click();
-    if (await quantity.count() !== 1 || await quantity.inputValue() !== "3") {
+    if ((await quantity.count()) !== 1 || (await quantity.inputValue()) !== "3") {
       throw new Error("Removing a line changed the existing quantity or failed to remove a row.");
     }
   } finally {
@@ -29,4 +29,4 @@ async (page) => {
       throw new Error("Nytt svinn: Maximum update depth exceeded");
     }
   }
-}
+};

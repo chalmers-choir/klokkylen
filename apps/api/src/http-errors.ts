@@ -1,6 +1,6 @@
+import type { LedgerErrorCode } from "@klokkylen/contracts/ledger";
 import type { ErrorHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import type { LedgerErrorCode } from "@klokkylen/contracts/ledger";
 import { ConflictError, RequestError } from "./http-input";
 import { InventoryOperationConflict } from "./inventory/operations";
 import { LedgerError } from "./ledger";

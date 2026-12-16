@@ -1,12 +1,12 @@
-import type postgres from "postgres";
+import { historyQuerySchema } from "@klokkylen/contracts/public-wire";
 import type { InventoryValuation } from "@klokkylen/contracts/valuation";
-import { csvDownload, inventoryCsvCells, inventoryCsvColumns } from "../csv";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
-import { historyQuerySchema } from "@klokkylen/contracts/public-wire";
+import type postgres from "postgres";
+import { csvDownload, inventoryCsvCells, inventoryCsvColumns } from "../csv";
+import { routeErrors } from "../http-errors";
 import { readQuery } from "../http-input";
 import { inventoryHistory, historyExportQuery } from "./inventory";
-import { routeErrors } from "../http-errors";
 
 export function historyRoutes(db: PostgresJsDatabase | undefined, client?: postgres.Sql) {
   const routes = new Hono();
@@ -20,7 +20,10 @@ export function historyRoutes(db: PostgresJsDatabase | undefined, client?: postg
     if (!client) return c.json({ error: "Lagerdatabasen är inte tillgänglig." }, 503);
     const { range, view } = readQuery(c, historyQuerySchema);
     return csvDownload<{ at: Date; inventory: InventoryValuation["inventory"] }>(
-      client, historyExportQuery(range), "historik", inventoryCsvColumns,
+      client,
+      historyExportQuery(range),
+      "historik",
+      inventoryCsvColumns,
       (row) => inventoryCsvCells(row.at, view, row.inventory[view]),
     );
   });

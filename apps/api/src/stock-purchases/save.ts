@@ -1,9 +1,13 @@
-import { and, inArray } from "drizzle-orm";
 import { maxStockQuantity } from "@klokkylen/contracts/stock-counts";
 import type { StockPurchaseInput } from "@klokkylen/contracts/stock-purchase-wire";
 import {
-  canPant, defaultCanPantMinor, isStockPurchaseProduct, maxLiquorBottlesPerLine, stockPurchaseUnits,
+  canPant,
+  defaultCanPantMinor,
+  isStockPurchaseProduct,
+  maxLiquorBottlesPerLine,
+  stockPurchaseUnits,
 } from "@klokkylen/contracts/stock-purchases";
+import { and, inArray } from "drizzle-orm";
 import { updatePurchasePriceDefaults } from "../catalogue/purchase-price-default";
 import { listedProduct } from "../catalogue/queries";
 import { products, purchaseReceiptLines, purchaseReceipts } from "../db/schema";
@@ -16,12 +20,14 @@ import { resolveSupplier } from "../suppliers/suppliers";
 /** Saves an Inköp: posts its arrivals to the stock ledger and keeps the receipt details. Returns the record ID. */
 export async function saveStockPurchase(tx: InventoryTransaction, input: StockPurchaseInput, accountId: string | null) {
   const productIds = [...new Set(input.lines.map(({ productId }) => productId))];
-  const registered = await tx.select({ id: products.id, kind: products.kind, container: products.container, volumeMl: products.volumeMl })
-    .from(products).where(and(listedProduct, inArray(products.id, productIds)));
+  const registered = await tx
+    .select({ id: products.id, kind: products.kind, container: products.container, volumeMl: products.volumeMl })
+    .from(products)
+    .where(and(listedProduct, inArray(products.id, productIds)));
   if (registered.length !== productIds.length) throw new RequestError("Choose a registered drink for each line.");
   if (!registered.every(isStockPurchaseProduct)) throw new RequestError("Enter the bottle volume of a liquor product before buying it.");
   const cans = new Set(registered.filter(({ container }) => container === "can").map(({ id }) => id));
-  const bottleVolumes = new Map(registered.flatMap(({ id, kind, volumeMl }) => kind === "liquor" && volumeMl ? [[id, volumeMl]] : []));
+  const bottleVolumes = new Map(registered.flatMap(({ id, kind, volumeMl }) => (kind === "liquor" && volumeMl ? [[id, volumeMl]] : [])));
 
   const lines = input.lines.map((line) => {
     if (!cans.has(line.productId) && line.pantPerCanMinor !== null) throw new RequestError("Pant applies only to cans.");
@@ -53,9 +59,15 @@ export async function saveStockPurchase(tx: InventoryTransaction, input: StockPu
   });
   const { receiptTotalMinor, pantMinor, returnedPantMinor } = input;
   await tx.insert(purchaseReceipts).values({ recordId: posted.id, receiptTotalMinor, pantMinor, returnedPantMinor });
-  await tx.insert(purchaseReceiptLines).values(lines.map(({ quantity, unitsPerPack, netAmountMinor, pantMinor }, index) => ({
-    recordLineId: posted.lineIds[index]!, packs: quantity, unitsPerPack, netAmountMinor, pantMinor,
-  })));
+  await tx.insert(purchaseReceiptLines).values(
+    lines.map(({ quantity, unitsPerPack, netAmountMinor, pantMinor }, index) => ({
+      recordLineId: posted.lineIds[index]!,
+      packs: quantity,
+      unitsPerPack,
+      netAmountMinor,
+      pantMinor,
+    })),
+  );
 
   await supersedePendingReports(tx, productIds, { stockPurchaseId: posted.id });
   const prices = new Map<string, number>();

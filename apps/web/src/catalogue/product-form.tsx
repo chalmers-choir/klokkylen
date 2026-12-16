@@ -1,10 +1,21 @@
-import { useState } from "react";
-import { useForm, useStore } from "@tanstack/react-form";
-import { useMutation } from "@tanstack/react-query";
-import { containers, defaultLiquorSellingPriceMinor, defaultPourMl, maxPourMl, maxProductDescriptionLength, maxProductImageUrlLength, maxProductUrlLength, shelves } from "@klokkylen/contracts/catalogue";
+import {
+  containers,
+  defaultLiquorSellingPriceMinor,
+  defaultPourMl,
+  maxPourMl,
+  maxProductDescriptionLength,
+  maxProductImageUrlLength,
+  maxProductUrlLength,
+  shelves,
+} from "@klokkylen/contracts/catalogue";
 import type { Product, ProductDetails } from "@klokkylen/contracts/catalogue";
 import { maxStockQuantity } from "@klokkylen/contracts/stock-counts";
+import { useForm, useStore } from "@tanstack/react-form";
+import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import { ApiError } from "~/shared/api";
 import { decimal, requiredText, wholeNumber } from "~/shared/form-validation";
+import { submitInventoryOperation } from "~/shared/inventory-operation";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { FieldDescription } from "~/shared/ui/field";
@@ -12,8 +23,6 @@ import { Form } from "~/shared/ui/form";
 import { FormField, FormInput, FormTextarea } from "~/shared/ui/form-field";
 import { NativeSelect, NativeSelectOption } from "~/shared/ui/native-select";
 import { Separator } from "~/shared/ui/separator";
-import { ApiError } from "~/shared/api";
-import { submitInventoryOperation } from "~/shared/inventory-operation";
 import { saveCatalogueProduct, jsonRequest } from "./api";
 import { BarcodeField, barcodeProblem } from "./barcode-field";
 import { readOptionalDecimal, readPriceFields, shelfLabels } from "./format";
@@ -26,10 +35,16 @@ function urlError(value: string, image = false) {
   if (!url || url.username || url.password || (url.protocol !== "https:" && (image || url.protocol !== "http:"))) {
     return image ? "Ange en direkt bildlänk med HTTPS." : "Ange en giltig produktlänk med HTTPS eller HTTP.";
   }
-
 }
 
-export function ProductForm({ product, draft, today, refresh, onSave, onCancel }: {
+export function ProductForm({
+  product,
+  draft,
+  today,
+  refresh,
+  onSave,
+  onCancel,
+}: {
   product?: Product;
   /** Starting values for a new product, such as a scanned barcode and its Open Food Facts details. */
   draft?: Partial<ProductDetails>;
@@ -90,15 +105,15 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
           initialPrice: readPriceFields({ amount: data.amount, effectiveDate: today }),
           confirmDuplicateName: duplicateName === data.name,
         };
-        return submitInventoryOperation("product-registration", registration,
-          (request) => saveCatalogueProduct("", request));
+        return submitInventoryOperation("product-registration", registration, (request) => saveCatalogueProduct("", request));
       }
       const saved = await saveCatalogueProduct("/" + product.id, jsonRequest("PUT", details));
       // A changed price per shot is a new price record, effective today.
       if (!isUnit && data.amount !== defaultValues.amount) {
         const price = readPriceFields({ amount: data.amount, effectiveDate: today });
-        await submitInventoryOperation("price/" + product.id, price,
-          (request) => saveCatalogueProduct("/" + product.id + "/prices", request));
+        await submitInventoryOperation("price/" + product.id, price, (request) =>
+          saveCatalogueProduct("/" + product.id + "/prices", request),
+        );
       }
       return saved;
     },
@@ -121,108 +136,222 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
     <Form submit={() => form.handleSubmit()}>
       <fieldset disabled={save.isPending} className="grid min-w-0 gap-5">
         <div className="grid gap-4">
-          <form.Field name="name" listeners={{ onChange: () => {
-            if (duplicateName !== null) { setDuplicateName(null); save.reset(); }
-          } }} validators={{ onSubmit: ({ value }) => requiredText(value, "Ange ett produktnamn.") }}>
+          <form.Field
+            name="name"
+            listeners={{
+              onChange: () => {
+                if (duplicateName !== null) {
+                  setDuplicateName(null);
+                  save.reset();
+                }
+              },
+            }}
+            validators={{ onSubmit: ({ value }) => requiredText(value, "Ange ett produktnamn.") }}
+          >
             {(field) => <FormInput field={field} label="Namn" control={{ maxLength: 160, "aria-required": true }} />}
           </form.Field>
           <form.Field name="description">
-            {(field) => <FormTextarea field={field} label="Beskrivning (valfri)" control={{ rows: 2, maxLength: maxProductDescriptionLength }} />}
+            {(field) => (
+              <FormTextarea field={field} label="Beskrivning (valfri)" control={{ rows: 2, maxLength: maxProductDescriptionLength }} />
+            )}
           </form.Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <form.Field name="kind">
-              {(field) => <FormField field={field} label="Typ">
-                {(control) => <NativeSelect {...control} className="w-full" value={field.state.value} onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value as ProductDetails["kind"])}>
-                  <NativeSelectOption value="unit">Säljs per burk eller flaska</NativeSelectOption>
-                  <NativeSelectOption value="liquor">Sprit</NativeSelectOption>
-                </NativeSelect>}
-              </FormField>}
+              {(field) => (
+                <FormField field={field} label="Typ">
+                  {(control) => (
+                    <NativeSelect
+                      {...control}
+                      className="w-full"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => field.handleChange(event.target.value as ProductDetails["kind"])}
+                    >
+                      <NativeSelectOption value="unit">Säljs per burk eller flaska</NativeSelectOption>
+                      <NativeSelectOption value="liquor">Sprit</NativeSelectOption>
+                    </NativeSelect>
+                  )}
+                </FormField>
+              )}
             </form.Field>
-            {isUnit && <form.Field name="container">
-              {(field) => <FormField field={field} label="Förpackning">
-                {(control) => <NativeSelect {...control} className="w-full" value={field.state.value} onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value as NonNullable<ProductDetails["container"]>)}>
-                  {containers.map((item) => <NativeSelectOption key={item} value={item}>{item === "can" ? "Burk" : "Flaska"}</NativeSelectOption>)}
-                </NativeSelect>}
-              </FormField>}
-            </form.Field>}
+            {isUnit && (
+              <form.Field name="container">
+                {(field) => (
+                  <FormField field={field} label="Förpackning">
+                    {(control) => (
+                      <NativeSelect
+                        {...control}
+                        className="w-full"
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={(event) => field.handleChange(event.target.value as NonNullable<ProductDetails["container"]>)}
+                      >
+                        {containers.map((item) => (
+                          <NativeSelectOption key={item} value={item}>
+                            {item === "can" ? "Burk" : "Flaska"}
+                          </NativeSelectOption>
+                        ))}
+                      </NativeSelect>
+                    )}
+                  </FormField>
+                )}
+              </form.Field>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <form.Field name="volume" validators={{ onSubmit: ({ value }) =>
-              decimal(value, { label: "en volym i cl", places: 1, min: 0.1, max: 214748364.7, required: !isUnit }),
-            }}>
+            <form.Field
+              name="volume"
+              validators={{
+                onSubmit: ({ value }) =>
+                  decimal(value, { label: "en volym i cl", places: 1, min: 0.1, max: 214748364.7, required: !isUnit }),
+              }}
+            >
               {(field) => <FormInput field={field} label="Volym (cl)" control={{ inputMode: "decimal", placeholder: "33" }} />}
             </form.Field>
-            <form.Field name="abv" validators={{ onSubmit: ({ value }) =>
-              decimal(value, { label: "en alkoholhalt mellan 0 och 100 %", max: 100, required: isUnit && shelf === "alcohol-free" }),
-            }} listeners={{ onChange: ({ value }) => {
-              if (shelf === "alcohol-free" && Number(value.trim().replace(",", ".")) > 0) form.setFieldValue("shelf", "");
-            } }}>
-              {(field) => <FormInput field={field} label="Alkoholhalt (%)"
-                descriptionId={isUnit && shelf === "alcohol-free" ? "shelf-hint" : undefined}
-                control={{ inputMode: "decimal", placeholder: "4.5", "aria-required": isUnit && shelf === "alcohol-free" }} />}
+            <form.Field
+              name="abv"
+              validators={{
+                onSubmit: ({ value }) =>
+                  decimal(value, { label: "en alkoholhalt mellan 0 och 100 %", max: 100, required: isUnit && shelf === "alcohol-free" }),
+              }}
+              listeners={{
+                onChange: ({ value }) => {
+                  if (shelf === "alcohol-free" && Number(value.trim().replace(",", ".")) > 0) form.setFieldValue("shelf", "");
+                },
+              }}
+            >
+              {(field) => (
+                <FormInput
+                  field={field}
+                  label="Alkoholhalt (%)"
+                  descriptionId={isUnit && shelf === "alcohol-free" ? "shelf-hint" : undefined}
+                  control={{ inputMode: "decimal", placeholder: "4.5", "aria-required": isUnit && shelf === "alcohol-free" }}
+                />
+              )}
             </form.Field>
           </div>
-          {!isUnit && <div className="grid grid-cols-2 gap-4">
-            <form.Field name="pourCl" validators={{ onSubmit: ({ value }) =>
-              decimal(value, { label: "en shotstorlek i cl", places: 1, min: 0.1, max: maxPourMl / 10, required: true }),
-            }}>
-              {(field) => <FormInput field={field} label="Shot (cl)" descriptionId="pour-hint"
-                control={{ inputMode: "decimal", "aria-required": true }}
-                description={<FieldDescription id="pour-hint">Mängden i ett glas som säljs.</FieldDescription>} />}
+          {!isUnit && (
+            <div className="grid grid-cols-2 gap-4">
+              <form.Field
+                name="pourCl"
+                validators={{
+                  onSubmit: ({ value }) =>
+                    decimal(value, { label: "en shotstorlek i cl", places: 1, min: 0.1, max: maxPourMl / 10, required: true }),
+                }}
+              >
+                {(field) => (
+                  <FormInput
+                    field={field}
+                    label="Shot (cl)"
+                    descriptionId="pour-hint"
+                    control={{ inputMode: "decimal", "aria-required": true }}
+                    description={<FieldDescription id="pour-hint">Mängden i ett glas som säljs.</FieldDescription>}
+                  />
+                )}
+              </form.Field>
+              <form.Field name="amount" validators={{ onSubmit: ({ value }) => sellingPriceError(value) }}>
+                {(field) => <SellingPriceInput field={field} label="Pris per shot (SEK)" />}
+              </form.Field>
+            </div>
+          )}
+          {isUnit && (
+            <form.Field name="shelf" validators={{ onSubmit: ({ value }) => requiredText(value, "Välj ett hyllplan.") }}>
+              {(field) => (
+                <FormField field={field} label="Hyllplan" descriptionId={hasAlcohol || shelf === "alcohol-free" ? "shelf-hint" : undefined}>
+                  {(control) => (
+                    <>
+                      <NativeSelect
+                        {...control}
+                        className="w-full"
+                        value={field.state.value}
+                        aria-required
+                        onBlur={field.handleBlur}
+                        onChange={(event) => field.handleChange(event.target.value as typeof shelf)}
+                      >
+                        <NativeSelectOption value="" disabled>
+                          Välj hyllplan
+                        </NativeSelectOption>
+                        {shelves.map((item) => (
+                          <NativeSelectOption key={item} value={item} disabled={item === "alcohol-free" && hasAlcohol}>
+                            {shelfLabels[item]}
+                          </NativeSelectOption>
+                        ))}
+                      </NativeSelect>
+                      {(hasAlcohol || shelf === "alcohol-free") && (
+                        <FieldDescription id="shelf-hint">Hyllplanet Alkoholfritt kräver 0 % alkohol.</FieldDescription>
+                      )}
+                    </>
+                  )}
+                </FormField>
+              )}
             </form.Field>
-            <form.Field name="amount" validators={{ onSubmit: ({ value }) => sellingPriceError(value) }}>
-              {(field) => <SellingPriceInput field={field} label="Pris per shot (SEK)" />}
-            </form.Field>
-          </div>}
-          {isUnit && <form.Field name="shelf" validators={{ onSubmit: ({ value }) => requiredText(value, "Välj ett hyllplan.") }}>
-            {(field) => <FormField field={field} label="Hyllplan" descriptionId={hasAlcohol || shelf === "alcohol-free" ? "shelf-hint" : undefined}>
-              {(control) => <>
-                <NativeSelect {...control} className="w-full" value={field.state.value} aria-required onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value as typeof shelf)}>
-                  <NativeSelectOption value="" disabled>Välj hyllplan</NativeSelectOption>
-                  {shelves.map((item) => <NativeSelectOption key={item} value={item} disabled={item === "alcohol-free" && hasAlcohol}>
-                    {shelfLabels[item]}
-                  </NativeSelectOption>)}
-                </NativeSelect>
-                {(hasAlcohol || shelf === "alcohol-free") &&
-                  <FieldDescription id="shelf-hint">Hyllplanet Alkoholfritt kräver 0 % alkohol.</FieldDescription>}
-              </>}
-            </FormField>}
-          </form.Field>}
-          <form.Field name="purchasePrice" validators={{ onSubmit: ({ value }) =>
-            decimal(value, { label: "ett inköpspris", max: maxStockQuantity / 100, required: true }),
-          }}>
-            {(field) => <FormInput field={field} label="Förvalt inköpspris (SEK)"
-              control={{ inputMode: "decimal" }} />}
+          )}
+          <form.Field
+            name="purchasePrice"
+            validators={{
+              onSubmit: ({ value }) => decimal(value, { label: "ett inköpspris", max: maxStockQuantity / 100, required: true }),
+            }}
+          >
+            {(field) => <FormInput field={field} label="Förvalt inköpspris (SEK)" control={{ inputMode: "decimal" }} />}
           </form.Field>
           <div className="grid grid-cols-2 gap-4">
             <form.Field name="minLevel" validators={{ onSubmit: ({ value }) => wholeNumber(value, 0, maxStockQuantity, false) }}>
-              {(field) => <FormInput field={field} label="Miniminivå (valfri)" descriptionId="min-level-hint"
-                control={{ inputMode: "numeric" }}
-                description={<FieldDescription id="min-level-hint">Visas i Att köpa vid eller under nivån.{!isUnit && " Anges i ml."}</FieldDescription>} />}
+              {(field) => (
+                <FormInput
+                  field={field}
+                  label="Miniminivå (valfri)"
+                  descriptionId="min-level-hint"
+                  control={{ inputMode: "numeric" }}
+                  description={
+                    <FieldDescription id="min-level-hint">
+                      Visas i Att köpa vid eller under nivån.{!isUnit && " Anges i ml."}
+                    </FieldDescription>
+                  }
+                />
+              )}
             </form.Field>
-            <form.Field name="parLevel" validators={{ onSubmit: ({ value, fieldApi }) => {
-              const invalid = wholeNumber(value, 0, maxStockQuantity, false);
-              const minLevel = fieldApi.form.getFieldValue("minLevel").trim();
-              if (invalid || !value.trim() || !minLevel) return invalid;
-              return Number(value) < Number(minLevel) ? "Påfyllningsnivån får inte vara lägre än miniminivån." : undefined;
-            } }}>
-              {(field) => <FormInput field={field} label="Påfyllningsnivå (valfri)" descriptionId="par-level-hint"
-                control={{ inputMode: "numeric" }}
-                description={<FieldDescription id="par-level-hint">Föreslagen mängd att köpa är nivån minus saldot.{!isUnit && " Anges i ml."}</FieldDescription>} />}
+            <form.Field
+              name="parLevel"
+              validators={{
+                onSubmit: ({ value, fieldApi }) => {
+                  const invalid = wholeNumber(value, 0, maxStockQuantity, false);
+                  const minLevel = fieldApi.form.getFieldValue("minLevel").trim();
+                  if (invalid || !value.trim() || !minLevel) return invalid;
+                  return Number(value) < Number(minLevel) ? "Påfyllningsnivån får inte vara lägre än miniminivån." : undefined;
+                },
+              }}
+            >
+              {(field) => (
+                <FormInput
+                  field={field}
+                  label="Påfyllningsnivå (valfri)"
+                  descriptionId="par-level-hint"
+                  control={{ inputMode: "numeric" }}
+                  description={
+                    <FieldDescription id="par-level-hint">
+                      Föreslagen mängd att köpa är nivån minus saldot.{!isUnit && " Anges i ml."}
+                    </FieldDescription>
+                  }
+                />
+              )}
             </form.Field>
           </div>
-          <form.Field name="imageUrl" validators={{ onSubmit: ({ value }) =>
-            value === product?.imageUrl ? undefined : urlError(value, true),
-          }}>
-            {(field) => <div className={field.state.value.trim() && !urlError(field.state.value, true)
-              ? "grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]" : "grid"}>
-              <FormInput field={field} label="Bildlänk (valfri)"
-                control={{ type: "url", maxLength: maxProductImageUrlLength }} />
-              {field.state.value.trim() && !urlError(field.state.value, true) && <ImagePreview key={field.state.value.trim()} url={field.state.value.trim()} />}
-            </div>}
+          <form.Field
+            name="imageUrl"
+            validators={{ onSubmit: ({ value }) => (value === product?.imageUrl ? undefined : urlError(value, true)) }}
+          >
+            {(field) => (
+              <div
+                className={
+                  field.state.value.trim() && !urlError(field.state.value, true) ? "grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]" : "grid"
+                }
+              >
+                <FormInput field={field} label="Bildlänk (valfri)" control={{ type: "url", maxLength: maxProductImageUrlLength }} />
+                {field.state.value.trim() && !urlError(field.state.value, true) && (
+                  <ImagePreview key={field.state.value.trim()} url={field.state.value.trim()} />
+                )}
+              </div>
+            )}
           </form.Field>
           <form.Field name="productUrl" validators={{ onSubmit: ({ value }) => urlError(value) }}>
             {(field) => <FormInput field={field} label="Produktlänk (valfri)" control={{ type: "url", maxLength: maxProductUrlLength }} />}
@@ -233,28 +362,50 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
         </div>
         <Separator />
         <form.Field name="barcodes">
-          {(barcodes) => <form.Field name="barcodeDraft" validators={{ onSubmit: ({ value }): string | undefined =>
-            value.trim() ? barcodeProblem(value.trim(), barcodes.state.value) || undefined : undefined,
-          }}>
-            {(field) => <BarcodeField barcodes={barcodes.state.value} draft={field.state.value}
-              error={field.state.meta.errors[0] ?? ""} onChange={barcodes.handleChange}
-              onDraft={field.handleChange} onError={(error) => field.setErrorMap({ onSubmit: error || undefined })} />}
-          </form.Field>}
+          {(barcodes) => (
+            <form.Field
+              name="barcodeDraft"
+              validators={{
+                onSubmit: ({ value }): string | undefined =>
+                  value.trim() ? barcodeProblem(value.trim(), barcodes.state.value) || undefined : undefined,
+              }}
+            >
+              {(field) => (
+                <BarcodeField
+                  barcodes={barcodes.state.value}
+                  draft={field.state.value}
+                  error={field.state.meta.errors[0] ?? ""}
+                  onChange={barcodes.handleChange}
+                  onDraft={field.handleChange}
+                  onError={(error) => field.setErrorMap({ onSubmit: error || undefined })}
+                />
+              )}
+            </form.Field>
+          )}
         </form.Field>
-        {!product && isUnit && <>
-          <Separator />
-          <form.Field name="amount" validators={{ onSubmit: ({ value }) => sellingPriceError(value) }}>
-            {(field) => <SellingPriceInput field={field} />}
-          </form.Field>
-        </>}
-        {duplicateName !== null && <Alert>
-          <AlertTitle>En produkt med samma namn finns redan.</AlertTitle>
-          <p>Kontrollera namnet eller välj Skapa ändå.</p>
-        </Alert>}
-        {save.error && !(save.error instanceof ApiError && save.error.code === "DUPLICATE_PRODUCT_NAME") &&
-          <Alert variant="destructive"><AlertTitle>{save.error.message}</AlertTitle></Alert>}
+        {!product && isUnit && (
+          <>
+            <Separator />
+            <form.Field name="amount" validators={{ onSubmit: ({ value }) => sellingPriceError(value) }}>
+              {(field) => <SellingPriceInput field={field} />}
+            </form.Field>
+          </>
+        )}
+        {duplicateName !== null && (
+          <Alert>
+            <AlertTitle>En produkt med samma namn finns redan.</AlertTitle>
+            <p>Kontrollera namnet eller välj Skapa ändå.</p>
+          </Alert>
+        )}
+        {save.error && !(save.error instanceof ApiError && save.error.code === "DUPLICATE_PRODUCT_NAME") && (
+          <Alert variant="destructive">
+            <AlertTitle>{save.error.message}</AlertTitle>
+          </Alert>
+        )}
         <div className="dialog-actions">
-          <Button type="button" variant="outline" onClick={onCancel}>Avbryt</Button>
+          <Button type="button" variant="outline" onClick={onCancel}>
+            Avbryt
+          </Button>
           <Button type="submit">{product ? "Spara uppgifter" : duplicateName !== null ? "Skapa ändå" : "Skapa produkt"}</Button>
         </div>
       </fieldset>
@@ -264,11 +415,25 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
 
 function ImagePreview({ url }: { url: string }) {
   const [failed, setFailed] = useState(false);
-  return <div aria-live="polite" className="grid gap-2 text-sm">
-    {failed ? <p className="text-destructive">Bilden kunde inte läsas in. Kontrollera att länken går direkt till en bild.</p> :
-      <div className="fridge-shelf w-28"><div className="fridge-page" style={{ gridTemplateColumns: "1fr" }}>
-        <div className="fridge-art"><img src={url} alt="Förhandsvisning av produktbild" referrerPolicy="no-referrer"
-          className="h-full w-auto max-w-full object-contain object-bottom" onError={() => setFailed(true)} /></div>
-      </div></div>}
-  </div>;
+  return (
+    <div aria-live="polite" className="grid gap-2 text-sm">
+      {failed ? (
+        <p className="text-destructive">Bilden kunde inte läsas in. Kontrollera att länken går direkt till en bild.</p>
+      ) : (
+        <div className="fridge-shelf w-28">
+          <div className="fridge-page" style={{ gridTemplateColumns: "1fr" }}>
+            <div className="fridge-art">
+              <img
+                src={url}
+                alt="Förhandsvisning av produktbild"
+                referrerPolicy="no-referrer"
+                className="h-full w-auto max-w-full object-contain object-bottom"
+                onError={() => setFailed(true)}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

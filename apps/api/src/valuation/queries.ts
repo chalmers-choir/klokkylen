@@ -1,6 +1,6 @@
+import type { InventoryValuation } from "@klokkylen/contracts/valuation";
 import { sql, type SQLWrapper } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import type { InventoryValuation } from "@klokkylen/contracts/valuation";
 import { liquorSellingPriceAt, sellingPriceAt } from "../catalogue/pricing";
 import { lastMovementAsOf } from "../ledger";
 import { inventoryFigures, liquorValue, standardDrinks } from "./figures";
@@ -71,11 +71,15 @@ export function valuationQuery(at?: Date, exporting = false) {
   return sql`
     select valuation.at, inventory."knownPurchaseValueMinor", inventory."drinkPurchaseValueMinor", inventory."liquorPurchaseValueMinor",
       inventory."unknownCostUnits", inventory."unknownCostBottles", inventory."sellingValueMinor", inventory.inventory
-      ${exporting ? sql`` : sql`, coalesce((select jsonb_agg(jsonb_build_object('productId', product.id, 'name', product.name, 'kind', product.kind, 'quantity', movement.balance_after)
+      ${
+        exporting
+          ? sql``
+          : sql`, coalesce((select jsonb_agg(jsonb_build_object('productId', product.id, 'name', product.name, 'kind', product.kind, 'quantity', movement.balance_after)
           order by product.name, product.id)
         from klokkylen.products product
         cross join lateral (${lastMovementAsOf(sql`product.id`, time)}) movement
-        where movement.balance_after < 0), '[]'::jsonb) as "negativeBalances"`}
+        where movement.balance_after < 0), '[]'::jsonb) as "negativeBalances"`
+      }
     from (select ${at ? sql`${at.toISOString()}::timestamptz` : sql`statement_timestamp()`} as at) valuation
     cross join lateral (${stockAndValueAt(time)}) inventory
   `;

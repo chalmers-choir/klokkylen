@@ -25,7 +25,10 @@ export function countReview(counted: { productId: string; quantity: number }[], 
     const expected = expectedById.get(productId) ?? null;
     const difference = expected === null ? null : quantity - expected;
     return {
-      productId, counted: quantity, expected, difference,
+      productId,
+      counted: quantity,
+      expected,
+      difference,
       large: expected !== null && difference !== null && isLargeDifference(expected, difference),
       openingStock: expected === null,
     };
@@ -35,9 +38,8 @@ export function countReview(counted: { productId: string; quantity: number }[], 
   return { rows, zeroCheck };
 }
 
-
 export function fillMillilitres(volumeMl: number, percent: number) {
-  return Math.round(volumeMl * percent / 100);
+  return Math.round((volumeMl * percent) / 100);
 }
 
 export function bottleReview(counted: BottleObservation[], expected: ExpectedBottle[], partial: boolean) {

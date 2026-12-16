@@ -35,13 +35,15 @@ export function readRecordFilters(search: Record<string, unknown>): RecordLogFil
   const from = readHistoryDate(search.from);
   const through = readHistoryDate(search.through);
   const range = readHistoryRange(search.range);
-  const text = (item: unknown, limit: number) => typeof item === "string" && item.trim() && item.length <= limit ? item : undefined;
+  const text = (item: unknown, limit: number) => (typeof item === "string" && item.trim() && item.length <= limit ? item : undefined);
   const filters: RecordLogFilters = {
     q: typeof search.q === "string" ? search.q.replaceAll("\0", "").trim().slice(0, 100) || undefined : undefined,
     kinds: readList(search.kinds, (item) => recordKinds.find((kind) => kind === item)),
     status: search.status === "saved" || search.status === "void" ? search.status : undefined,
-    by: readList(search.by, (item) => typeof item === "string" && (uuid.test(item) || item.startsWith("name:")) ? text(item, 120) : undefined),
-    products: readList(search.products, (item) => typeof item === "string" && uuid.test(item) ? item : undefined),
+    by: readList(search.by, (item) =>
+      typeof item === "string" && (uuid.test(item) || item.startsWith("name:")) ? text(item, 120) : undefined,
+    ),
+    products: readList(search.products, (item) => (typeof item === "string" && uuid.test(item) ? item : undefined)),
     tags: readList(search.tags, (item) => text(item, 60)),
     liquor: search.liquor === true ? true : undefined,
     range: range && range !== "all" && !from && !through ? range : undefined,
@@ -55,9 +57,15 @@ export function readStockRecordsSearch(search: Record<string, unknown>): StockRe
   const filters = readRecordFilters(search);
   if (typeof search.productId === "string" && uuid.test(search.productId) && !filters.products) filters.products = [search.productId];
   const record = search.record;
-  if (record && typeof record === "object" && "kind" in record && "id" in record
-      && (record.kind === "count" || record.kind === "stock-purchase")
-      && typeof record.id === "string" && uuid.test(record.id)) {
+  if (
+    record &&
+    typeof record === "object" &&
+    "kind" in record &&
+    "id" in record &&
+    (record.kind === "count" || record.kind === "stock-purchase") &&
+    typeof record.id === "string" &&
+    uuid.test(record.id)
+  ) {
     return { ...filters, record: { kind: record.kind, id: record.id } };
   }
   const barcode = search.liquorBarcode;
