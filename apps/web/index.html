@@ -14,9 +14,16 @@
     <script src="/theme.js"></script>
     <title>Klokkylen</title>
     <style>
-      html { background: #edf4f7; }
-      html.dark { background: #0b1720; }
-      html.dark #root:empty::before { border-color: #95b0c2; border-right-color: transparent; }
+      html {
+        background: #edf4f7;
+      }
+      html.dark {
+        background: #0b1720;
+      }
+      html.dark #root:empty::before {
+        border-color: #95b0c2;
+        border-right-color: transparent;
+      }
       /* Shown until React mounts, so the page never sits blank while the bundle loads. */
       #root:empty {
         display: flex;
@@ -35,7 +42,9 @@
         animation: splash-spin 0.75s linear infinite;
       }
       @keyframes splash-spin {
-        to { transform: rotate(360deg); }
+        to {
+          transform: rotate(360deg);
+        }
       }
     </style>
   </head>

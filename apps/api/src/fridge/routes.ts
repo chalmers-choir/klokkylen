@@ -1,11 +1,14 @@
+import { textSchema } from "@klokkylen/contracts/http-values";
+import { heartSchema } from "@klokkylen/contracts/public-wire";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
+import * as v from "valibot";
 import { signInRequired, type ViewerEnv } from "../auth/viewer";
 import { setDrinkHeart } from "../hearts/hearts";
-import { RequestError, readBody, readText, recordId } from "../http-input";
+import { routeErrors } from "../http-errors";
+import { readBody, readQuery, recordId } from "../http-input";
 import { addEmptyReport } from "../reports/reports";
 import { readFridgeDrinks } from "./drinks";
-import { routeErrors } from "../http-errors";
 
 export function fridgeRoutes(db: PostgresJsDatabase | undefined) {
   const routes = new Hono<ViewerEnv>();
@@ -20,8 +23,7 @@ export function fridgeRoutes(db: PostgresJsDatabase | undefined) {
   routes.onError(routeErrors({ failure: { error: "Det gick inte att nå kylen. Försök igen." } }));
 
   routes.get("/fridge", async (c) => {
-    const code = c.req.query("barcode");
-    const barcode = code === undefined ? undefined : readText(code, "Streckkoden", 128);
+    const { barcode } = readQuery(c, v.object({ barcode: v.optional(textSchema(128)) }));
     return c.json(await readFridgeDrinks(db, c.get("viewer").accountId, barcode));
   });
 
@@ -36,8 +38,7 @@ export function fridgeRoutes(db: PostgresJsDatabase | undefined) {
     const accountId = c.get("viewer").accountId;
     if (!accountId) return c.json(signInRequired, 401);
     const productId = recordId(c.req.param("id"));
-    const { hearted } = await readBody(c);
-    if (typeof hearted !== "boolean") throw new RequestError("Välj om du vill gilla drycken.");
+    const { hearted } = await readBody(c, heartSchema);
     await setDrinkHeart(db, productId, accountId, hearted);
     return c.json({ hearted });
   });

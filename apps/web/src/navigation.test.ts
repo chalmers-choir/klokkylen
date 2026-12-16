@@ -3,34 +3,96 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 
-const admin = { accountId: "test-admin", name: "Test admin", admin: true, renewalRequired: false };
+const admin = { accountId: "028fe840-a89f-4b07-b925-333c31f053bc", name: "Test admin", admin: true, renewalRequired: false };
 const testRecordId = "b5706cbc-475d-441b-8a8c-a8fc296078d6";
 const testStockPurchase = {
-  id: testRecordId, status: "saved", effectiveAt: "2026-12-09T09:00:00.000Z", recordedAt: "2026-12-09T09:00:00.000Z", supplier: null,
-  accountId: null, savedBy: null, backdatingReason: null, voidedAt: null, voidedBy: null, voidReason: null,
-  receiptTotalMinor: null, pantMinor: null, returnedPantMinor: 0, note: null, lines: [], movements: [],
+  id: testRecordId,
+  status: "saved",
+  effectiveAt: "2026-12-09T09:00:00.000Z",
+  recordedAt: "2026-12-09T09:00:00.000Z",
+  supplier: null,
+  accountId: null,
+  savedBy: null,
+  backdatingReason: null,
+  voidedAt: null,
+  voidedBy: null,
+  voidReason: null,
+  receiptTotalMinor: null,
+  pantMinor: null,
+  returnedPantMinor: 0,
+  note: null,
+  lines: [],
+  movements: [],
 };
 
 function navigation(path: string, session = admin) {
   const requests: string[] = [];
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const history = createMemoryHistory({ initialEntries: [path] });
-  const router = createRouter({ routeTree, history, isServer: false, origin: "https://klokkylen.test", context: { queryClient: client }, defaultPreloadStaleTime: 0 });
+  const router = createRouter({
+    routeTree,
+    history,
+    isServer: false,
+    origin: "https://klokkylen.test",
+    context: { queryClient: client },
+    defaultPreloadStaleTime: 0,
+  });
   const fetch = spyOn(globalThis, "fetch");
-  fetch.mockImplementation(Object.assign(
-    async (input: RequestInfo | URL) => {
-      const path = String(input);
-      requests.push(path);
-      return Response.json(path === "/api/auth/session" ? session : path === `/api/stock-purchases/${testRecordId}` ? testStockPurchase : []);
-    },
-    { preconnect: globalThis.fetch.preconnect },
-  ));
+  fetch.mockImplementation(
+    Object.assign(
+      async (input: RequestInfo | URL) => {
+        const path = String(input);
+        requests.push(path);
+        const figures = {
+          purchaseValueMinor: 0,
+          sellingValueMinor: 0,
+          averagePurchasePriceMinor: null,
+          stockSize: 0,
+          unknownCost: 0,
+          missingSellingPrice: 0,
+          unknownMeasurements: 0,
+        };
+        const totals = {
+          knownPurchaseValueMinor: 0,
+          sellingValueMinor: 0,
+          unknownCostUnits: 0,
+          unknownCostBottles: 0,
+          inventory: { drinks: figures, liquor: figures },
+        };
+        const profit = { amountMinor: null, unrecordedSales: 0, unvalued: 0 };
+        const at = "2026-12-09T09:00:00.000Z";
+        const replies = {
+          "/api/auth/session": session,
+          [`/api/stock-purchases/${testRecordId}`]: testStockPurchase,
+          "/api/products": { products: [], today: "2026-12-09" },
+          "/api/valuation": { ...totals, at, negativeBalances: [], drinkPurchaseValueMinor: 0, liquorPurchaseValueMinor: 0 },
+          "/api/history?range=30": {
+            from: at,
+            through: at,
+            points: [],
+            estimatedProfit: { drinks: profit, liquor: profit },
+            topSellers: { drinks: [], liquor: [] },
+          },
+          "/api/shopping-list": { belowMinimum: [], wishes: [] },
+        };
+        return Response.json(replies[path as keyof typeof replies] ?? []);
+      },
+      { preconnect: globalThis.fetch.preconnect },
+    ),
+  );
   return {
     requests,
     router,
     client,
-    navigate: (to: string) => { history.push(to); return router.load(); },
-    close: () => { client.clear(); fetch.mockRestore(); history.destroy(); },
+    navigate: (to: string) => {
+      history.push(to);
+      return router.load();
+    },
+    close: () => {
+      client.clear();
+      fetch.mockRestore();
+      history.destroy();
+    },
   };
 }
 

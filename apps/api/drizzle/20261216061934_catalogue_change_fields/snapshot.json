@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "dd62e96e-f2de-4284-a10f-037133a10485",
+  "prevIds": [
+    "275ad559-7f09-474a-8422-dcfab6180b03"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "klokkylen",
+        "catalogue_changes",
+        "fields"
+      ],
+      "writes": [
+        "s|col|klokkylen.catalogue_changes.fields",
+        "n|col|klokkylen.catalogue_changes.fields",
+        "e|col|klokkylen.catalogue_changes.fields"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.catalogue_changes",
+        "n|sch|klokkylen"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "catalogue_changes",
+        "name": "fields",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

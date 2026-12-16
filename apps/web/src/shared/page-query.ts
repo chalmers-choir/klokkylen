@@ -1,5 +1,5 @@
-import type { EnsureQueryDataOptions, QueryClient, QueryKey } from "@tanstack/react-query";
 import { listPageSize } from "@klokkylen/contracts/http-values";
+import type { EnsureQueryDataOptions, QueryClient, QueryKey } from "@tanstack/react-query";
 
 export const pageQueryRefresh = {
   staleTime: 30_000,
@@ -27,5 +27,5 @@ export function listPagePath(path: string, before: string | undefined, params = 
 /** Paging for record lists: a full page may have more after it, starting after its last record. */
 export const listPaging = {
   initialPageParam: undefined as string | undefined,
-  getNextPageParam: (page: readonly { id: string }[]) => page.length === listPageSize ? page.at(-1)?.id : undefined,
+  getNextPageParam: (page: readonly { id: string }[]) => (page.length === listPageSize ? page.at(-1)?.id : undefined),
 };

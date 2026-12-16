@@ -1,17 +1,22 @@
+import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
+import { savedIdSchema } from "@klokkylen/contracts/http-values";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
-import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
+import { pendingReportsQuery } from "~/reports/api";
 import { Button } from "~/shared/ui/button";
 import { fridgeRequest, fridgeQuery } from "./api";
-import { pendingReportsQuery } from "~/reports/api";
 
 export function ReportedEmptyBadge() {
-  return <span title="Rapporterad som slut"
-    className="inline-flex shrink-0 items-center justify-center rounded-full bg-card p-1 text-destructive">
-    <TriangleAlert aria-hidden="true" className="size-4" />
-    <span className="sr-only">Rapporterad som slut</span>
-  </span>;
+  return (
+    <span
+      title="Rapporterad som slut"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-card p-1 text-destructive"
+    >
+      <TriangleAlert aria-hidden="true" className="size-4" />
+      <span className="sr-only">Rapporterad som slut</span>
+    </span>
+  );
 }
 
 export function EmptyReport({ drink }: { drink: FridgeDrink }) {
@@ -19,38 +24,59 @@ export function EmptyReport({ drink }: { drink: FridgeDrink }) {
   const [confirming, setConfirming] = useState(false);
   const titleId = useId();
   const report = useMutation({
-    mutationFn: () => fridgeRequest<{ id: string }>(`/${drink.id}/empty-report`, { method: "POST" }),
+    mutationFn: () => fridgeRequest(savedIdSchema, `/${drink.id}/empty-report`, { method: "POST" }),
     onSuccess: () => setConfirming(false),
-    onSettled: () => Promise.all([
-      queryClient.invalidateQueries({ queryKey: fridgeQuery.queryKey }),
-      queryClient.invalidateQueries({ queryKey: pendingReportsQuery.queryKey }),
-    ]),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: fridgeQuery.queryKey }),
+        queryClient.invalidateQueries({ queryKey: pendingReportsQuery.queryKey }),
+      ]),
   });
 
   if (drink.availability === "Sold out" && !drink.reportedEmpty) return null;
-  return <div className="grid justify-items-start gap-2 border-t pt-3">
-    {drink.reportedEmpty ? <p className="flex items-center gap-1 text-sm">
-      <TriangleAlert aria-hidden="true" className="size-4 text-destructive" />
-      Drycken har rapporterats som slut och väntar på kontroll.
-    </p> : <p className="text-sm text-muted-foreground">Kolla både kylen och reservlagret innan du rapporterar att drycken är slut.</p>}
-    {confirming && !drink.reportedEmpty ? (
-      <div role="group" aria-labelledby={titleId} className="grid w-full gap-3 rounded-lg border bg-muted/50 p-3">
-        <p id={titleId} className="font-semibold">Är {drink.name} helt slut?</p>
-        <p className="text-sm text-muted-foreground">Kolla både kylen och reservlagret. En administratör kontrollerar rapporten.</p>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" autoFocus disabled={report.isPending} onClick={() => report.mutate()}>
-            {report.isPending ? "Skickar rapport…" : "Bekräfta"}
-          </Button>
-          <Button type="button" variant="ghost" disabled={report.isPending} onClick={() => { setConfirming(false); report.reset(); }}>
-            Avbryt
-          </Button>
+  return (
+    <div className="grid justify-items-start gap-2 border-t pt-3">
+      {drink.reportedEmpty ? (
+        <p className="flex items-center gap-1 text-sm">
+          <TriangleAlert aria-hidden="true" className="size-4 text-destructive" />
+          Drycken har rapporterats som slut och väntar på kontroll.
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">Kolla både kylen och reservlagret innan du rapporterar att drycken är slut.</p>
+      )}
+      {confirming && !drink.reportedEmpty ? (
+        <div role="group" aria-labelledby={titleId} className="grid w-full gap-3 rounded-lg border bg-muted/50 p-3">
+          <p id={titleId} className="font-semibold">
+            Är {drink.name} helt slut?
+          </p>
+          <p className="text-sm text-muted-foreground">Kolla både kylen och reservlagret. En administratör kontrollerar rapporten.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" autoFocus disabled={report.isPending} onClick={() => report.mutate()}>
+              {report.isPending ? "Skickar rapport…" : "Bekräfta"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={report.isPending}
+              onClick={() => {
+                setConfirming(false);
+                report.reset();
+              }}
+            >
+              Avbryt
+            </Button>
+          </div>
         </div>
-      </div>
-    ) : (
-      <Button type="button" variant="outline" disabled={drink.reportedEmpty} onClick={() => setConfirming(true)}>
-        Inga kvar
-      </Button>
-    )}
-    {report.isError && !drink.reportedEmpty && <p role="alert" className="text-sm text-destructive">{report.error.message}</p>}
-  </div>;
+      ) : (
+        <Button type="button" variant="outline" disabled={drink.reportedEmpty} onClick={() => setConfirming(true)}>
+          Inga kvar
+        </Button>
+      )}
+      {report.isError && !drink.reportedEmpty && (
+        <p role="alert" className="text-sm text-destructive">
+          {report.error.message}
+        </p>
+      )}
+    </div>
+  );
 }

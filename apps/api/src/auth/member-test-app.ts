@@ -4,7 +4,7 @@ import { createApp } from "../app";
 import { createSessions, sessionCookie } from "./sessions";
 
 export function memberTestApp(client: ReturnType<typeof postgres>) {
-  const sessions = createSessions(drizzle({ client }), { fetchUserInfo: async () => ({}) });
+  const sessions = createSessions(drizzle({ client }), { tokenKey: Buffer.alloc(32, 1), fetchUserInfo: async () => ({}) });
   const app = createApp(client, { resolveViewer: sessions.resolveViewer });
 
   async function signIn({ admin = false, name = "Member", subject = crypto.randomUUID() } = {}) {
@@ -37,6 +37,7 @@ export const testDrink = () => ({
   kind: "unit",
   container: "can",
   shelf: "beer",
-  barcodes: [], purchasePriceMinor: 1000,
+  barcodes: [],
+  purchasePriceMinor: 1000,
   initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
 });

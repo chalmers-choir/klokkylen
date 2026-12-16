@@ -3,20 +3,25 @@ import { QueryClient } from "@tanstack/react-query";
 import { apiRequest } from "~/shared/api";
 import { sessionQuery, signInMethodsQuery, signOut, watchSessionAccess, type Session } from "./api";
 
-const admin: Session = { accountId: "alice", name: "Alice", admin: true, renewalRequired: false };
+const admin: Session = { accountId: "7c19149e-80a2-448c-8bec-d9b714f07cb6", name: "Alice", admin: true, renewalRequired: false };
 const member: Session = { ...admin, admin: false };
 const renewal: Session = { ...member, renewalRequired: true };
 const privateKey = ["stock-purchases", "receipt-id"];
 let fetchMock: ReturnType<typeof spyOn<typeof globalThis, "fetch">>;
 
-beforeEach(() => { fetchMock = spyOn(globalThis, "fetch"); });
-afterEach(() => { fetchMock.mockRestore(); });
+beforeEach(() => {
+  fetchMock = spyOn(globalThis, "fetch");
+});
+afterEach(() => {
+  fetchMock.mockRestore();
+});
 
 function mockFetch(implementation: (path: string, init?: RequestInit) => Response | Promise<Response>) {
-  fetchMock.mockImplementation(Object.assign(
-    (input: RequestInfo | URL, init?: RequestInit) => Promise.resolve().then(() => implementation(String(input), init)),
-    { preconnect: globalThis.fetch.preconnect },
-  ));
+  fetchMock.mockImplementation(
+    Object.assign((input: RequestInfo | URL, init?: RequestInit) => Promise.resolve().then(() => implementation(String(input), init)), {
+      preconnect: globalThis.fetch.preconnect,
+    }),
+  );
 }
 
 function seedClient() {
@@ -31,11 +36,11 @@ function seedClient() {
 test.each([
   ["a role downgrade", member],
   ["Hub renewal", renewal],
-  ["an account change", { ...admin, accountId: "bob" }],
+  ["an account change", { ...admin, accountId: "b8584f31-2805-4959-894e-061971735d8e" }],
   ["session expiry", null],
 ] as const)("clears private queries and mutations after %s", async (_reason, next) => {
   const client = seedClient();
-  mockFetch(() => next ? Response.json(next) : new Response(null, { status: 401 }));
+  mockFetch(() => (next ? Response.json(next) : new Response(null, { status: 401 })));
 
   try {
     expect(await client.fetchQuery({ ...sessionQuery, staleTime: 0 })).toEqual(next);
@@ -54,7 +59,10 @@ test("an access refusal refreshes the session and discards responses from its ol
   const started = Promise.withResolvers<AbortSignal | null | undefined>();
   mockFetch((path, init) => {
     if (path === "/api/auth/session") return Response.json(member);
-    if (path === "/api/stock-purchases/pending") { started.resolve(init?.signal); return response.promise; }
+    if (path === "/api/stock-purchases/pending") {
+      started.resolve(init?.signal);
+      return response.promise;
+    }
     return Response.json({ code: "ADMIN_REQUIRED" }, { status: 403 });
   });
 

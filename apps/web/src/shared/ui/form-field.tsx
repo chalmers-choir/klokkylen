@@ -26,25 +26,39 @@ type FormFieldProps = {
   labelClassName?: string;
 };
 
-export function FormField({ field, label, id, descriptionId, className, labelClassName, children }: FormFieldProps & {
+export function FormField({
+  field,
+  label,
+  id,
+  descriptionId,
+  className,
+  labelClassName,
+  children,
+}: FormFieldProps & {
   children: (props: ControlProps) => ReactNode;
 }) {
   const generatedId = useId();
   const controlId = id ?? generatedId;
   const errorId = controlId + "-error";
-  const errors = field.state.meta.errors.flatMap((error) => typeof error === "string" ? [{ message: error }] : []);
+  const errors = field.state.meta.errors.flatMap((error) => (typeof error === "string" ? [{ message: error }] : []));
   const invalid = errors.length > 0;
 
-  return <Field data-invalid={invalid} className={className}>
-    {label && <FieldLabel htmlFor={controlId} className={labelClassName}>{label}</FieldLabel>}
-    {children({
-      id: controlId,
-      name: field.name,
-      "aria-invalid": invalid,
-      "aria-describedby": [descriptionId, invalid && errorId].filter(Boolean).join(" ") || undefined,
-    })}
-    <FieldError id={errorId} errors={errors} />
-  </Field>;
+  return (
+    <Field data-invalid={invalid} className={className}>
+      {label && (
+        <FieldLabel htmlFor={controlId} className={labelClassName}>
+          {label}
+        </FieldLabel>
+      )}
+      {children({
+        id: controlId,
+        name: field.name,
+        "aria-invalid": invalid,
+        "aria-describedby": [descriptionId, invalid && errorId].filter(Boolean).join(" ") || undefined,
+      })}
+      <FieldError id={errorId} errors={errors} />
+    </Field>
+  );
 }
 
 type TextFieldProps<T> = FormFieldProps & {
@@ -54,18 +68,36 @@ type TextFieldProps<T> = FormFieldProps & {
 };
 
 export function FormInput({ field, control, description, ...props }: TextFieldProps<ComponentProps<typeof Input>>) {
-  return <FormField field={field} {...props}>
-    {(binding) => <>
-      <Input {...control} {...binding} value={field.state.value} onBlur={field.handleBlur}
-        onChange={(event) => field.handleChange(event.target.value)} />
-      {description}
-    </>}
-  </FormField>;
+  return (
+    <FormField field={field} {...props}>
+      {(binding) => (
+        <>
+          <Input
+            {...control}
+            {...binding}
+            value={field.state.value}
+            onBlur={field.handleBlur}
+            onChange={(event) => field.handleChange(event.target.value)}
+          />
+          {description}
+        </>
+      )}
+    </FormField>
+  );
 }
 
 export function FormTextarea({ field, control, ...props }: TextFieldProps<ComponentProps<typeof Textarea>>) {
-  return <FormField field={field} {...props}>
-    {(binding) => <Textarea {...control} {...binding} value={field.state.value} onBlur={field.handleBlur}
-      onChange={(event) => field.handleChange(event.target.value)} />}
-  </FormField>;
+  return (
+    <FormField field={field} {...props}>
+      {(binding) => (
+        <Textarea
+          {...control}
+          {...binding}
+          value={field.state.value}
+          onBlur={field.handleBlur}
+          onChange={(event) => field.handleChange(event.target.value)}
+        />
+      )}
+    </FormField>
+  );
 }

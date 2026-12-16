@@ -9,31 +9,64 @@ export const minCookieSecretLength = 32;
 
 /** Reads the CSK Hub Login Client settings. Undefined when none are set. */
 export function readHubConfig(env: NodeJS.ProcessEnv) {
-  const { KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET, KLOKKYLEN_ORIGIN, KLOKKYLEN_COOKIE_SECRET } = env;
+  const {
+    KLOKKYLEN_HUB_ISSUER,
+    KLOKKYLEN_HUB_CLIENT_ID,
+    KLOKKYLEN_HUB_CLIENT_SECRET,
+    KLOKKYLEN_ORIGIN,
+    KLOKKYLEN_COOKIE_SECRET,
+    KLOKKYLEN_HUB_TOKEN_KEY,
+  } = env;
   if (![KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET].some(Boolean)) return undefined;
-  if (!KLOKKYLEN_HUB_ISSUER || !KLOKKYLEN_HUB_CLIENT_ID || !KLOKKYLEN_HUB_CLIENT_SECRET || !KLOKKYLEN_ORIGIN || !KLOKKYLEN_COOKIE_SECRET) {
+  if (
+    !KLOKKYLEN_HUB_ISSUER ||
+    !KLOKKYLEN_HUB_CLIENT_ID ||
+    !KLOKKYLEN_HUB_CLIENT_SECRET ||
+    !KLOKKYLEN_ORIGIN ||
+    !KLOKKYLEN_COOKIE_SECRET ||
+    !KLOKKYLEN_HUB_TOKEN_KEY
+  ) {
     // A Vercel Preview with partial settings runs without Hub sign-in, as in CSK Bookie.
     if (env.VERCEL_ENV === "preview") return undefined;
     throw new Error(
-      "Set KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET, KLOKKYLEN_ORIGIN and KLOKKYLEN_COOKIE_SECRET together",
+      "Set KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET, KLOKKYLEN_ORIGIN KLOKKYLEN_COOKIE_SECRET and KLOKKYLEN_HUB_TOKEN_KEY together",
     );
   }
   // The cookie key is separate from the Hub client secret so either can be rotated without the other.
   if (KLOKKYLEN_COOKIE_SECRET.length < minCookieSecretLength || KLOKKYLEN_COOKIE_SECRET === KLOKKYLEN_HUB_CLIENT_SECRET) {
-    throw new Error(`Set KLOKKYLEN_COOKIE_SECRET to a random value of at least ${minCookieSecretLength} characters, not the Hub client secret`);
+    throw new Error(
+      `Set KLOKKYLEN_COOKIE_SECRET to a random value of at least ${minCookieSecretLength} characters, not the Hub client secret`,
+    );
+  }
+
+  const tokenKey = Buffer.from(KLOKKYLEN_HUB_TOKEN_KEY, "base64");
+  if (
+    tokenKey.length !== 32 ||
+    tokenKey.toString("base64") !== KLOKKYLEN_HUB_TOKEN_KEY ||
+    [KLOKKYLEN_COOKIE_SECRET, KLOKKYLEN_HUB_CLIENT_SECRET].some(
+      (secret) => secret === KLOKKYLEN_HUB_TOKEN_KEY || tokenKey.toString("base64") === Buffer.from(secret).toString("base64"),
+    )
+  ) {
+    throw new Error("Set KLOKKYLEN_HUB_TOKEN_KEY to a separate random key generated with openssl rand -base64 32");
   }
 
   const issuer = new URL(KLOKKYLEN_HUB_ISSUER);
   const origin = new URL(KLOKKYLEN_ORIGIN);
-  const localOrigin = env.NODE_ENV === "development" && origin.protocol === "http:"
-    && ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
+  const localOrigin =
+    env.NODE_ENV === "development" && origin.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
   if (
-    issuer.protocol !== "https:" || issuer.username || issuer.password || issuer.search || issuer.hash
-    || (origin.protocol !== "https:" && !localOrigin) || origin.href !== `${origin.origin}/`
+    issuer.protocol !== "https:" ||
+    issuer.username ||
+    issuer.password ||
+    issuer.search ||
+    issuer.hash ||
+    (origin.protocol !== "https:" && !localOrigin) ||
+    origin.href !== `${origin.origin}/`
   ) {
     throw new Error("Use an HTTPS Hub issuer and an HTTPS Klokkylen origin without a path");
   }
   return {
+    tokenKey,
     issuer,
     expectedIssuer: KLOKKYLEN_HUB_ISSUER,
     origin,
@@ -51,19 +84,22 @@ export function createHubSignIn(settings: HubConfig) {
   let discovery: Promise<oidc.Configuration> | undefined;
 
   function discover() {
-    discovery ??= oidc.discovery(
-      settings.issuer,
-      settings.clientId,
-      { token_endpoint_auth_method: "client_secret_basic" },
-      oidc.ClientSecretBasic(settings.clientSecret),
-      { timeout: 10, execute: [oidc.enableNonRepudiationChecks] },
-    ).then((config) => {
-      if (config.serverMetadata().issuer !== settings.expectedIssuer) throw new Error("CSK Hub discovery issuer mismatch");
-      return config;
-    }).catch((error: unknown) => {
-      discovery = undefined;
-      throw error;
-    });
+    discovery ??= oidc
+      .discovery(
+        settings.issuer,
+        settings.clientId,
+        { token_endpoint_auth_method: "client_secret_basic" },
+        oidc.ClientSecretBasic(settings.clientSecret),
+        { timeout: 10, execute: [oidc.enableNonRepudiationChecks] },
+      )
+      .then((config) => {
+        if (config.serverMetadata().issuer !== settings.expectedIssuer) throw new Error("CSK Hub discovery issuer mismatch");
+        return config;
+      })
+      .catch((error: unknown) => {
+        discovery = undefined;
+        throw error;
+      });
     return discovery;
   }
 
@@ -108,12 +144,15 @@ export function createHubSignIn(settings: HubConfig) {
     };
   }
 
-  const fetchUserInfo: FetchUserInfo = async (accessToken, subject) =>
-    oidc.fetchUserInfo(await discover(), accessToken, subject);
+  const fetchUserInfo: FetchUserInfo = async (accessToken, subject) => oidc.fetchUserInfo(await discover(), accessToken, subject);
 
   return {
-    begin, finish, fetchUserInfo, issuer: settings.expectedIssuer,
-    secure: settings.origin.protocol === "https:", cookieSecret: settings.cookieSecret,
+    begin,
+    finish,
+    fetchUserInfo,
+    issuer: settings.expectedIssuer,
+    secure: settings.origin.protocol === "https:",
+    cookieSecret: settings.cookieSecret,
   };
 }
 

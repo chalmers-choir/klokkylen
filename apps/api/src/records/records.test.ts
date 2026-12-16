@@ -1,9 +1,9 @@
 import { afterAll, expect, test } from "bun:test";
-import postgres from "postgres";
 import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
-import { isRecordDetail, isRecordList } from "@klokkylen/contracts/ledger-wire";
 import type { VoidedRecord } from "@klokkylen/contracts/ledger";
+import { isRecordDetail, isRecordList } from "@klokkylen/contracts/ledger-wire";
 import type { StockPurchase } from "@klokkylen/contracts/stock-purchases";
+import postgres from "postgres";
 import { createApp } from "../app";
 import { memberTestApp } from "../auth/member-test-app";
 import { signedInAsAdmin } from "../auth/test-access";
@@ -24,18 +24,23 @@ function request(path: string, method = "GET", body?: unknown, key?: string) {
 
 async function register() {
   const response = await request("/products", "POST", {
-    name: "Void and backdate beer " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
+    name: "Void and backdate beer " + crypto.randomUUID(),
+    kind: "unit",
+    container: "can",
+    shelf: "beer",
+    barcodes: [],
+    purchasePriceMinor: 1000,
     initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
   });
   expect(response.status).toBe(201);
-  return (await response.json() as { id: string }).id;
+  return ((await response.json()) as { id: string }).id;
 }
 
 async function availability(productId: string) {
   const member = await memberTestApp(client!).signIn();
   const response = await member.request("/products/fridge");
   expect(response.status).toBe(200);
-  return (await response.json() as FridgeDrink[]).find(({ id }) => id === productId)?.availability;
+  return ((await response.json()) as FridgeDrink[]).find(({ id }) => id === productId)?.availability;
 }
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -43,16 +48,18 @@ const daysAgo = (days: number) => minutesAgo(days * 24 * 60);
 
 async function savePurchase(productId: string, effectiveAt: string, quantity: number, netAmountMinor: number, extra = {}) {
   const response = await request("/stock-purchases", "POST", {
-    effectiveAt, lines: [{ productId, quantity, netAmountMinor }], ...extra,
+    effectiveAt,
+    lines: [{ productId, quantity, netAmountMinor }],
+    ...extra,
   });
   expect(response.status).toBe(201);
-  return await response.json() as StockPurchase;
+  return (await response.json()) as StockPurchase;
 }
 
 async function stockPurchase(id: string) {
   const response = await request(`/stock-purchases/${id}`);
   expect(response.status).toBe(200);
-  return await response.json() as StockPurchase;
+  return (await response.json()) as StockPurchase;
 }
 
 function voidRecord(id: string, body: unknown, key?: string) {
@@ -68,15 +75,22 @@ integrationTest("voiding an Inköp reverses its effect on balances and average c
 
   const voided = await voidRecord(first.id, { reason: "Wrong receipt" });
   expect(voided.status).toBe(200);
-  expect(await voided.json() as VoidedRecord).toMatchObject({
-    id: first.id, kind: "stock-purchase", status: "void", voidReason: "Wrong receipt",
+  expect((await voided.json()) as VoidedRecord).toMatchObject({
+    id: first.id,
+    kind: "stock-purchase",
+    status: "void",
+    voidReason: "Wrong receipt",
   });
 
-  expect((await stockPurchase(second.id)).movements)
-    .toMatchObject([{ quantity: 2, balanceBefore: 0, balanceAfter: 2, averageCostAfterMinor: 1400 }]);
+  expect((await stockPurchase(second.id)).movements).toMatchObject([
+    { quantity: 2, balanceBefore: 0, balanceAfter: 2, averageCostAfterMinor: 1400 },
+  ]);
   const kept = await stockPurchase(first.id);
   expect(kept).toMatchObject({
-    status: "void", voidReason: "Wrong receipt", lines: [{ productId: beer, quantity: 10, netAmountMinor: 8000 }], movements: [],
+    status: "void",
+    voidReason: "Wrong receipt",
+    lines: [{ productId: beer, quantity: 10, netAmountMinor: 8000 }],
+    movements: [],
   });
   expect(Date.parse(kept.voidedAt!)).toBeGreaterThan(Date.parse(kept.recordedAt));
   expect(await availability(beer)).toBe("Low stock");
@@ -91,17 +105,32 @@ integrationTest("the record log shows movements, filters by drink, and retains v
   expect(list.status).toBe(200);
   const listed = await list.json();
   expect(isRecordList(listed)).toBe(true);
-  expect(listed).toMatchObject([{ id: saved.id, kind: "stock-purchase", status: "saved", effectiveAt: saved.effectiveAt, recordedAt: saved.recordedAt, supplierName: "Record log supplier" }]);
+  expect(listed).toMatchObject([
+    {
+      id: saved.id,
+      kind: "stock-purchase",
+      status: "saved",
+      effectiveAt: saved.effectiveAt,
+      recordedAt: saved.recordedAt,
+      supplierName: "Record log supplier",
+    },
+  ]);
   const detail = await request(`/records/${saved.id}`);
   expect(detail.status).toBe(200);
   const data = await detail.json();
   expect(isRecordDetail(data)).toBe(true);
-  expect(data).toMatchObject({ id: saved.id, supplierName: "Record log supplier", movements: [{ productId: beer, quantity: 4, balanceBefore: 0, balanceAfter: 4 }] });
+  expect(data).toMatchObject({
+    id: saved.id,
+    supplierName: "Record log supplier",
+    movements: [{ productId: beer, quantity: 4, balanceBefore: 0, balanceAfter: 4 }],
+  });
   expect((await voidRecord(saved.id, { reason: "Duplicate" })).status).toBe(200);
   const voidDetail = await request(`/records/${saved.id}`);
   expect(await voidDetail.json()).toMatchObject({ movements: [{ productId: beer, quantity: 4, balanceBefore: 0, balanceAfter: 4 }] });
   const voided = await request(`/records?productId=${beer}&status=void`);
-  expect(await voided.json()).toMatchObject([{ id: saved.id, status: "void", voidReason: "Duplicate", supplierName: "Record log supplier" }]);
+  expect(await voided.json()).toMatchObject([
+    { id: saved.id, status: "void", voidReason: "Duplicate", supplierName: "Record log supplier" },
+  ]);
 });
 
 integrationTest("a backdated Inköp recalculates the later running balances and costs of the drinks it touches", async () => {
@@ -114,10 +143,12 @@ integrationTest("a backdated Inköp recalculates the later running balances and 
 
   const backdated = await savePurchase(beer, minutesAgo(20), 10, 4000);
   expect(backdated.movements).toMatchObject([{ balanceBefore: 0, balanceAfter: 10, averageCostAfterMinor: 400 }]);
-  expect((await stockPurchase(first.id)).movements)
-    .toMatchObject([{ quantity: 10, balanceBefore: 10, balanceAfter: 20, averageCostAfterMinor: 700 }]);
-  expect((await stockPurchase(second.id)).movements)
-    .toMatchObject([{ quantity: 20, balanceBefore: 20, balanceAfter: 40, averageCostAfterMinor: 1150 }]);
+  expect((await stockPurchase(first.id)).movements).toMatchObject([
+    { quantity: 10, balanceBefore: 10, balanceAfter: 20, averageCostAfterMinor: 700 },
+  ]);
+  expect((await stockPurchase(second.id)).movements).toMatchObject([
+    { quantity: 20, balanceBefore: 20, balanceAfter: 40, averageCostAfterMinor: 1150 },
+  ]);
   expect((await stockPurchase(untouched.id)).movements).toMatchObject([{ balanceBefore: 0, balanceAfter: 3 }]);
 
   const sameTime = await savePurchase(beer, first.effectiveAt, 1, 700);
@@ -155,7 +186,8 @@ integrationTest("a retried void returns the original result and a second void is
   const saved = await savePurchase(beer, minutesAgo(3), 4, 4000);
   const key = crypto.randomUUID();
   const [original, retry] = await Promise.all([
-    voidRecord(saved.id, { reason: "Duplicate" }, key), voidRecord(saved.id, { reason: "Duplicate" }, key),
+    voidRecord(saved.id, { reason: "Duplicate" }, key),
+    voidRecord(saved.id, { reason: "Duplicate" }, key),
   ]);
   expect([original!.status, retry!.status]).toEqual([200, 200]);
   expect(await retry!.json()).toEqual(await original!.json());
@@ -180,7 +212,11 @@ integrationTest("the log includes all record kinds and the removed event endpoin
   const list = await response.json();
   expect(isRecordList(list)).toBe(true);
   for (const [index, id] of ids.entries()) {
-    expect(list.find((item: { id: string }) => item.id === id)).toMatchObject({ kind: kinds[index], effectiveAt: expect.any(String), recordedAt: expect.any(String) });
+    expect(list.find((item: { id: string }) => item.id === id)).toMatchObject({
+      kind: kinds[index],
+      effectiveAt: expect.any(String),
+      recordedAt: expect.any(String),
+    });
   }
   expect((await request("/history/events")).status).toBe(404);
   expect((await request("/history/events/actors")).status).toBe(404);
@@ -229,4 +265,33 @@ integrationTest("pages through the record log after the last record of each page
   expect(pages.flat()).toEqual(all.map(({ id }) => id));
   expect(pages.map((page) => page.length)).toEqual([2, 2, 1]);
   expect((await request("/records?before=not-a-record")).status).toBe(404);
+});
+
+integrationTest("downloads every matching record as Swedish Excel CSV despite list pagination", async () => {
+  const note = '=Klok;"CSV"';
+  const day = "2000-01-02";
+  const rows = await client!`
+    insert into klokkylen.records (kind, effective_at, recorded_at, note)
+    select 'price', '2000-01-02T00:00:00Z', '2000-01-02T00:00:00Z', ${note}
+    from generate_series(1, 130)
+    returning id
+  `;
+  try {
+    const response = await request(`/records/export.csv?kind=price&from=${day}&through=${day}&limit=1`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-disposition")).toContain("handelser.csv");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    expect(bytes.subarray(0, 3)).toEqual(new Uint8Array([239, 187, 191]));
+    const csv = new TextDecoder().decode(bytes);
+    expect(csv.split("\r\n")).toHaveLength(132);
+    expect(csv).toContain("2000-01-02 01:00:00");
+    expect(csv).toContain('"\'=Klok;""CSV"""');
+    for (const path of ["/valuation/export.csv?view=liquor", "/history/export.csv?range=24h&view=liquor"]) {
+      const download = await request(path);
+      expect(download.status).toBe(200);
+      expect(await download.text()).toContain(";Sprit;");
+    }
+  } finally {
+    await client!`delete from klokkylen.records where id in ${client!(rows.map(({ id }) => id))}`;
+  }
 });

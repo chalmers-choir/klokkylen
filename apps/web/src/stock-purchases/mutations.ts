@@ -1,5 +1,5 @@
-import { mutationOptions, type QueryClient } from "@tanstack/react-query";
 import type { SaveStockPurchaseBody } from "@klokkylen/contracts/stock-purchases";
+import { mutationOptions, type QueryClient } from "@tanstack/react-query";
 import { catalogueChangesQuery } from "~/catalogue/api";
 import { refreshInventory } from "~/inventory/cache";
 import { voidRecord } from "~/records/api";
@@ -19,14 +19,16 @@ export function saveStockPurchaseOptions(queryClient: QueryClient) {
     mutationFn: (body: SaveStockPurchaseBody) => saveStockPurchase(body),
     onSuccess: async (saved, { lines }) => {
       queryClient.setQueryData(stockPurchaseQuery(saved.id).queryKey, saved);
-      const updatedPrices = new Set(lines.filter(({ purchasePriceMinor }) => purchasePriceMinor !== undefined)
-        .map(({ productId }) => productId));
+      const updatedPrices = new Set(
+        lines.filter(({ purchasePriceMinor }) => purchasePriceMinor !== undefined).map(({ productId }) => productId),
+      );
       await Promise.all([
         refreshInventory(queryClient),
         queryClient.invalidateQueries({ queryKey: suppliersQuery.queryKey, exact: true }),
         refreshStockPurchases(queryClient, saved.id),
         ...[...updatedPrices].map((productId) =>
-          queryClient.invalidateQueries({ queryKey: catalogueChangesQuery(productId).queryKey, exact: true })),
+          queryClient.invalidateQueries({ queryKey: catalogueChangesQuery(productId).queryKey, exact: true }),
+        ),
       ]);
     },
   });

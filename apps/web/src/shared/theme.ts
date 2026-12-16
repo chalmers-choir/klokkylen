@@ -23,8 +23,10 @@ export function saveThemeChoice(choice: ThemeChoice) {
     else localStorage.setItem(themeStorageKey, choice);
   } catch {
     // Private browsing may refuse storage; the theme then lasts for this page only.
-    document.documentElement.classList.toggle("dark", choice === "dark" ||
-      (choice === "system" && matchMedia("(prefers-color-scheme: dark)").matches));
+    document.documentElement.classList.toggle(
+      "dark",
+      choice === "dark" || (choice === "system" && matchMedia("(prefers-color-scheme: dark)").matches),
+    );
     return;
   }
   window.dispatchEvent(new Event(themeStorageKey));

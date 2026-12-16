@@ -3,8 +3,8 @@ import { openFoodFactsImagePrefix, type BarcodeSuggestion } from "@klokkylen/con
 const fields = "product_name,quantity,product_quantity,product_quantity_unit,nutriments,image_front_url,packaging_tags,categories_tags";
 const millilitres: Record<string, number> = { ml: 1, cl: 10, l: 1000 };
 
-const text = (value: unknown) => typeof value === "string" && value.trim() ? value.trim() : null;
-const tags = (value: unknown) => Array.isArray(value) ? value.filter((tag): tag is string => typeof tag === "string") : [];
+const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
+const tags = (value: unknown) => (Array.isArray(value) ? value.filter((tag): tag is string => typeof tag === "string") : []);
 function number(value: unknown) {
   const parsed = typeof value === "string" ? Number(value.replace(",", ".")) : value;
   return typeof parsed === "number" && Number.isFinite(parsed) ? parsed : null;
@@ -21,14 +21,18 @@ function readVolumeMl(product: Record<string, unknown>) {
 
 /** Maps an Open Food Facts product to catalogue fields, dropping anything the catalogue would reject. */
 export function readOpenFoodFactsProduct(product: Record<string, unknown>): BarcodeSuggestion {
-  const nutriments = product.nutriments && typeof product.nutriments === "object"
-    ? product.nutriments as Record<string, unknown> : {};
+  const nutriments = product.nutriments && typeof product.nutriments === "object" ? (product.nutriments as Record<string, unknown>) : {};
   const statedAbv = number(nutriments.alcohol_100g ?? nutriments.alcohol);
   let alcoholByVolume = statedAbv !== null && statedAbv >= 0 && statedAbv <= 100 ? Math.round(statedAbv * 100) / 100 : null;
   const categories = tags(product.categories_tags);
   const has = (...names: string[]) => names.some((name) => categories.includes(name));
-  let shelf: BarcodeSuggestion["shelf"] = has("en:ciders", "en:hard-seltzers") ? "cider-seltzer"
-    : has("en:beers") ? "beer" : categories.length ? "other" : null;
+  let shelf: BarcodeSuggestion["shelf"] = has("en:ciders", "en:hard-seltzers")
+    ? "cider-seltzer"
+    : has("en:beers")
+      ? "beer"
+      : categories.length
+        ? "other"
+        : null;
   // The alcohol-free shelf requires exactly 0 %, so low-alcohol beers stay on the beer shelf.
   if ((alcoholByVolume ?? 0) === 0 && has("en:non-alcoholic-beverages", "en:non-alcoholic-beers", "en:alcohol-free-beers")) {
     shelf = "alcohol-free";
@@ -41,8 +45,11 @@ export function readOpenFoodFactsProduct(product: Record<string, unknown>): Barc
     volumeMl: readVolumeMl(product),
     alcoholByVolume,
     imageUrl: image?.startsWith(openFoodFactsImagePrefix) ? image : null,
-    container: packaging.some((tag) => /[:-]cans?$/.test(tag)) ? "can"
-      : packaging.some((tag) => /[:-]bottles?$/.test(tag)) ? "bottle" : null,
+    container: packaging.some((tag) => /[:-]cans?$/.test(tag))
+      ? "can"
+      : packaging.some((tag) => /[:-]bottles?$/.test(tag))
+        ? "bottle"
+        : null,
     shelf,
   };
 }
@@ -55,7 +62,7 @@ export async function lookupBarcode(barcode: string, request: typeof fetch = fet
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Open Food Facts answered ${response.status}.`);
-  const body = await response.json() as { status?: number; product?: unknown };
+  const body = (await response.json()) as { status?: number; product?: unknown };
   return body.status === 1 && body.product && typeof body.product === "object"
     ? readOpenFoodFactsProduct(body.product as Record<string, unknown>)
     : null;

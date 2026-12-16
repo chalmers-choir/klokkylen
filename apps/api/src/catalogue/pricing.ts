@@ -1,5 +1,5 @@
-import { sql, type SQLWrapper } from "drizzle-orm";
 import { defaultLiquorSellingPriceMinor } from "@klokkylen/contracts/catalogue";
+import { sql, type SQLWrapper } from "drizzle-orm";
 
 /**
  * The selling price of a product at a time: per unit for unit drinks, per shot for liquor. It is the amount of the

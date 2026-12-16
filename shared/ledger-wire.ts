@@ -1,77 +1,94 @@
-import { isRecordId, parseText } from "./http-values";
+import * as v from "valibot";
 import {
-  maxReasonLength, type RecordDetail, type RecordKind, type RecordSummary, type StockMovement, type VoidedRecord, type VoidRecordBody,
-} from "./ledger";
+  costSchema,
+  integerSchema,
+  matches,
+  optionalTextSchema,
+  parseInput,
+  recordIdSchema,
+  statusSchema,
+  textSchema,
+  timestampSchema,
+  wholeNumberSchema,
+} from "./http-values";
+import { maxReasonLength, recordKinds } from "./ledger";
 import { maxStockQuantity } from "./stock-counts";
-import { arrayOf, hasFields, isFiniteNumber, isInteger, isString, isTimestamp, nullable, oneOf, type Check } from "./wire-checks";
 
-/**
- * Reads an optional reason for a record: blank means none, otherwise it must be text within the limit.
- * Returns undefined for an invalid reason.
- */
-export function parseReason(value: unknown): string | null | undefined {
-  if (value == null || (typeof value === "string" && !value.trim())) return null;
-  return parseText(value, maxReasonLength) ?? undefined;
+export const reasonSchema = optionalTextSchema(maxReasonLength);
+export const voidRecordSchema = v.object({ reason: textSchema(maxReasonLength) });
+export function parseVoidRecordBody(body: unknown) {
+  const parsed = parseInput(voidRecordSchema, body);
+  if ("value" in parsed) return parsed;
+  const reason = v.safeParse(v.object({ reason: reasonSchema }), body);
+  const code = reason.success && reason.output.reason === null ? "REASON_REQUIRED" : "INVALID_INPUT";
+  return { error: code === "REASON_REQUIRED" ? "Ange en anledning till makuleringen." : parsed.error, code } as const;
 }
 
-export function parseVoidRecordBody(body: Record<string, unknown>):
-  { value: VoidRecordBody } | { error: string; code: "INVALID_INPUT" | "REASON_REQUIRED" } {
-  const reason = parseReason(body.reason);
-  if (reason === undefined) return { error: `The reason must contain at most ${maxReasonLength} characters.`, code: "INVALID_INPUT" };
-  if (reason === null) return { error: "Enter a reason for voiding the record.", code: "REASON_REQUIRED" };
-  return { value: { reason } };
-}
-
-const isRecordKind = oneOf<RecordKind>(
-  "stock-purchase", "stock-count", "waste", "representation", "bottle-opening", "bottle-emptying", "price", "sale",
-);
-
-export function isVoidedRecord(value: unknown): value is VoidedRecord {
-  return hasFields<VoidedRecord>(value, {
-    id: isRecordId,
-    kind: isRecordKind,
-    status: oneOf("void"),
-    effectiveAt: isTimestamp,
-    recordedAt: isTimestamp,
-    voidedAt: isTimestamp,
-    voidedBy: nullable(isString),
-    voidReason: isString,
-  });
-}
-
-const isSignedQuantity: Check<number> = (value): value is number => isInteger(value) && Math.abs(value) <= maxStockQuantity;
-const isCost: Check<number> = (value): value is number => isFiniteNumber(value) && value >= 0;
-
-export const isStockMovement: Check<StockMovement> = (value): value is StockMovement => hasFields<StockMovement>(value, {
-  productId: isRecordId,
-  bottleId: nullable(isRecordId),
-  quantity: isSignedQuantity,
-  unitCostMinor: isCost,
-  balanceBefore: isSignedQuantity,
-  balanceAfter: isSignedQuantity,
-  averageCostAfterMinor: isCost,
-});
-
-const isBoolean: Check<boolean> = (value): value is boolean => typeof value === "boolean";
-const detailFields = {
-  id: isRecordId, kind: isRecordKind, status: oneOf("saved", "void"), effectiveAt: isTimestamp,
-  recordedAt: isTimestamp, savedBy: nullable(isString), voidedAt: nullable(isTimestamp),
-  voidedBy: nullable(isString), voidReason: nullable(isString), fromReport: isBoolean, supplierName: nullable(isString),
+export const recordKindSchema = v.picklist(recordKinds);
+export const quantitySchema = wholeNumberSchema(0, maxStockQuantity);
+export const positiveQuantitySchema = wholeNumberSchema(1, maxStockQuantity);
+export const signedQuantitySchema = wholeNumberSchema(-maxStockQuantity - 1, maxStockQuantity);
+export const recordHeader = { id: recordIdSchema, status: statusSchema, effectiveAt: timestampSchema, recordedAt: timestampSchema };
+export const auditFields = {
+  savedBy: v.nullable(v.string()),
+  backdatingReason: v.nullable(v.string()),
+  voidedAt: v.nullable(timestampSchema),
+  voidedBy: v.nullable(v.string()),
+  voidReason: v.nullable(v.string()),
 };
-const summaryFields = { ...detailFields, productNames: arrayOf(isString), priceMinor: nullable(isInteger) };
-export const isRecordSummary: Check<RecordSummary> = (value): value is RecordSummary => hasFields<RecordSummary>(value, summaryFields);
-export const isRecordList = arrayOf(isRecordSummary);
-export const isRecordActorList = arrayOf((item): item is { value: string; label: string } => hasFields(item, { value: isString, label: isString }));
-export const isRecordDetail: Check<RecordDetail> = (value): value is RecordDetail => hasFields<RecordDetail>(value, {
-  ...detailFields, note: nullable(isString), backdatingReason: nullable(isString),
-  price: nullable((item): item is NonNullable<RecordDetail["price"]> => hasFields(item, {
-    productId: isRecordId, amountMinor: isInteger, effectiveDate: isString,
-  })),
-  bottleAction: nullable((item): item is NonNullable<RecordDetail["bottleAction"]> => hasFields(item, {
-    productId: isRecordId, bottleId: isRecordId,
-  })),
-  movements: arrayOf((item): item is RecordDetail["movements"][number] => hasFields(item, {
-    productId: isRecordId, productName: isString, bottleId: nullable(isRecordId), quantity: isInteger,
-    balanceBefore: isInteger, balanceAfter: isInteger,
-  })),
+export const voidedRecordSchema = v.object({
+  ...recordHeader,
+  kind: recordKindSchema,
+  status: v.literal("void"),
+  voidedAt: timestampSchema,
+  voidedBy: v.nullable(v.string()),
+  voidReason: v.string(),
 });
+
+export const movementSchema = v.object({
+  productId: recordIdSchema,
+  bottleId: v.nullable(recordIdSchema),
+  quantity: signedQuantitySchema,
+  unitCostMinor: costSchema,
+  balanceBefore: signedQuantitySchema,
+  balanceAfter: signedQuantitySchema,
+  averageCostAfterMinor: costSchema,
+});
+
+const recordFields = {
+  ...recordHeader,
+  ...v.omit(v.object(auditFields), ["backdatingReason"]).entries,
+  kind: recordKindSchema,
+  fromReport: v.boolean(),
+  supplierName: v.nullable(v.string()),
+};
+export const recordSummarySchema = v.object({
+  ...recordFields,
+  productNames: v.array(v.string()),
+  priceMinor: v.nullable(integerSchema),
+});
+export const recordListSchema = v.array(recordSummarySchema);
+export const recordActorSchema = v.object({ value: v.string(), label: v.string() });
+export const recordActorListSchema = v.array(recordActorSchema);
+export const recordDetailSchema = v.object({
+  ...recordFields,
+  note: v.nullable(v.string()),
+  backdatingReason: auditFields.backdatingReason,
+  price: v.nullable(v.object({ productId: recordIdSchema, amountMinor: integerSchema, effectiveDate: v.string() })),
+  bottleAction: v.nullable(v.object({ productId: recordIdSchema, bottleId: recordIdSchema })),
+  movements: v.array(
+    v.object({
+      productId: recordIdSchema,
+      productName: v.string(),
+      bottleId: v.nullable(recordIdSchema),
+      quantity: integerSchema,
+      balanceBefore: integerSchema,
+      balanceAfter: integerSchema,
+    }),
+  ),
+});
+
+export const isVoidedRecord = matches(voidedRecordSchema);
+export const isRecordList = matches(recordListSchema);
+export const isRecordDetail = matches(recordDetailSchema);
+export const isRecordActorList = matches(recordActorListSchema);

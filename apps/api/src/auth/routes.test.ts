@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import postgres from "postgres";
-import { createApp } from "../app";
 import { accessWith, createAccess, localSignInEnabled } from ".";
+import { createApp } from "../app";
 import { localPath } from "./routes";
 
 const url = process.env.CATALOGUE_TEST_DATABASE_URL;
@@ -27,13 +27,21 @@ integrationTest("local sign-in issues real sessions for the local admin and memb
 
   const admin = await signInLocally(app, "admin");
   expect(admin.response.status).toBe(200);
-  expect(await (await app.request("/api/auth/session", { headers: admin.headers })).json())
-    .toEqual({ accountId: expect.any(String), name: "Lokal admin", admin: true, renewalRequired: false });
+  expect(await (await app.request("/api/auth/session", { headers: admin.headers })).json()).toEqual({
+    accountId: expect.any(String),
+    name: "Lokal admin",
+    admin: true,
+    renewalRequired: false,
+  });
   expect((await app.request("/api/liquor", { headers: admin.headers })).status).toBe(200);
 
   const member = await signInLocally(app, "member");
-  expect(await (await app.request("/api/auth/session", { headers: member.headers })).json())
-    .toEqual({ accountId: expect.any(String), name: "Lokal medlem", admin: false, renewalRequired: false });
+  expect(await (await app.request("/api/auth/session", { headers: member.headers })).json()).toEqual({
+    accountId: expect.any(String),
+    name: "Lokal medlem",
+    admin: false,
+    renewalRequired: false,
+  });
   expect((await app.request("/api/products/fridge", { headers: member.headers })).status).toBe(200);
   expect((await app.request("/api/liquor", { headers: member.headers })).status).toBe(403);
 

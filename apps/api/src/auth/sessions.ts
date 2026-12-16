@@ -5,6 +5,7 @@ import { parse } from "hono/utils/cookie";
 import { accounts, sessions } from "../db/schema";
 import { signal } from "../telemetry";
 import { hasKlokkylAdminRole } from "./hub-roles";
+import { openHubToken, sealHubToken } from "./hub-token";
 import type { AdminAccess, Viewer } from "./viewer";
 
 export const sessionLifetimeMs = 4 * 60 * 60 * 1000;
@@ -37,8 +38,18 @@ export function pruneExpiredSessions(db: PostgresJsDatabase, through: Date | SQL
 
 export function createSessions(
   db: PostgresJsDatabase,
-  { fetchUserInfo, now = () => new Date(), secure = false, acceptsIssuer = () => true }: {
-    fetchUserInfo: FetchUserInfo; now?: () => Date; secure?: boolean; acceptsIssuer?: (issuer: string) => boolean;
+  {
+    fetchUserInfo,
+    tokenKey,
+    now = () => new Date(),
+    secure = false,
+    acceptsIssuer = () => true,
+  }: {
+    fetchUserInfo: FetchUserInfo;
+    tokenKey?: Buffer;
+    now?: () => Date;
+    secure?: boolean;
+    acceptsIssuer?: (issuer: string) => boolean;
   },
 ) {
   const cookieName = sessionCookie(secure);
@@ -51,11 +62,21 @@ export function createSessions(
   async function issue(member: SignedInMember) {
     const signedInAt = now();
     const token = randomBytes(32).toString("base64url");
+    const tokenDigest = digest(token);
+    let encryptedHubToken: string | null = null;
+    if (member.issuer !== localIssuer) {
+      if (!tokenKey || !member.hubAccessToken) throw new Error("A Hub session requires a token and encryption key");
+      encryptedHubToken = sealHubToken(tokenKey, member.hubAccessToken, tokenDigest);
+    }
     const expiresAt = new Date(signedInAt.getTime() + sessionLifetimeMs);
     const accountId = await db.transaction(async (tx) => {
-      const [account] = await tx.insert(accounts)
+      const [account] = await tx
+        .insert(accounts)
         .values({
-          issuer: member.issuer, subject: member.subject, displayName: member.displayName, hasAdminHistory: member.admin,
+          issuer: member.issuer,
+          subject: member.subject,
+          displayName: member.displayName,
+          hasAdminHistory: member.admin,
         })
         .onConflictDoUpdate({
           target: [accounts.issuer, accounts.subject],
@@ -64,10 +85,10 @@ export function createSessions(
         .returning({ id: accounts.id });
       await pruneExpiredSessions(tx, signedInAt);
       await tx.insert(sessions).values({
-        tokenDigest: digest(token),
+        tokenDigest,
         accountId: account!.id,
         expiresAt,
-        hubAccessToken: member.hubAccessToken,
+        encryptedHubToken,
         hubTokenExpiresAt: member.hubTokenExpiresAt,
         admin: member.admin,
         adminCheckedAt: signedInAt,
@@ -78,20 +99,26 @@ export function createSessions(
   }
 
   async function findSession(tokenDigest: string, reader = db) {
-    const [session] = await reader.select({
-      accountId: accounts.id,
-      name: accounts.displayName,
-      issuer: accounts.issuer,
-      subject: accounts.subject,
-      hubAccessToken: sessions.hubAccessToken,
-      hubTokenExpiresAt: sessions.hubTokenExpiresAt,
-      admin: sessions.admin,
-      adminCheckedAt: sessions.adminCheckedAt,
-      expiresAt: sessions.expiresAt,
-    }).from(sessions)
+    const [session] = await reader
+      .select({
+        accountId: accounts.id,
+        name: accounts.displayName,
+        issuer: accounts.issuer,
+        subject: accounts.subject,
+        encryptedHubToken: sessions.encryptedHubToken,
+        hubTokenExpiresAt: sessions.hubTokenExpiresAt,
+        admin: sessions.admin,
+        adminCheckedAt: sessions.adminCheckedAt,
+        expiresAt: sessions.expiresAt,
+      })
+      .from(sessions)
       .innerJoin(accounts, eq(accounts.id, sessions.accountId))
       .where(and(eq(sessions.tokenDigest, tokenDigest), gt(sessions.expiresAt, now())));
-    return session && acceptsIssuer(session.issuer) ? session : undefined;
+    if (!session || !acceptsIssuer(session.issuer)) return undefined;
+    if (session.issuer === localIssuer) return { ...session, hubAccessToken: "" };
+    const hubAccessToken = tokenKey && session.encryptedHubToken && openHubToken(tokenKey, session.encryptedHubToken, tokenDigest);
+    if (!hubAccessToken) return undefined;
+    return { ...session, hubAccessToken };
   }
 
   function cachedRole(session: Awaited<ReturnType<typeof findSession>> | undefined, at: Date): AdminAccess | undefined {
@@ -123,16 +150,18 @@ export function createSessions(
     return db.transaction(async (tx) => {
       // Sign-in also writes the account before its sessions.
       if (admin) {
-        await tx.update(accounts).set({ hasAdminHistory: true })
+        await tx
+          .update(accounts)
+          .set({ hasAdminHistory: true })
           .where(and(eq(accounts.id, session.accountId), eq(accounts.hasAdminHistory, false)));
       }
       const checkedAt = now();
       // Another process may have completed a newer check or ended this session during UserInfo.
-      const [saved] = await tx.update(sessions).set({ admin, adminCheckedAt: startedAt }).where(and(
-        eq(sessions.tokenDigest, tokenDigest),
-        gt(sessions.expiresAt, checkedAt),
-        lt(sessions.adminCheckedAt, startedAt),
-      )).returning({ expiresAt: sessions.expiresAt });
+      const [saved] = await tx
+        .update(sessions)
+        .set({ admin, adminCheckedAt: startedAt })
+        .where(and(eq(sessions.tokenDigest, tokenDigest), gt(sessions.expiresAt, checkedAt), lt(sessions.adminCheckedAt, startedAt)))
+        .returning({ expiresAt: sessions.expiresAt });
       if (!saved) return cachedRole(await findSession(tokenDigest, tx), now()) ?? "denied";
       return cachedRole({ ...session, admin, adminCheckedAt: startedAt }, now()) ?? "denied";
     });

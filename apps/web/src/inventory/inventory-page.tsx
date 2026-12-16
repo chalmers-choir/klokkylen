@@ -1,7 +1,7 @@
-import { getRouteApi, Link } from "@tanstack/react-router";
 import { inventoryViewLabels, inventoryViews } from "@klokkylen/contracts/valuation";
-import { buttonVariants } from "~/shared/ui/button";
+import { getRouteApi, Link } from "@tanstack/react-router";
 import { InventoryHistorySection } from "~/history/inventory-history-section";
+import { buttonVariants } from "~/shared/ui/button";
 import { InventoryValuationSection } from "~/valuation/inventory-valuation-section";
 
 const inventoryRoute = getRouteApi("/admin/inventory");
@@ -15,9 +15,13 @@ export function InventoryPage() {
         <h1>Statistik</h1>
         <nav aria-label="Lagertyp" className="flex gap-1 rounded-full bg-muted p-1">
           {inventoryViews.map((option) => (
-            <Link key={option} to="/admin/inventory" search={{ range, view: option }}
+            <Link
+              key={option}
+              to="/admin/inventory"
+              search={{ range, view: option }}
               aria-current={view === option ? "true" : undefined}
-              className={buttonVariants({ size: "sm", variant: view === option ? "default" : "ghost" })}>
+              className={buttonVariants({ size: "sm", variant: view === option ? "default" : "ghost" })}
+            >
               {inventoryViewLabels[option]}
             </Link>
           ))}

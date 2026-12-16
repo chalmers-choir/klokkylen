@@ -1,20 +1,33 @@
 import { afterAll, expect, spyOn, test } from "bun:test";
-import { QueryClient } from "@tanstack/react-query";
 import type { WriteOff } from "@klokkylen/contracts/write-offs";
-import { createDatabaseTestApp } from "../../../api/src/auth/test-app";
-import { signedInAsAdmin } from "../../../api/src/auth/test-access";
-import { catalogueRequest } from "~/catalogue/api";
+import { QueryClient } from "@tanstack/react-query";
+import { saveCatalogueProduct } from "~/catalogue/api";
 import { jsonRequest } from "~/shared/api";
+import { signedInAsAdmin } from "../../../api/src/auth/test-access";
+import { createDatabaseTestApp } from "../../../api/src/auth/test-app";
 import { saveWriteOff, writeOffQuery, writeOffsQuery } from "./api";
 import { saveWriteOffOptions } from "./mutations";
 
 const time = "2026-12-09T09:00:00.000Z";
 const productId = crypto.randomUUID();
 const saved: WriteOff = {
-  id: crypto.randomUUID(), kind: "waste", status: "saved", effectiveAt: time, recordedAt: time, reason: "broken",
-  accountId: null, savedBy: null, backdatingReason: null, voidedAt: null, voidedBy: null, voidReason: null, note: null,
+  id: crypto.randomUUID(),
+  kind: "waste",
+  status: "saved",
+  effectiveAt: time,
+  recordedAt: time,
+  reason: "broken",
+  accountId: null,
+  savedBy: null,
+  backdatingReason: null,
+  voidedAt: null,
+  voidedBy: null,
+  voidReason: null,
+  note: null,
   lines: [{ id: crypto.randomUUID(), productId, quantity: 2, note: null }],
-  movements: [{ productId, bottleId: null, quantity: -2, unitCostMinor: 1000, balanceBefore: 2, balanceAfter: 0, averageCostAfterMinor: 1000 }],
+  movements: [
+    { productId, bottleId: null, quantity: -2, unitCostMinor: 1000, balanceBefore: 2, balanceAfter: 0, averageCostAfterMinor: 1000 },
+  ],
 };
 
 test("a malformed successful save keeps the operation key for the retry", async () => {
@@ -37,29 +50,49 @@ afterAll(close);
 
 test.skipIf(!available)("Svinn saved from the browser lists and reads back against the real API", async () => {
   const fetch = spyOn(globalThis, "fetch");
-  fetch.mockImplementation(Object.assign(
-    (input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(app.request(String(input), init)),
-    { preconnect: globalThis.fetch.preconnect },
-  ));
+  fetch.mockImplementation(
+    Object.assign((input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(app.request(String(input), init)), {
+      preconnect: globalThis.fetch.preconnect,
+    }),
+  );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
-    const { id } = await catalogueRequest<{ id: string }>("", jsonRequest("POST", {
-      name: "Web write-off " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
-      initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
-    }));
+    const { id } = await saveCatalogueProduct(
+      "",
+      jsonRequest("POST", {
+        name: "Web write-off " + crypto.randomUUID(),
+        kind: "unit",
+        container: "can",
+        shelf: "beer",
+        barcodes: [],
+        purchasePriceMinor: 1000,
+        initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
+      }),
+    );
     const purchase = await app.request("/api/stock-purchases", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ effectiveAt: new Date(Date.now() - 600_000).toISOString(), lines: [{ productId: id, quantity: 3, netAmountMinor: 3000 }] }),
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        effectiveAt: new Date(Date.now() - 600_000).toISOString(),
+        lines: [{ productId: id, quantity: 3, netAmountMinor: 3000 }],
+      }),
     });
     expect(purchase.status).toBe(201);
 
-    const result = await queryClient.getMutationCache().build(queryClient, saveWriteOffOptions(queryClient, "waste")).execute({
-      effectiveAt: new Date(Date.now() - 60_000).toISOString(), reason: "spilt", lines: [{ productId: id, quantity: 2 }],
-    });
+    const result = await queryClient
+      .getMutationCache()
+      .build(queryClient, saveWriteOffOptions(queryClient, "waste"))
+      .execute({
+        effectiveAt: new Date(Date.now() - 60_000).toISOString(),
+        reason: "spilt",
+        lines: [{ productId: id, quantity: 2 }],
+      });
     expect(result).toMatchObject({ kind: "waste", reason: "spilt", movements: [{ quantity: -2, unitCostMinor: 1000, balanceAfter: 1 }] });
     expect(await queryClient.fetchQuery(writeOffQuery("waste", result.id))).toEqual(result);
     expect((await queryClient.fetchInfiniteQuery(writeOffsQuery("waste"))).pages.flat().some(({ id }) => id === result.id)).toBe(true);
-    expect((await queryClient.fetchInfiniteQuery(writeOffsQuery("representation"))).pages.flat().some(({ id }) => id === result.id)).toBe(false);
+    expect((await queryClient.fetchInfiniteQuery(writeOffsQuery("representation"))).pages.flat().some(({ id }) => id === result.id)).toBe(
+      false,
+    );
   } finally {
     queryClient.clear();
     fetch.mockRestore();

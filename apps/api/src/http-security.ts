@@ -19,10 +19,11 @@ export function rejectCrossSiteWrites(trustedOrigins: readonly string[] = []): M
     if (safeMethods.has(c.req.method)) return next();
     const site = c.req.header("Sec-Fetch-Site");
     const origin = c.req.header("Origin");
-    const crossSite = site !== undefined
-      ? site !== "same-origin" && site !== "none"
-      // A proxy may rewrite Host, so the configured public origin also counts as this origin.
-      : origin !== undefined && origin !== new URL(c.req.url).origin && !trustedOrigins.includes(origin);
+    const crossSite =
+      site !== undefined
+        ? site !== "same-origin" && site !== "none"
+        : // A proxy may rewrite Host, so the configured public origin also counts as this origin.
+          origin !== undefined && origin !== new URL(c.req.url).origin && !trustedOrigins.includes(origin);
     if (crossSite) return c.json({ code: "CROSS_SITE_REQUEST", error: "The request must come from Klokkylen." }, 403);
     return next();
   };

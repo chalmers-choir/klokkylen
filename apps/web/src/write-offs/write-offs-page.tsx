@@ -1,8 +1,8 @@
+import { wasteReasonLabels, type WriteOffKind, type WriteOffSummary } from "@klokkylen/contracts/write-offs";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
-import { wasteReasonLabels, type WriteOffKind, type WriteOffSummary } from "@klokkylen/contracts/write-offs";
 import { productsQuery } from "~/catalogue/api";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Badge } from "~/shared/ui/badge";
@@ -50,30 +50,54 @@ export function WriteOffsPage() {
     <>
       <header className="grid gap-5 border-b border-primary/25 pb-5 sm:flex sm:items-end sm:justify-between">
         <h1>Svinn och representation</h1>
-        <Button type="button" size="lg" className="h-11 px-2 sm:px-4" aria-haspopup="dialog"
-          onClick={() => void navigate({ search: { kind, draft: true }, resetScroll: false })}>
+        <Button
+          type="button"
+          size="lg"
+          className="h-11 px-2 sm:px-4"
+          aria-haspopup="dialog"
+          onClick={() => void navigate({ search: { kind, draft: true }, resetScroll: false })}
+        >
           <Plus aria-hidden="true" /> {create}
         </Button>
       </header>
 
       <nav className="my-4 flex flex-wrap gap-1.5" aria-label="Välj typ">
         {(Object.keys(kinds) as WriteOffKind[]).map((value) => (
-          <Link key={value} to="/admin/write-offs" search={{ kind: value }} resetScroll={false} preload={false}
+          <Link
+            key={value}
+            to="/admin/write-offs"
+            search={{ kind: value }}
+            resetScroll={false}
+            preload={false}
             aria-current={value === kind ? "page" : undefined}
-            className={buttonVariants({ variant: value === kind ? "secondary" : "ghost", className: "min-h-10 rounded-md aria-[current=page]:font-semibold" })}>
+            className={buttonVariants({
+              variant: value === kind ? "secondary" : "ghost",
+              className: "min-h-10 rounded-md aria-[current=page]:font-semibold",
+            })}
+          >
             {kinds[value].name}
           </Link>
         ))}
       </nav>
 
       <div className="grid gap-5">
-        {list.isPending && <p role="status" className="text-sm text-muted-foreground">Läser in {name.toLowerCase()}…</p>}
-        {list.isError && <Alert variant="destructive">
-          <AlertTitle>{list.error.message}</AlertTitle>
-          <Button variant="link" className="w-fit px-0" onClick={() => void list.refetch()}>Försök igen</Button>
-        </Alert>}
+        {list.isPending && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Läser in {name.toLowerCase()}…
+          </p>
+        )}
+        {list.isError && (
+          <Alert variant="destructive">
+            <AlertTitle>{list.error.message}</AlertTitle>
+            <Button variant="link" className="w-fit px-0" onClick={() => void list.refetch()}>
+              Försök igen
+            </Button>
+          </Alert>
+        )}
         {list.isSuccess && !items?.length && (
-          <p className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground" role="status">{empty}</p>
+          <p className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground" role="status">
+            {empty}
+          </p>
         )}
         {[...byMonth(items ?? [])].map(([month, records]) => (
           <section key={month} className="overflow-hidden rounded-xl border bg-card">
@@ -81,9 +105,21 @@ export function WriteOffsPage() {
             <ul className="divide-y">
               {records.map(({ id, effectiveAt, status, reason }) => (
                 <li key={id}>
-                  <Link to="/admin/write-offs" search={{ kind, record: id }} aria-haspopup="dialog" preload={false} resetScroll={false}
-                    className={buttonVariants({ variant: "ghost", className: "h-auto min-h-14 w-full justify-start gap-3 rounded-none px-3 py-2 text-left focus-visible:ring-inset sm:px-5" })}>
-                    <time dateTime={effectiveAt} className="tabular-nums">{dateTime.format(new Date(effectiveAt))}</time>
+                  <Link
+                    to="/admin/write-offs"
+                    search={{ kind, record: id }}
+                    aria-haspopup="dialog"
+                    preload={false}
+                    resetScroll={false}
+                    className={buttonVariants({
+                      variant: "ghost",
+                      className:
+                        "h-auto min-h-14 w-full justify-start gap-3 rounded-none px-3 py-2 text-left focus-visible:ring-inset sm:px-5",
+                    })}
+                  >
+                    <time dateTime={effectiveAt} className="tabular-nums">
+                      {dateTime.format(new Date(effectiveAt))}
+                    </time>
                     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
                       <span className={status === "void" ? "line-through opacity-70" : undefined}>{name}</span>
                       {reason && <span className="font-normal text-muted-foreground">{wasteReasonLabels[reason]}</span>}
@@ -96,31 +132,53 @@ export function WriteOffsPage() {
             </ul>
           </section>
         ))}
-        {list.hasNextPage && <Button type="button" variant="outline" className="h-11 justify-self-center"
-          disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
-          {list.isFetchingNextPage ? "Läser in fler…" : "Visa fler"}
-        </Button>}
+        {list.hasNextPage && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 justify-self-center"
+            disabled={list.isFetchingNextPage}
+            onClick={() => void list.fetchNextPage()}
+          >
+            {list.isFetchingNextPage ? "Läser in fler…" : "Visa fler"}
+          </Button>
+        )}
       </div>
 
       <AppDialog open={open} onClose={close} wide key={record ?? (draft ? "new" : "closed")} title={record ? name : create}>
-        {!catalogue.data
-          ? catalogue.isError
-            ? <Alert variant="destructive">
+        {!catalogue.data ? (
+          catalogue.isError ? (
+            <Alert variant="destructive">
               <AlertTitle>{catalogue.error.message}</AlertTitle>
-              <Button variant="link" className="w-fit px-0" onClick={() => void catalogue.refetch()}>Försök igen</Button>
+              <Button variant="link" className="w-fit px-0" onClick={() => void catalogue.refetch()}>
+                Försök igen
+              </Button>
             </Alert>
-            : <p role="status">Läser in produktkatalogen…</p>
-          : record
-            ? <WriteOffDetails kind={kind} id={record} catalogue={catalogue.data}
-              onRedo={(values) => {
-                setPrefill(values);
-                void navigate({ search: { kind, draft: true }, replace: true, resetScroll: false });
-              }} />
-            : <WriteOffForm kind={kind} catalogue={catalogue.data} prefill={prefill} onCancel={close}
-              onSave={(id) => {
-                setPrefill(undefined);
-                void navigate({ search: { kind, record: id }, replace: true, resetScroll: false });
-              }} />}
+          ) : (
+            <p role="status">Läser in produktkatalogen…</p>
+          )
+        ) : record ? (
+          <WriteOffDetails
+            kind={kind}
+            id={record}
+            catalogue={catalogue.data}
+            onRedo={(values) => {
+              setPrefill(values);
+              void navigate({ search: { kind, draft: true }, replace: true, resetScroll: false });
+            }}
+          />
+        ) : (
+          <WriteOffForm
+            kind={kind}
+            catalogue={catalogue.data}
+            prefill={prefill}
+            onCancel={close}
+            onSave={(id) => {
+              setPrefill(undefined);
+              void navigate({ search: { kind, record: id }, replace: true, resetScroll: false });
+            }}
+          />
+        )}
       </AppDialog>
     </>
   );

@@ -1,6 +1,13 @@
+import type { InferOutput, InferInput } from "valibot";
 import type { ProductDetails } from "./catalogue";
-import type { Supplier, SupplierChoice } from "./suppliers";
-import type { LedgerErrorCode, RecordAudit, RecordStatus, StockMovement } from "./ledger";
+import type { LedgerErrorCode } from "./ledger";
+import type {
+  stockPurchaseLineSchema,
+  stockPurchaseBodySchema,
+  stockPurchaseReceiptSchema,
+  stockPurchaseSummarySchema,
+  stockPurchaseSchema,
+} from "./stock-purchase-wire";
 
 export const stockPurchasePaths = {
   base: "/stock-purchases",
@@ -18,59 +25,15 @@ export function isStockPurchaseProduct({ kind, volumeMl }: Pick<ProductDetails, 
   return kind === "unit" || (volumeMl ?? 0) > 0;
 }
 
-export type StockPurchaseLine = {
-  productId: string;
-  /** Packs, or units when the line has no pack size. */
-  quantity: number;
-  unitsPerPack: number | null;
-  /** The line amount excluding pant. */
-  netAmountMinor: number;
-  pantMinor: number | null;
-  note: string | null;
-};
+export type StockPurchaseLine = InferOutput<typeof stockPurchaseLineSchema>;
 
-export type SaveStockPurchaseBody = {
-  effectiveAt: string;
-  lines: (Pick<StockPurchaseLine, "productId" | "quantity" | "netAmountMinor"> & {
-    unitsPerPack?: number | null;
-    /** The entered price per unit, saved as the drink's Förvalt inköpspris. */
-    purchasePriceMinor?: number;
-    /** Pant per can. Omit it to use the default rate. */
-    pantPerCanMinor?: number | null;
-    note?: string | null;
-  })[];
-  /** Omit it for an Inköp without a supplier. */
-  supplier?: SupplierChoice | null;
-  receiptTotalMinor?: number | null;
-  /** Pant entered for the whole receipt instead of per line. */
-  pantMinor?: number | null;
-  returnedPantMinor?: number;
-  note?: string | null;
-  /** Required when the effective time is more than 7 days ago. */
-  backdatingReason?: string | null;
-};
+export type SaveStockPurchaseBody = InferInput<typeof stockPurchaseBodySchema>;
 
-export type StockPurchaseReceipt = {
-  receiptTotalMinor: number | null;
-  pantMinor: number | null;
-  returnedPantMinor: number;
-  note: string | null;
-  lines: StockPurchaseLine[];
-};
+export type StockPurchaseReceipt = InferOutput<typeof stockPurchaseReceiptSchema>;
 
-export type StockPurchaseSummary = {
-  id: string;
-  status: RecordStatus;
-  effectiveAt: string;
-  recordedAt: string;
-  supplier: Supplier | null;
-};
+export type StockPurchaseSummary = InferOutput<typeof stockPurchaseSummarySchema>;
 
-export type StockPurchase = StockPurchaseSummary & StockPurchaseReceipt & RecordAudit & {
-  accountId: string | null;
-  lines: (StockPurchaseLine & { id: string })[];
-  movements: StockMovement[];
-};
+export type StockPurchase = InferOutput<typeof stockPurchaseSchema>;
 
 export type StockPurchaseErrorCode =
   | "OPERATION_KEY_CONFLICT"
@@ -92,8 +55,6 @@ export function canPant(line: Pick<StockPurchaseLine, "quantity" | "unitsPerPack
   return stockPurchaseUnits(line) * rate;
 }
 
-export function recordedReceiptAmount(receipt: {
-  lines: readonly Pick<StockPurchaseLine, "netAmountMinor" | "pantMinor">[];
-}) {
+export function recordedReceiptAmount(receipt: { lines: readonly Pick<StockPurchaseLine, "netAmountMinor" | "pantMinor">[] }) {
   return receipt.lines.reduce((total, line) => total + line.netAmountMinor + (line.pantMinor ?? 0), 0);
 }

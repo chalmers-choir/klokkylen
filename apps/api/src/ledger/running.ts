@@ -10,7 +10,12 @@ export const emptyRunning: Running = { balance: 0, averageCostMinor: 0, averageC
  * Stock without a known cost takes the cost of the next arrival whose cost is known, so it is never averaged in at
  * zero. An arrival without a known cost onto stock with one is valued at the known average.
  */
-export function applyMovement({ balance, averageCostMinor, averageCostKnown }: Running, quantity: number, unitCostMinor: number, costKnown: boolean): Running {
+export function applyMovement(
+  { balance, averageCostMinor, averageCostKnown }: Running,
+  quantity: number,
+  unitCostMinor: number,
+  costKnown: boolean,
+): Running {
   const after = balance + quantity;
   if (quantity <= 0) return { balance: after, averageCostMinor, averageCostKnown };
   if (balance <= 0 || (!averageCostKnown && costKnown)) {

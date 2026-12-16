@@ -1,10 +1,6 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
-import {
-  stockPurchasePaths,
-  type SaveStockPurchaseBody,
-  type StockPurchaseErrorCode,
-} from "@klokkylen/contracts/stock-purchases";
 import { isStockPurchase, isStockPurchaseList } from "@klokkylen/contracts/stock-purchase-wire";
+import { stockPurchasePaths, type SaveStockPurchaseBody, type StockPurchaseErrorCode } from "@klokkylen/contracts/stock-purchases";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { ApiError, apiRequest } from "~/shared/api";
 import { submitInventoryOperation } from "~/shared/inventory-operation";
 import { listPagePath, listPaging, pageQueryRefresh } from "~/shared/page-query";
@@ -46,7 +42,8 @@ async function validatedStockPurchase<T>(path: string, check: (value: unknown) =
 
 /** Stock purchases, newest first, a page at a time. */
 export const stockPurchasesQuery = infiniteQueryOptions({
-  ...pageQueryRefresh, ...listPaging,
+  ...pageQueryRefresh,
+  ...listPaging,
   queryKey: ["stock-purchases"],
   queryFn: ({ signal, pageParam }) => validatedStockPurchase(listPagePath("", pageParam), isStockPurchaseList, { signal }),
 });
@@ -54,14 +51,12 @@ export const stockPurchasesQuery = infiniteQueryOptions({
 export function stockPurchaseQuery(id: string) {
   return queryOptions({
     queryKey: [...stockPurchasesQuery.queryKey, id],
-    queryFn: ({ signal }) => validatedStockPurchase(
-      stockPurchasePaths.detail.replace(":id", encodeURIComponent(id)), isStockPurchase, { signal },
-    ),
+    queryFn: ({ signal }) =>
+      validatedStockPurchase(stockPurchasePaths.detail.replace(":id", encodeURIComponent(id)), isStockPurchase, { signal }),
     staleTime: pageQueryRefresh.staleTime,
   });
 }
 
 export function saveStockPurchase(body: SaveStockPurchaseBody) {
-  return submitInventoryOperation(stockPurchasePaths.base, body,
-    (request) => validatedStockPurchase("", isStockPurchase, request));
+  return submitInventoryOperation(stockPurchasePaths.base, body, (request) => validatedStockPurchase("", isStockPurchase, request));
 }

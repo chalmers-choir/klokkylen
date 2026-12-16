@@ -1,5 +1,9 @@
 import {
-  canPant, defaultCanPantMinor, recordedReceiptAmount, stockPurchaseUnits, type SaveStockPurchaseBody,
+  canPant,
+  defaultCanPantMinor,
+  recordedReceiptAmount,
+  stockPurchaseUnits,
+  type SaveStockPurchaseBody,
 } from "@klokkylen/contracts/stock-purchases";
 
 export type LineDraft = {
@@ -19,7 +23,14 @@ export function amountText(minor: number | null | undefined) {
 
 export function draftLine(): LineDraft {
   return {
-    key: crypto.randomUUID(), productId: "", quantity: "1", unitsPerPack: "", unitPrice: "", exactNet: "", pantPerCan: "", note: "",
+    key: crypto.randomUUID(),
+    productId: "",
+    quantity: "1",
+    unitsPerPack: "",
+    unitPrice: "",
+    exactNet: "",
+    pantPerCan: "",
+    note: "",
   };
 }
 
@@ -67,7 +78,7 @@ export function receiptAmounts(lines: { draft: LineDraft; isCan: boolean }[], he
 export function applyStockPurchaseScan(lines: LineDraft[], productId: string, quantity: string, unitPrice: string, exactNet = "") {
   const existing = lines.find((line) => line.productId === productId);
   if (existing) {
-    return lines.map((line) => line === existing ? { ...line, quantity, unitPrice, exactNet } : line);
+    return lines.map((line) => (line === existing ? { ...line, quantity, unitPrice, exactNet } : line));
   }
   if (lines.length >= 100) return null;
   const first = lines[0];

@@ -1,10 +1,14 @@
 {
   "name": "klokkylen",
   "private": true,
-  "workspaces": ["apps/*", "shared"],
+  "workspaces": [
+    "apps/*",
+    "shared"
+  ],
   "packageManager": "bun@1.4.5",
   "devDependencies": {
     "@types/bun": "1.4.4",
+    "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
     "typescript": "5.9.3"
   },
@@ -13,6 +17,8 @@
     "build": "bun run --workspaces build",
     "typecheck": "tsc --noEmit && bun run --workspaces typecheck",
     "lint": "oxlint --deny-warnings",
+    "format": "oxfmt --write",
+    "format:check": "oxfmt --check",
     "test:db": "bun scripts/test-db.ts",
     "db:generate": "bun run --cwd apps/api db:generate",
     "check:generated": "bun scripts/check-generated.ts && bun run db:check",

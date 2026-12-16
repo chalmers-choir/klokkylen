@@ -1,12 +1,14 @@
+import type { Supplier, SupplierChoice } from "@klokkylen/contracts/suppliers";
 import { asc, eq, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import type { Supplier, SupplierChoice } from "@klokkylen/contracts/suppliers";
 import { suppliers } from "../db/schema";
 import { RequestError } from "../http-input";
 import type { InventoryTransaction } from "../inventory/transaction";
 
 export async function listSuppliers(db: PostgresJsDatabase): Promise<Supplier[]> {
-  return db.select({ id: suppliers.id, name: suppliers.name }).from(suppliers)
+  return db
+    .select({ id: suppliers.id, name: suppliers.name })
+    .from(suppliers)
     .orderBy(sql`lower(${suppliers.name})`, asc(suppliers.id));
 }
 
@@ -21,7 +23,9 @@ export async function resolveSupplier(tx: InventoryTransaction, choice: Supplier
     if (!found) throw new RequestError("Supplier not found.", 404);
     return found.id;
   }
-  const [existing] = await tx.select({ id: suppliers.id }).from(suppliers)
+  const [existing] = await tx
+    .select({ id: suppliers.id })
+    .from(suppliers)
     .where(eq(sql`lower(${suppliers.name})`, choice.name.toLowerCase()));
   if (existing) return existing.id;
   const [added] = await tx.insert(suppliers).values({ name: choice.name }).returning({ id: suppliers.id });

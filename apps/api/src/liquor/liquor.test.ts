@@ -1,8 +1,8 @@
 import { afterAll, expect, test } from "bun:test";
-import postgres from "postgres";
 import type { BottleActionResult, LiquorBottle, LiquorProduct } from "@klokkylen/contracts/liquor";
 import { isBottleActionResult, isLiquorProductDetail, isLiquorProductList } from "@klokkylen/contracts/liquor-wire";
 import type { StockPurchase } from "@klokkylen/contracts/stock-purchases";
+import postgres from "postgres";
 import { createApp } from "../app";
 import { signedInAsAdmin } from "../auth/test-access";
 
@@ -22,12 +22,15 @@ function request(path: string, method = "GET", body?: unknown, key?: string) {
 
 async function register(kind: "liquor" | "unit" = "liquor") {
   const response = await request("/products", "POST", {
-    name: "Bottle test " + crypto.randomUUID(), kind, barcodes: [], purchasePriceMinor: 1000,
+    name: "Bottle test " + crypto.randomUUID(),
+    kind,
+    barcodes: [],
+    purchasePriceMinor: 1000,
     ...(kind === "unit" ? { container: "can", shelf: "beer" } : { volumeMl: 700, alcoholByVolume: 40 }),
     initialPrice: { amountMinor: 0, effectiveDate: "2025-01-01" },
   });
   expect(response.status).toBe(201);
-  return (await response.json() as { id: string }).id;
+  return ((await response.json()) as { id: string }).id;
 }
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -35,7 +38,7 @@ const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).
 async function buy(productId: string, quantity: number, netAmountMinor: number, effectiveAt = minutesAgo(10)) {
   const response = await request("/stock-purchases", "POST", { effectiveAt, lines: [{ productId, quantity, netAmountMinor }] });
   expect(response.status).toBe(201);
-  return await response.json() as StockPurchase;
+  return (await response.json()) as StockPurchase;
 }
 
 async function liquorProduct(id: string) {
@@ -76,15 +79,22 @@ integrationTest("a voided bottle action retains its bottle and can be entered ag
     expect(original.status).toBe(201);
     expect((await voidRecord(original.result.id)).status).toBe(200);
     const detail = await (await request(`/records/${original.result.id}`)).json();
-    expect(detail).toMatchObject({ status: "void", voidReason: "Pressed the wrong bottle", effectiveAt,
-      bottleAction: { productId: product, bottleId: bottle.id } });
+    expect(detail).toMatchObject({
+      status: "void",
+      voidReason: "Pressed the wrong bottle",
+      effectiveAt,
+      bottleAction: { productId: product, bottleId: bottle.id },
+    });
     const listed = await (await request(`/records?productId=${product}&status=void`)).json();
     expect(listed.some((row: { id: string }) => row.id === original.result.id)).toBe(true);
     const replacement = await act(bottle, action, { effectiveAt: detail.effectiveAt });
     expect(replacement.status).toBe(201);
     expect(replacement.result.id).not.toBe(original.result.id);
     expect(replacement.result.bottle).toMatchObject({ id: bottle.id, status: action === "opening" ? "opened" : "empty" });
-    expect(await (await request(`/records/${original.result.id}`)).json()).toMatchObject({ status: "void", voidReason: "Pressed the wrong bottle" });
+    expect(await (await request(`/records/${original.result.id}`)).json()).toMatchObject({
+      status: "void",
+      voidReason: "Pressed the wrong bottle",
+    });
   }
 });
 
@@ -188,6 +198,8 @@ integrationTest("bottle actions validate and clamp the effective time before che
   const record = await (await request(`/records/${opened.result.id}`)).json();
   expect(record.effectiveAt).toBe(record.recordedAt);
   expect(new Date(opened.result.bottle.openedAt!).toISOString()).toBe(new Date(record.recordedAt).toISOString());
-  expect(await act(bottle!, "opening", { effectiveAt: minutesAgo(-6) }))
-    .toMatchObject({ status: 400, result: { code: "FUTURE_EFFECTIVE_TIME" } });
+  expect(await act(bottle!, "opening", { effectiveAt: minutesAgo(-6) })).toMatchObject({
+    status: 400,
+    result: { code: "FUTURE_EFFECTIVE_TIME" },
+  });
 });

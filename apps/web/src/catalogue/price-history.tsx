@@ -1,21 +1,24 @@
-import { useState } from "react";
+import { defaultPourMl } from "@klokkylen/contracts/catalogue";
+import type { PriceEntry, Product } from "@klokkylen/contracts/catalogue";
+import { maxReasonLength } from "@klokkylen/contracts/ledger";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { defaultPourMl } from "@klokkylen/contracts/catalogue";
-import { maxReasonLength } from "@klokkylen/contracts/ledger";
-import type { PriceEntry, Product } from "@klokkylen/contracts/catalogue";
-import { Alert, AlertTitle } from "~/shared/ui/alert";
-import { Form } from "~/shared/ui/form";
-import { Textarea } from "~/shared/ui/textarea";
-import { Button } from "~/shared/ui/button";
+import { useState } from "react";
 import { voidRecord } from "~/records/api";
 import { submitInventoryOperation } from "~/shared/inventory-operation";
-import { catalogueRequest, sellingPricesQuery } from "./api";
-import { PriceFields, sellingPriceError } from "./price-fields";
+import { Alert, AlertTitle } from "~/shared/ui/alert";
+import { Button } from "~/shared/ui/button";
+import { Form } from "~/shared/ui/form";
+import { Textarea } from "~/shared/ui/textarea";
+import { saveCatalogueProduct, sellingPricesQuery } from "./api";
 import { formatDate, formatPrice, readPriceFields } from "./format";
+import { PriceFields, sellingPriceError } from "./price-fields";
 
 const auditDay = new Intl.DateTimeFormat("sv-SE", {
-  year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Europe/Oslo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: "Europe/Oslo",
 });
 const clockTime = new Intl.DateTimeFormat("sv-SE", { timeStyle: "short", timeZone: "Europe/Oslo" });
 
@@ -25,7 +28,12 @@ const auditTime = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Europe/Oslo",
 });
 
-export function PriceHistory({ product, today, startEditing, onSave }: {
+export function PriceHistory({
+  product,
+  today,
+  startEditing,
+  onSave,
+}: {
   product: Product;
   today: string;
   startEditing: boolean;
@@ -51,36 +59,49 @@ export function PriceHistory({ product, today, startEditing, onSave }: {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className={voided ? "text-muted-foreground line-through" : undefined}>
             <p className="font-semibold tabular-nums">{formatPrice(entry.amountMinor)}</p>
-            <p className="text-sm">Gäller från <time>{formatDate(entry.effectiveDate)}</time></p>
+            <p className="text-sm">
+              Gäller från <time>{formatDate(entry.effectiveDate)}</time>
+            </p>
           </div>
-          {!voided && <Button
-            variant="ghost"
-            size="sm"
-            disabled={Boolean(editing || voiding)}
-            onClick={() => setVoiding(entry)}
-            aria-label={`Makulera pris från ${formatDate(entry.effectiveDate)}`}
-          >
-            Makulera
-          </Button>}
+          {!voided && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={Boolean(editing || voiding)}
+              onClick={() => setVoiding(entry)}
+              aria-label={`Makulera pris från ${formatDate(entry.effectiveDate)}`}
+            >
+              Makulera
+            </Button>
+          )}
         </div>
-        {voiding?.id === entry.id && <VoidPriceForm
-          entry={entry}
-          onCancel={() => setVoiding(null)}
-          onVoided={async () => {
-            setVoiding(null);
-            await onSave();
-          }}
-        />}
+        {voiding?.id === entry.id && (
+          <VoidPriceForm
+            entry={entry}
+            onCancel={() => setVoiding(null)}
+            onVoided={async () => {
+              setVoiding(null);
+              await onSave();
+            }}
+          />
+        )}
         <PriceEntryAudit entry={entry} />
       </li>
     );
   }
 
   return (
-    <section className={startEditing ? "mb-5 border-b border-border/60 pb-5" : "mt-6 border-t border-border/60 pt-5"} aria-label="Försäljningspris">
+    <section
+      className={startEditing ? "mb-5 border-b border-border/60 pb-5" : "mt-6 border-t border-border/60 pt-5"}
+      aria-label="Försäljningspris"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-lg font-semibold">Försäljningspris</h3>
-        {!editing && <Button variant="outline" size="sm" onClick={() => setEditing(true)}>{hasCurrentSellingPrice ? "Ändra pris" : "Sätt försäljningspris"}</Button>}
+        {!editing && (
+          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+            {hasCurrentSellingPrice ? "Ändra pris" : "Sätt försäljningspris"}
+          </Button>
+        )}
       </div>
       {kind === "liquor" && <p className="mt-1 text-sm text-muted-foreground">Pris per shot om {(pourMl ?? defaultPourMl) / 10} cl.</p>}
       <p className="mt-2">
@@ -101,11 +122,17 @@ export function PriceHistory({ product, today, startEditing, onSave }: {
       )}
       <details className="mt-3" onToggle={(event) => setShowHistory(event.currentTarget.open)}>
         <summary className="w-fit cursor-pointer text-sm font-medium">Prishistorik och kommande priser</summary>
-        {history.isPending && showHistory && <p role="status" className="mt-2">Läser in försäljningspriser…</p>}
+        {history.isPending && showHistory && (
+          <p role="status" className="mt-2">
+            Läser in försäljningspriser…
+          </p>
+        )}
         {history.isError && (
           <Alert variant="destructive" className="mt-2">
             <AlertTitle>{history.error.message}</AlertTitle>
-            <Button variant="link" className="w-fit px-0" onClick={() => void history.refetch()}>Försök igen</Button>
+            <Button variant="link" className="w-fit px-0" onClick={() => void history.refetch()}>
+              Försök igen
+            </Button>
           </Alert>
         )}
         {history.data?.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Inga sparade priser.</p>}
@@ -129,52 +156,90 @@ export function PriceHistory({ product, today, startEditing, onSave }: {
 /** Who saved a price and when, and for a voided price who voided it, when and why. */
 export function PriceEntryAudit({ entry, inline }: { entry: PriceEntry; inline?: boolean }) {
   const savedAt = new Date(entry.savedAt);
-  const saved = auditDay.format(savedAt) === entry.effectiveDate && inline
-    ? `kl. ${clockTime.format(savedAt)}`
-    : auditTime.format(savedAt);
-  const lines = <>
-    <p className={inline ? "text-muted-foreground" : "mt-2"}>
-      Registrerad <time dateTime={entry.savedAt}>{saved}</time>
-      {!inline && entry.savedBy && ` av ${entry.savedBy}`}
-    </p>
-    {entry.status === "void" && entry.voidedAt && <div className="mt-2 border-l-2 border-border pl-3">
-      <p>Makulerad <time dateTime={entry.voidedAt}>{auditTime.format(new Date(entry.voidedAt))}</time>
-        {entry.voidedBy && ` av ${entry.voidedBy}`}</p>
-      <p className="break-words">{entry.voidReason}</p>
-    </div>}
-  </>;
+  const saved = auditDay.format(savedAt) === entry.effectiveDate && inline ? `kl. ${clockTime.format(savedAt)}` : auditTime.format(savedAt);
+  const lines = (
+    <>
+      <p className={inline ? "text-muted-foreground" : "mt-2"}>
+        Registrerad <time dateTime={entry.savedAt}>{saved}</time>
+        {!inline && entry.savedBy && ` av ${entry.savedBy}`}
+      </p>
+      {entry.status === "void" && entry.voidedAt && (
+        <div className="mt-2 border-l-2 border-border pl-3">
+          <p>
+            Makulerad <time dateTime={entry.voidedAt}>{auditTime.format(new Date(entry.voidedAt))}</time>
+            {entry.voidedBy && ` av ${entry.voidedBy}`}
+          </p>
+          <p className="break-words">{entry.voidReason}</p>
+        </div>
+      )}
+    </>
+  );
   if (inline) return lines;
-  return <details className="mt-1 text-sm">
-    <summary className="cursor-pointer text-muted-foreground">{entry.status === "void" ? "Makulerad" : "Postuppgifter"}</summary>
-    {lines}
-  </details>;
+  return (
+    <details className="mt-1 text-sm">
+      <summary className="cursor-pointer text-muted-foreground">{entry.status === "void" ? "Makulerad" : "Postuppgifter"}</summary>
+      {lines}
+    </details>
+  );
 }
 
 function VoidPriceForm({ entry, onVoided, onCancel }: { entry: PriceEntry; onVoided: () => Promise<void>; onCancel: () => void }) {
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
   const makeVoid = useMutation({ mutationFn: () => voidRecord(entry.id, { reason }), onSuccess: onVoided });
-  return <Form className="mt-3 grid gap-3 rounded-md border border-border/60 bg-background p-3" submit={() => {
-    if (!reason.trim()) return setMissing(true);
-    makeVoid.mutate();
-  }}>
-    <fieldset disabled={makeVoid.isPending} className="grid gap-3">
-      <label className="grid gap-1.5 text-sm font-medium">
-        Anledning till makuleringen
-        <Textarea value={reason} maxLength={maxReasonLength} rows={2} aria-required aria-invalid={missing || undefined}
-          onChange={(event) => { setReason(event.target.value); setMissing(false); }} />
-      </label>
-      {missing && <p role="alert" className="text-sm text-destructive">Ange varför priset makuleras.</p>}
-      {makeVoid.error && <Alert variant="destructive"><AlertTitle>{makeVoid.error.message}</AlertTitle></Alert>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" variant="destructive">{makeVoid.isPending ? "Makulerar…" : "Makulera pris"}</Button>
-        <Button type="button" size="sm" variant="outline" onClick={onCancel}>Avbryt</Button>
-      </div>
-    </fieldset>
-  </Form>;
+  return (
+    <Form
+      className="mt-3 grid gap-3 rounded-md border border-border/60 bg-background p-3"
+      submit={() => {
+        if (!reason.trim()) return setMissing(true);
+        makeVoid.mutate();
+      }}
+    >
+      <fieldset disabled={makeVoid.isPending} className="grid gap-3">
+        <label className="grid gap-1.5 text-sm font-medium">
+          Anledning till makuleringen
+          <Textarea
+            value={reason}
+            maxLength={maxReasonLength}
+            rows={2}
+            aria-required
+            aria-invalid={missing || undefined}
+            onChange={(event) => {
+              setReason(event.target.value);
+              setMissing(false);
+            }}
+          />
+        </label>
+        {missing && (
+          <p role="alert" className="text-sm text-destructive">
+            Ange varför priset makuleras.
+          </p>
+        )}
+        {makeVoid.error && (
+          <Alert variant="destructive">
+            <AlertTitle>{makeVoid.error.message}</AlertTitle>
+          </Alert>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" size="sm" variant="destructive">
+            {makeVoid.isPending ? "Makulerar…" : "Makulera pris"}
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={onCancel}>
+            Avbryt
+          </Button>
+        </div>
+      </fieldset>
+    </Form>
+  );
 }
 
-function PriceForm({ path, today, label, onSave, onCancel }: {
+function PriceForm({
+  path,
+  today,
+  label,
+  onSave,
+  onCancel,
+}: {
   path: string;
   today: string;
   label?: string;
@@ -183,8 +248,8 @@ function PriceForm({ path, today, label, onSave, onCancel }: {
 }) {
   const defaultValues = { amount: "", effectiveDate: today };
   const save = useMutation({
-    mutationFn: (data: typeof defaultValues) => submitInventoryOperation("price" + path, readPriceFields(data),
-      (request) => catalogueRequest(path, request)),
+    mutationFn: (data: typeof defaultValues) =>
+      submitInventoryOperation("price" + path, readPriceFields(data), (request) => saveCatalogueProduct(path, request)),
     onSuccess: onSave,
   });
 
@@ -194,14 +259,24 @@ function PriceForm({ path, today, label, onSave, onCancel }: {
     <Form className="mt-3 grid gap-3 rounded-md border border-border/60 bg-background p-3" submit={() => form.handleSubmit()}>
       <h4 className="font-semibold">Prisändring</h4>
       <form.Field name="amount" validators={{ onSubmit: ({ value }) => sellingPriceError(value) }}>
-        {(amount) => <form.Field name="effectiveDate">
-          {(date) => <PriceFields amount={amount} date={date} defaultDate={defaultValues.effectiveDate} label={label} />}
-        </form.Field>}
+        {(amount) => (
+          <form.Field name="effectiveDate">
+            {(date) => <PriceFields amount={amount} date={date} defaultDate={defaultValues.effectiveDate} label={label} />}
+          </form.Field>
+        )}
       </form.Field>
-      {save.error && <Alert variant="destructive"><AlertTitle>{save.error.message}</AlertTitle></Alert>}
+      {save.error && (
+        <Alert variant="destructive">
+          <AlertTitle>{save.error.message}</AlertTitle>
+        </Alert>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={save.isPending}>Spara pris</Button>
-        <Button type="button" size="sm" variant="outline" onClick={onCancel} disabled={save.isPending}>Avbryt</Button>
+        <Button type="submit" size="sm" disabled={save.isPending}>
+          Spara pris
+        </Button>
+        <Button type="button" size="sm" variant="outline" onClick={onCancel} disabled={save.isPending}>
+          Avbryt
+        </Button>
       </div>
     </Form>
   );

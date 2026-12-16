@@ -72,7 +72,8 @@ integrationTest("removes an unused product from stock workflows and releases its
   const expectedStock = await (await app.request("/api/stock-counts/expected")).json();
   expect(expectedStock.some((product: { id: string }) => product.id === id)).toBe(false);
   const staleCount = await app.request("/api/stock-counts", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ partial: true, items: [{ productId: id, quantity: 1 }] }),
   });
   expect(staleCount.status).toBe(400);
@@ -85,13 +86,15 @@ integrationTest("blocks removal even after the product's only stock count has be
   expect(created.status).toBe(201);
   const { id } = await created.json();
   const count = await app.request("/api/stock-counts", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ partial: true, items: [{ productId: id, quantity: 1 }] }),
   });
   expect(count.status).toBe(201);
   const saved = await count.json();
   const voided = await app.request(`/api/records/${saved.id}/void`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ reason: "Fel dryck" }),
   });
   expect(voided.status).toBe(200);
@@ -117,9 +120,12 @@ integrationTest("shares tags across products and preserves them when assignments
   const matches = catalogueTags.filter((name) => name.toLowerCase() === tag.toLowerCase());
   expect(matches).toHaveLength(1);
   const lookup = async () => (await request("?q=" + suffix)).json();
-  expect(await lookup()).toMatchObject({ products: [
-    { id: firstId, tags: matches }, { id: secondId, tags: matches },
-  ] });
+  expect(await lookup()).toMatchObject({
+    products: [
+      { id: firstId, tags: matches },
+      { id: secondId, tags: matches },
+    ],
+  });
 
   expect((await request("/" + firstId, "PUT", first)).status).toBe(200);
   expect((await lookup()).products[0].tags).toEqual(matches);
@@ -190,7 +196,9 @@ integrationTest("finds visible fridge drinks by exact barcode without exposing c
 integrationTest("validates product kind, shelf and barcode type", async () => {
   const name = "Test liquor " + crypto.randomUUID();
   const liquor = { ...sample, name, kind: "liquor", container: null, volumeMl: 700, alcoholByVolume: 40, barcodes: [] };
-  expect((await request("", "POST", liquor)).status).toBe(400);
+  const invalidShelf = await request("", "POST", liquor);
+  expect(invalidShelf.status).toBe(400);
+  expect((await invalidShelf.json()).error).toContain("hyllplan");
   expect((await request("", "POST", { ...liquor, shelf: null, barcodes: [123] })).status).toBe(400);
   expect((await request("", "POST", { ...liquor, shelf: null, barcodes: ["0001\n0002"] })).status).toBe(400);
   const registered = await request("", "POST", { ...liquor, shelf: null, initialPrice: undefined });
@@ -198,7 +206,18 @@ integrationTest("validates product kind, shelf and barcode type", async () => {
   const { id } = await registered.json();
   expect(await (await request(`/${id}/prices`)).json()).toEqual([]);
   expect(await (await request("?q=" + encodeURIComponent(name))).json()).toMatchObject({
-    products: [{ name, kind: "liquor", shelf: null, container: null, volumeMl: 700, alcoholByVolume: 40, currentPriceMinor: 2000, hasCurrentSellingPrice: false }],
+    products: [
+      {
+        name,
+        kind: "liquor",
+        shelf: null,
+        container: null,
+        volumeMl: 700,
+        alcoholByVolume: 40,
+        currentPriceMinor: 2000,
+        hasCurrentSellingPrice: false,
+      },
+    ],
   });
   const search = "?q=" + encodeURIComponent(name);
   expect((await request(`/${id}/prices`, "POST", { effectiveDate: "2099-01-01", amountMinor: 3000 })).status).toBe(201);
@@ -214,8 +233,9 @@ integrationTest("validates product kind, shelf and barcode type", async () => {
 
 integrationTest("protects the Alcohol-free shelf and updates drink measurements", async () => {
   await expect(client!`insert into klokkylen.products (name, kind, shelf, container)
-    values ('Legacy unknown ABV', 'unit', 'alcohol-free', 'can')`)
-    .rejects.toMatchObject({ constraint_name: "products_alcohol_free_explicit_zero_abv" });
+    values ('Legacy unknown ABV', 'unit', 'alcohol-free', 'can')`).rejects.toMatchObject({
+    constraint_name: "products_alcohol_free_explicit_zero_abv",
+  });
   const name = "Sparkling water " + crypto.randomUUID();
   const product = { ...sample, name, shelf: "alcohol-free", volumeMl: 330, barcodes: [] };
   expect((await request("", "POST", { ...product, alcoholByVolume: 4.5 })).status).toBe(400);
@@ -225,9 +245,16 @@ integrationTest("protects the Alcohol-free shelf and updates drink measurements"
   expect(created.status).toBe(201);
   const { id } = await created.json();
   expect((await request("/" + id, "PUT", { ...product, alcoholByVolume: 0.5 })).status).toBe(400);
-  expect((await request("/" + id, "PUT", {
-    ...product, shelf: "other", alcoholByVolume: 1.25, volumeMl: 335,
-  })).status).toBe(200);
+  expect(
+    (
+      await request("/" + id, "PUT", {
+        ...product,
+        shelf: "other",
+        alcoholByVolume: 1.25,
+        volumeMl: 335,
+      })
+    ).status,
+  ).toBe(200);
   expect(await (await request("?q=" + encodeURIComponent(name))).json()).toMatchObject({
     products: [{ id, shelf: "other", volumeMl: 335, alcoholByVolume: 1.25 }],
   });
@@ -240,7 +267,13 @@ integrationTest("projects active shelf drinks and current prices for the fridge"
   expect(cider.status).toBe(201);
   const { id } = await cider.json();
   const liquor = await request("", "POST", {
-    ...sample, name: "Liquor " + suffix, kind: "liquor", shelf: null, volumeMl: 700, barcodes: [], tags: ["Ekfat"],
+    ...sample,
+    name: "Liquor " + suffix,
+    kind: "liquor",
+    shelf: null,
+    volumeMl: 700,
+    barcodes: [],
+    tags: ["Ekfat"],
   });
   expect(liquor.status).toBe(201);
   const liquorId = (await liquor.json()).id;
@@ -249,9 +282,21 @@ integrationTest("projects active shelf drinks and current prices for the fridge"
   expect(fridgeResponse.headers.get("Cache-Control")).toBe("no-store");
   const fridge = await fridgeResponse.json();
   expect(fridge.find((drink: { id: string }) => drink.id === id)).toEqual({
-    id, name, shelf: "cider-seltzer", container: "can", volumeMl: 330, alcoholByVolume: null, imageUrl: null,
-    currentPriceMinor: 4500, availability: "Sold out", tags: ["Torr"], description: null, productUrl: null,
-    heartCount: 0, hearted: false, reportedEmpty: false,
+    id,
+    name,
+    shelf: "cider-seltzer",
+    container: "can",
+    volumeMl: 330,
+    alcoholByVolume: null,
+    imageUrl: null,
+    currentPriceMinor: 4500,
+    availability: "Sold out",
+    tags: ["Torr"],
+    description: null,
+    productUrl: null,
+    heartCount: 0,
+    hearted: false,
+    reportedEmpty: false,
   });
   expect(fridge.some((drink: { id: string }) => drink.id === liquorId)).toBe(false);
   const liquorProducts = await (await app.request("/api/liquor")).json();
@@ -264,7 +309,8 @@ integrationTest("projects active shelf drinks and current prices for the fridge"
 integrationTest("sets, replaces and clears the image URL shown in the catalogue and fridge", async () => {
   const name = "Linked image " + crypto.randomUUID();
   const product = { ...sample, name, barcodes: [] };
-  const imageUrl = "https://assets.icanet.se/images/cs_srgb,c_lpad,q_auto,f_auto,w_350,h_350,dpr_2/v1792663848/havb2fvvob0pgcyogipm/lask-cola-zero-cherry-33cl-coca-cola-2975822";
+  const imageUrl =
+    "https://assets.icanet.se/images/cs_srgb,c_lpad,q_auto,f_auto,w_350,h_350,dpr_2/v1792663848/havb2fvvob0pgcyogipm/lask-cola-zero-cherry-33cl-coca-cola-2975822";
   const cdnImage = "https://product-cdn.systembolaget.se/productimages/65773391/65773391_400.webp";
   const replacement = `https://www.systembolaget.se/_next/image/?url=${encodeURIComponent(cdnImage)}&w=768&q=75`;
   const created = await request("", "POST", { ...product, imageUrl });
@@ -310,16 +356,24 @@ integrationTest("applies the latest saved price by Oslo date, and a voided price
   future.setUTCDate(future.getUTCDate() + 1);
   const effectiveDate = future.toISOString().slice(0, 10);
   const save = (body: unknown, key?: string) => request(prices, "POST", body, key);
-  const voidPrice = (recordId: string, reason: string) => app.request(`/api/records/${recordId}/void`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason }),
-  });
+  const voidPrice = (recordId: string, reason: string) =>
+    app.request(`/api/records/${recordId}/void`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
   const currentPrice = async () => (await (await request(search)).json()).products[0].currentPriceMinor;
 
   expect((await save({ amountMinor: 5500, effectiveDate })).status).toBe(201);
   expect((await save({ amountMinor: 4000, effectiveDate: "2025-12-01" })).status).toBe(201);
   expect(await currentPrice()).toBe(4500);
-  for (const bad of [{ amountMinor: -1, effectiveDate: today }, { amountMinor: 1.5, effectiveDate: today },
-    { amountMinor: 100, effectiveDate: "2026-02-30" }, { amountMinor: 100 }, {}]) {
+  for (const bad of [
+    { amountMinor: -1, effectiveDate: today },
+    { amountMinor: 1.5, effectiveDate: today },
+    { amountMinor: 100, effectiveDate: "2026-02-30" },
+    { amountMinor: 100 },
+    {},
+  ]) {
     expect((await save(bad)).status).toBe(400);
   }
 
@@ -349,7 +403,17 @@ integrationTest("applies the latest saved price by Oslo date, and a voided price
 
 integrationTest("gives liquor a shot size that defaults to 40 ml and is editable", async () => {
   const name = "Shot size " + crypto.randomUUID();
-  const liquor = { ...sample, name, kind: "liquor", shelf: null, container: null, volumeMl: 700, alcoholByVolume: 40, barcodes: [], initialPrice: { amountMinor: 3500, effectiveDate: "2025-01-01" } };
+  const liquor = {
+    ...sample,
+    name,
+    kind: "liquor",
+    shelf: null,
+    container: null,
+    volumeMl: 700,
+    alcoholByVolume: 40,
+    barcodes: [],
+    initialPrice: { amountMinor: 3500, effectiveDate: "2025-01-01" },
+  };
   const search = "?q=" + encodeURIComponent(name);
   const registered = await request("", "POST", liquor);
   expect(registered.status).toBe(201);
@@ -413,9 +477,7 @@ integrationTest("concurrent registration retries reuse the product and its initi
 integrationTest("catalogue and fridge read the applicable Oslo price using PostgreSQL time", async () => {
   const name = "Clock-safe price " + crypto.randomUUID();
   const { today } = await (await request()).json();
-  const response = await request("", "POST", { ...sample, name, barcodes: [],
-    initialPrice: { effectiveDate: today, amountMinor: 2300 },
-  });
+  const response = await request("", "POST", { ...sample, name, barcodes: [], initialPrice: { effectiveDate: today, amountMinor: 2300 } });
   expect(response.status).toBe(201);
   const { id } = await response.json();
 
@@ -443,4 +505,37 @@ integrationTest("requires a purchase price, a bottle volume for liquor, and a pa
   // An edit that leaves the price out keeps the saved one.
   const { initialPrice: __, ...edit } = withoutPrice;
   expect((await request(`/${id}`, "PUT", { ...edit, name, barcodes: [] })).status).toBe(200);
+});
+
+integrationTest("records the saved field values and keeps older catalogue changes readable", async () => {
+  const suffix = crypto.randomUUID();
+  const product = { ...sample, name: "Audit drink " + suffix, barcodes: [suffix], minLevel: 2, parLevel: 6, tags: ["Torr"] };
+  const created = await request("", "POST", product);
+  expect(created.status).toBe(201);
+  const { id } = await created.json();
+
+  await client!`
+    insert into klokkylen.catalogue_changes (product_id, action, actor_name)
+    values (${id}, 'edit', 'Tidigare administratör')
+  `;
+  const updated = { ...product, purchasePriceMinor: 1200, parLevel: 8, barcodes: [suffix + "-new"], tags: ["Ny tagg"] };
+  expect((await request("/" + id, "PUT", updated)).status).toBe(200);
+  expect((await request("/" + id, "PUT", updated)).status).toBe(200);
+  expect((await request("/" + id + "/status", "PATCH", { active: false })).status).toBe(200);
+  const changes = await (await request("/" + id + "/changes")).json();
+  expect(changes).toHaveLength(4);
+  expect(changes).toEqual([
+    expect.objectContaining({ action: "deactivate", fields: { active: { before: true, after: false } } }),
+    expect.objectContaining({
+      action: "edit",
+      fields: {
+        purchasePriceMinor: { before: 1000, after: 1200 },
+        parLevel: { before: 6, after: 8 },
+        barcodes: { before: [suffix], after: [suffix + "-new"] },
+        tags: { before: ["Torr"], after: ["Ny tagg"] },
+      },
+    }),
+    expect.objectContaining({ action: "edit", fields: null, recordedBy: "Tidigare administratör" }),
+    expect.objectContaining({ action: "register", fields: expect.objectContaining({ name: { before: null, after: product.name } }) }),
+  ]);
 });

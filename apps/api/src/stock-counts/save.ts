@@ -1,5 +1,5 @@
-import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { StockCountInput } from "@klokkylen/contracts/stock-count-wire";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { listedProduct } from "../catalogue/queries";
 import { products, stockCountRecords } from "../db/schema";
 import { ConflictError, RequestError } from "../http-input";
@@ -20,11 +20,11 @@ export class ZeroCheckRequired extends ConflictError<"ZERO_CHECK_REQUIRED"> {
  * so drinks it left out still show the balance just before it.
  */
 async function requireZeroCheck(tx: InventoryTransaction, effectiveAt: Date, counted: string[]) {
-  const [missing] = await tx.select({ id: products.id }).from(products)
+  const [missing] = await tx
+    .select({ id: products.id })
+    .from(products)
     .crossJoinLateral(sql`(${lastMovementAsOf(products.id, sql`${effectiveAt.toISOString()}::timestamptz`)}) expected`)
-    .where(and(
-      eq(products.kind, "unit"), notInArray(products.id, counted), sql`(${products.active} or expected.balance_after > 0)`,
-    ))
+    .where(and(eq(products.kind, "unit"), notInArray(products.id, counted), sql`(${products.active} or expected.balance_after > 0)`))
     .limit(1);
   if (missing) throw new ZeroCheckRequired("Confirm zero or enter a quantity for every drink in the Zero check.");
 }
@@ -36,12 +36,17 @@ async function requireZeroCheck(tx: InventoryTransaction, effectiveAt: Date, cou
  * resolves one. Returns the record ID.
  */
 export async function saveStockCount(
-  tx: InventoryTransaction, input: StockCountInput, accountId: string | null, { resolvesReport = false } = {},
+  tx: InventoryTransaction,
+  input: StockCountInput,
+  accountId: string | null,
+  { resolvesReport = false } = {},
 ) {
   const times = await recordTimes(tx, input);
   const productIds = input.items.map(({ productId }) => productId);
-  const registered = await tx.select({ id: products.id, kind: products.kind, purchasePriceMinor: products.defaultPurchasePriceMinor })
-    .from(products).where(and(listedProduct, inArray(products.id, productIds)));
+  const registered = await tx
+    .select({ id: products.id, kind: products.kind, purchasePriceMinor: products.defaultPurchasePriceMinor })
+    .from(products)
+    .where(and(listedProduct, inArray(products.id, productIds)));
   if (registered.length !== productIds.length || registered.some(({ kind }) => kind !== "unit")) {
     throw new RequestError("Stock counts only accept registered drinks sold by the can or bottle.");
   }
@@ -62,9 +67,24 @@ export async function saveStockCount(
   }
 
   if (input.foundBottles?.length) {
-    const found = await tx.select({
-      id: products.id, name: products.name, volumeMl: products.volumeMl, costMinor: products.defaultPurchasePriceMinor,
-    }).from(products).where(and(listedProduct, eq(products.kind, "liquor"), inArray(products.id, input.foundBottles.map(({ productId }) => productId))));
+    const found = await tx
+      .select({
+        id: products.id,
+        name: products.name,
+        volumeMl: products.volumeMl,
+        costMinor: products.defaultPurchasePriceMinor,
+      })
+      .from(products)
+      .where(
+        and(
+          listedProduct,
+          eq(products.kind, "liquor"),
+          inArray(
+            products.id,
+            input.foundBottles.map(({ productId }) => productId),
+          ),
+        ),
+      );
     const byId = new Map(found.map((product) => [product.id, product]));
     for (const { productId, remainingMl } of input.foundBottles) {
       const product = byId.get(productId);
@@ -76,24 +96,33 @@ export async function saveStockCount(
         throw new RequestError(`Ange inköpspris för ${product.name} i produktkatalogen innan du räknar in en hittad flaska.`);
       }
       bottleLines.push({
-        productId, note: null, bottles: { count: 1, volumeMl: product.volumeMl, costMinor: product.costMinor, countedMl: remainingMl },
+        productId,
+        note: null,
+        bottles: { count: 1, volumeMl: product.volumeMl, costMinor: product.costMinor, countedMl: remainingMl },
       });
     }
   }
 
-  const posted = await post(tx, {
-    kind: "stock-count",
-    effectiveAt: input.effectiveAt,
-    backdatingReason: input.backdatingReason,
-    note: input.note,
-    accountId,
-    lines: [
-      ...input.items.map(({ productId, quantity, note, openingUnitCostMinor }) => ({
-        productId, quantity, note, unitCostMinor: openingUnitCostMinor ?? purchasePrices.get(productId) ?? null,
-      })),
-      ...bottleLines,
-    ],
-  }, times);
+  const posted = await post(
+    tx,
+    {
+      kind: "stock-count",
+      effectiveAt: input.effectiveAt,
+      backdatingReason: input.backdatingReason,
+      note: input.note,
+      accountId,
+      lines: [
+        ...input.items.map(({ productId, quantity, note, openingUnitCostMinor }) => ({
+          productId,
+          quantity,
+          note,
+          unitCostMinor: openingUnitCostMinor ?? purchasePrices.get(productId) ?? null,
+        })),
+        ...bottleLines,
+      ],
+    },
+    times,
+  );
   if (!input.partial) {
     await requireZeroCheck(tx, posted.effectiveAt, productIds);
     if (uncountedBottles) {

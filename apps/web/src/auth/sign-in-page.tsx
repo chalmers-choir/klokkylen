@@ -14,9 +14,10 @@ export function SignInPage() {
   const hubFailed = search.get("hub") === "failed";
   const signedOut = search.get("hub") === "signed-out";
   const requested = URL.parse(search.get("returnTo") ?? (hubFailed || signedOut ? "/" : location.href), window.location.origin);
-  const returnTo = requested?.origin === window.location.origin && !requested.pathname.startsWith("//")
-    ? requested.pathname + requested.search + requested.hash
-    : "/";
+  const returnTo =
+    requested?.origin === window.location.origin && !requested.pathname.startsWith("//")
+      ? requested.pathname + requested.search + requested.hash
+      : "/";
   const hubHref = hubSignInHref(returnTo);
   const local = useMutation({
     mutationFn: signInLocally,
@@ -46,20 +47,34 @@ export function SignInPage() {
   return (
     <Card className="mx-auto max-w-md">
       <CardHeader>
-        <CardTitle><h1 className="flex items-center gap-3">
-          <img src="/icon-192.png?v=2" width={44} height={44} alt="" className="size-11 shrink-0" />
-          Klokkylen
-        </h1></CardTitle>
+        <CardTitle>
+          <h1 className="flex items-center gap-3">
+            <img src="/icon-192.png?v=2" width={44} height={44} alt="" className="size-11 shrink-0" />
+            Klokkylen
+          </h1>
+        </CardTitle>
         <CardDescription>Logga in med ditt CSK Hub-konto för att se vad som finns i kylen.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
         {hubFailed && (
-          <Alert variant="destructive"><AlertTitle>Inloggningen med CSK Hub misslyckades. Försök igen.</AlertTitle></Alert>
+          <Alert variant="destructive">
+            <AlertTitle>Inloggningen med CSK Hub misslyckades. Försök igen.</AlertTitle>
+          </Alert>
         )}
-        {methods.isError && <Alert variant="destructive"><AlertTitle>{methods.error.message}</AlertTitle></Alert>}
-        {local.isError && <Alert variant="destructive"><AlertTitle>{local.error.message}</AlertTitle></Alert>}
+        {methods.isError && (
+          <Alert variant="destructive">
+            <AlertTitle>{methods.error.message}</AlertTitle>
+          </Alert>
+        )}
+        {local.isError && (
+          <Alert variant="destructive">
+            <AlertTitle>{local.error.message}</AlertTitle>
+          </Alert>
+        )}
         {methods.data?.hub && (
-          <Button nativeButton={false} render={<a href={hubHref} />}>Logga in med CSK Hub</Button>
+          <Button nativeButton={false} render={<a href={hubHref} />}>
+            Logga in med CSK Hub
+          </Button>
         )}
         {methods.data?.local && (
           <div role="group" aria-label="Lokal inloggning" className="grid gap-2 sm:grid-cols-2">

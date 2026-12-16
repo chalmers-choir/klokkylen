@@ -7,7 +7,12 @@ import { preparePageQuery } from "~/shared/page-query";
 
 export const Route = createFileRoute("/admin/records")({
   validateSearch: readStockRecordsSearch,
-  loaderDeps: ({ search }) => ({ record: search.record, liquorBarcode: search.liquorBarcode, draft: search.draft, filters: filtersOf(search) }),
+  loaderDeps: ({ search }) => ({
+    record: search.record,
+    liquorBarcode: search.liquorBarcode,
+    draft: search.draft,
+    filters: filtersOf(search),
+  }),
   loader: async ({ cause, context: { queryClient, session }, deps: { liquorBarcode, draft, filters } }) => {
     if (!session?.admin || cause === "stay") return;
     await Promise.all([

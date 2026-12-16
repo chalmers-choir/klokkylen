@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
-import postgres from "postgres";
 import type { WishGroup } from "@klokkylen/contracts/wishes";
+import postgres from "postgres";
 import { memberTestApp } from "../auth/member-test-app";
 
 const url = process.env.CATALOGUE_TEST_DATABASE_URL;
@@ -19,7 +19,7 @@ test.skipIf(!client)("groups Systembolaget links by product, counts each member 
   async function read() {
     const response = await admin.request("/wishes");
     expect(response.status).toBe(200);
-    return (await response.json() as WishGroup[]).filter((group) => group.productNumber === productNumber);
+    return ((await response.json()) as WishGroup[]).filter((group) => group.productNumber === productNumber);
   }
 
   expect((await app.request("/api/wishes/submit", { method: "POST" })).status).toBe(401);

@@ -1,24 +1,8 @@
-import type { ProductDetails } from "./catalogue";
+import type { InferOutput } from "valibot";
+import type { belowMinimumDrinkSchema, wishGroupSchema, shoppingListSchema } from "./public-wire";
 
-export type BelowMinimumDrink = {
-  productId: string;
-  name: string;
-  kind: ProductDetails["kind"];
-  balance: number;
-  minLevel: number;
-  parLevel: number | null;
-  /** Par level minus balance, or null when the drink has no par level. */
-  suggestedQuantity: number | null;
-};
+export type BelowMinimumDrink = InferOutput<typeof belowMinimumDrinkSchema>;
 
-export type WishedProduct = {
-  id: string;
-  productNumber: string;
-  productUrl: string;
-  memberCount: number;
-};
+export type WishedProduct = InferOutput<typeof wishGroupSchema>;
 
-export type ShoppingList = {
-  belowMinimum: BelowMinimumDrink[];
-  wishes: WishedProduct[];
-};
+export type ShoppingList = InferOutput<typeof shoppingListSchema>;

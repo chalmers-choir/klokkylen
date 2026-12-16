@@ -7,5 +7,8 @@ test("record log rejects malformed server responses", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
     await expect(client.fetchInfiniteQuery(recordsQuery({}))).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
-  } finally { client.clear(); fetch.mockRestore(); }
+  } finally {
+    client.clear();
+    fetch.mockRestore();
+  }
 });

@@ -1,6 +1,6 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { isWriteOff, isWriteOffList } from "@klokkylen/contracts/write-off-wire";
 import { writeOffPaths, type SaveWriteOffBody, type WriteOffErrorCode, type WriteOffKind } from "@klokkylen/contracts/write-offs";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { ApiError, apiRequest } from "~/shared/api";
 import { submitInventoryOperation } from "~/shared/inventory-operation";
 import { listPagePath, listPaging, pageQueryRefresh } from "~/shared/page-query";
@@ -43,7 +43,8 @@ async function validatedWriteOff<T>(path: string, check: (value: unknown) => val
 /** One kind's write-offs, newest first, a page at a time. */
 export function writeOffsQuery(kind: WriteOffKind) {
   return infiniteQueryOptions({
-    ...pageQueryRefresh, ...listPaging,
+    ...pageQueryRefresh,
+    ...listPaging,
     queryKey: ["write-offs", kind],
     queryFn: ({ signal, pageParam }) => validatedWriteOff(listPagePath(writeOffPaths[kind], pageParam), isWriteOffList, { signal }),
   });
@@ -52,9 +53,8 @@ export function writeOffsQuery(kind: WriteOffKind) {
 export function writeOffQuery(kind: WriteOffKind, id: string) {
   return queryOptions({
     queryKey: [...writeOffsQuery(kind).queryKey, id],
-    queryFn: ({ signal }) => validatedWriteOff(
-      writeOffPaths[kind] + writeOffPaths.detail.replace(":id", encodeURIComponent(id)), isWriteOff, { signal },
-    ),
+    queryFn: ({ signal }) =>
+      validatedWriteOff(writeOffPaths[kind] + writeOffPaths.detail.replace(":id", encodeURIComponent(id)), isWriteOff, { signal }),
     staleTime: pageQueryRefresh.staleTime,
   });
 }

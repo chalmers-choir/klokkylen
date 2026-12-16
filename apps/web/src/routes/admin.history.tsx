@@ -3,5 +3,7 @@ import { readInventorySearch } from "~/inventory/search";
 
 export const Route = createFileRoute("/admin/history")({
   validateSearch: readInventorySearch,
-  beforeLoad: ({ search }) => { throw redirect({ to: "/admin/inventory", search, replace: true }); },
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: "/admin/inventory", search, replace: true });
+  },
 });

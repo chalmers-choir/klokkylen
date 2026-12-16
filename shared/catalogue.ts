@@ -1,3 +1,15 @@
+import type { InferOutput } from "valibot";
+import type {
+  productDetailsSchema,
+  productSchema,
+  catalogueChangeValueSchema,
+  catalogueChangeFieldsSchema,
+  catalogueChangeSchema,
+  productListSchema,
+  fridgeDrinkSchema,
+  barcodeSuggestionSchema,
+} from "./catalogue-wire";
+import type { priceSchema, priceEntrySchema } from "./price-wire";
 export const productKinds = ["unit", "liquor"] as const;
 export const shelves = ["beer", "cider-seltzer", "alcohol-free", "other"] as const;
 export const containers = ["can", "bottle"] as const;
@@ -15,80 +27,31 @@ export function productTagKey(name: string) {
   return name.trim().normalize().toLowerCase();
 }
 
-export type ProductDetails = {
-  name: string;
-  description: string | null;
-  kind: (typeof productKinds)[number];
-  shelf: (typeof shelves)[number] | null;
-  container: (typeof containers)[number] | null;
-  volumeMl: number | null;
-  alcoholByVolume: number | null;
-  imageUrl: string | null;
-  productUrl: string | null;
-  /** Catalogue default for a future stock purchase, in SEK minor units per container excluding pant. */
-  purchasePriceMinor: number | null;
-  /** Units at or below which a unit drink is listed in Att köpa. */
-  minLevel: number | null;
-  /** Units to restock up to; Att köpa suggests par minus balance. */
-  parLevel: number | null;
-  /** Millilitres in one shot of a liquor product, which has a price per shot. Null for unit drinks. */
-  pourMl: number | null;
-  barcodes: string[];
-  tags: string[];
-};
+export type ProductDetails = InferOutput<typeof productDetailsSchema>;
 
 export const openFoodFactsImagePrefix = "https://images.openfoodfacts.org/images/products/";
 
-export type Product = ProductDetails & {
-  id: string;
-  active: boolean;
-  currentPriceMinor: number | null;
-  expectedStock: number | null;
-  hasCurrentSellingPrice: boolean;
-  canRemove: boolean;
-};
+export type Product = InferOutput<typeof productSchema>;
 
-export type Price = {
-  amountMinor: number;
-  effectiveDate: string;
-};
+export type Price = InferOutput<typeof priceSchema>;
 
-export type CatalogueChange = {
-  id: string;
-  action: "register" | "edit" | "activate" | "deactivate" | "purchase-price" | "remove";
-  recordedAt: string;
-  recordedBy: string | null;
-};
+export type CatalogueField = keyof ProductDetails | "active" | "removedAt";
+export type CatalogueFieldValue = InferOutput<typeof catalogueChangeValueSchema>;
+export type CatalogueFieldsChanged = InferOutput<typeof catalogueChangeFieldsSchema>;
+
+export type CatalogueChange = InferOutput<typeof catalogueChangeSchema>;
 
 /** A saved price record: per unit for unit drinks, per shot for liquor. A voided price no longer applies. */
-export type PriceEntry = Price & {
-  /** The record ID, which the generic void takes. */
-  id: string;
-  status: "saved" | "void";
-  savedAt: string;
-  savedBy: string | null;
-  voidedAt: string | null;
-  voidedBy: string | null;
-  voidReason: string | null;
-};
+export type PriceEntry = InferOutput<typeof priceEntrySchema>;
 
-export type ProductList = { products: Product[]; today: string };
+export type ProductList = InferOutput<typeof productListSchema>;
 
 export function stockAvailability(quantity: number) {
   if (quantity >= 4) return "In stock";
   return quantity > 0 ? "Low stock" : "Sold out";
 }
 
-export type FridgeDrink = Pick<Product, "id" | "name" | "description" | "productUrl" | "currentPriceMinor" | "volumeMl" | "alcoholByVolume" | "imageUrl" | "tags"> & {
-  reportedEmpty: boolean;
-  heartCount: number;
-  hearted: boolean;
-  availability: ReturnType<typeof stockAvailability>;
-  shelf: NonNullable<Product["shelf"]>;
-  container: NonNullable<Product["container"]>;
-};
+export type FridgeDrink = InferOutput<typeof fridgeDrinkSchema>;
 
 /** Product fields suggested by Open Food Facts for a scanned barcode. Any of them may be unknown. */
-export type BarcodeSuggestion = Pick<ProductDetails, "volumeMl" | "alcoholByVolume" | "imageUrl" | "container" | "shelf"> & {
-  name: string | null;
-};
+export type BarcodeSuggestion = InferOutput<typeof barcodeSuggestionSchema>;

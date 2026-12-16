@@ -1,5 +1,5 @@
-import { mutationOptions, type QueryClient } from "@tanstack/react-query";
 import type { SaveStockCountBody } from "@klokkylen/contracts/stock-counts";
+import { mutationOptions, type QueryClient } from "@tanstack/react-query";
 import { refreshInventory } from "~/inventory/cache";
 import { voidRecord } from "~/records/api";
 import { stockPurchasesQuery } from "~/stock-purchases/api";

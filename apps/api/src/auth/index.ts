@@ -9,12 +9,12 @@ import { createSessions, localIssuer } from "./sessions";
 export function requireLocalDatabase(databaseUrl: string | undefined) {
   const target = new URL(databaseUrl ?? "invalid:");
   if (
-    !["postgres:", "postgresql:"].includes(target.protocol)
-    || !["127.0.0.1", "localhost"].includes(target.hostname)
-    || target.username !== "klokkylen"
-    || target.pathname !== "/klokkylen"
-    || target.search
-    || target.hash
+    !["postgres:", "postgresql:"].includes(target.protocol) ||
+    !["127.0.0.1", "localhost"].includes(target.hostname) ||
+    target.username !== "klokkylen" ||
+    target.pathname !== "/klokkylen" ||
+    target.search ||
+    target.hash
   ) {
     throw new Error("Local sign-in requires the local klokkylen development database");
   }
@@ -30,19 +30,24 @@ export function localSignInEnabled(env: NodeJS.ProcessEnv) {
 /** How requests are signed in: CSK Hub when its Login Client is configured, and local sign-in when enabled. */
 export function createAccess(client: ReturnType<typeof postgres> | undefined, env: NodeJS.ProcessEnv): AppOptions {
   const hub = readHubConfig(env);
-  return accessWith(client, { hub: hub && createHubSignIn(hub), localSignIn: localSignInEnabled(env) });
+  return accessWith(client, { hub: hub && createHubSignIn(hub), tokenKey: hub?.tokenKey, localSignIn: localSignInEnabled(env) });
 }
 
 export function accessWith(
   client: ReturnType<typeof postgres> | undefined,
-  { hub, localSignIn }: { hub: HubSignIn | undefined; localSignIn: boolean },
+  { hub, localSignIn, tokenKey }: { hub: HubSignIn | undefined; localSignIn: boolean; tokenKey?: Buffer },
 ): AppOptions {
   const sessions = client
     ? createSessions(drizzle({ client }), {
-      fetchUserInfo: hub?.fetchUserInfo ?? (async () => { throw new Error("CSK Hub sign-in is not configured"); }),
-      secure: hub?.secure ?? false,
-      acceptsIssuer: (issuer) => issuer === hub?.issuer || (localSignIn && issuer === localIssuer),
-    })
+        tokenKey,
+        fetchUserInfo:
+          hub?.fetchUserInfo ??
+          (async () => {
+            throw new Error("CSK Hub sign-in is not configured");
+          }),
+        secure: hub?.secure ?? false,
+        acceptsIssuer: (issuer) => issuer === hub?.issuer || (localSignIn && issuer === localIssuer),
+      })
     : undefined;
   return {
     resolveViewer: sessions?.resolveViewer ?? (async () => null),

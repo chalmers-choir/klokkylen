@@ -1,5 +1,6 @@
-import { apiRequest } from "~/shared/api";
+import type { WireSchema } from "@klokkylen/contracts/http-values";
+import { checkedRequest } from "~/shared/api";
 
-export function wishRequest<T>(path: string, init?: RequestInit) {
-  return apiRequest<T>("/wishes" + path, "Det gick inte att nå önskemålen. Försök igen.", init);
+export function wishRequest<S extends WireSchema>(schema: S, path: string, init?: RequestInit) {
+  return checkedRequest(schema, "/wishes" + path, "Det gick inte att nå önskemålen. Försök igen.", init);
 }

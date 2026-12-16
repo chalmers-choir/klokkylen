@@ -3,12 +3,19 @@ import type { MiddlewareHandler } from "hono";
 import { matchedRoutes, routePath } from "hono/route";
 
 type Signal =
-  | "database-ready" | "database-schema-missing" | "database-query-failed" | "database-unconfigured"
-  | "hub-renewal-required" | "hub-start-failed" | "hub-callback-failed" | "hub-sign-in-completed"
-  | "hub-role-recheck-failed" | "hub-role-recheck-completed";
+  | "database-ready"
+  | "database-schema-missing"
+  | "database-query-failed"
+  | "database-unconfigured"
+  | "hub-renewal-required"
+  | "hub-start-failed"
+  | "hub-callback-failed"
+  | "hub-sign-in-completed"
+  | "hub-role-recheck-failed"
+  | "hub-role-recheck-completed";
 
 type Event = { requestId: string } & (
-  { event: "request"; method: string; route: string; status: number; durationMs: number }
+  | { event: "request"; method: string; route: string; status: number; durationMs: number }
   | { event: "unexpected-error"; errorName: string; sqlState?: string }
   | { event: Signal }
 );
@@ -34,7 +41,9 @@ export function reportError(error: unknown) {
   const errorName = cause instanceof Error ? cause.constructor.name : typeof cause;
   const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
   request.observe({
-    event: "unexpected-error", requestId: request.requestId, errorName,
+    event: "unexpected-error",
+    requestId: request.requestId,
+    errorName,
     ...(typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) && { sqlState: code }),
   });
 }
@@ -47,9 +56,16 @@ export function observeRequests(observe: Observe): MiddlewareHandler {
     await observation.run({ requestId, observe }, next);
     c.header("X-Request-ID", requestId);
     observe({
-      event: "request", requestId, method: httpMethods.has(c.req.method) ? c.req.method : "OTHER",
+      event: "request",
+      requestId,
+      method: httpMethods.has(c.req.method) ? c.req.method : "OTHER",
       // Registered route patterns contain no request parameters, search strings or credentials.
-      route: matchedRoutes(c).filter(({ path }) => !path.endsWith("*")).at(-1)?.path ?? routePath(c, -1) ?? "unmatched",
+      route:
+        matchedRoutes(c)
+          .filter(({ path }) => !path.endsWith("*"))
+          .at(-1)?.path ??
+        routePath(c, -1) ??
+        "unmatched",
       status: c.res.status,
       durationMs: Math.round(performance.now() - start),
     });

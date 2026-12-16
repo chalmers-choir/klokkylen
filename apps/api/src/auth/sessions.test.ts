@@ -16,6 +16,7 @@ function setup(userInfo: (accessToken: string, subject: string) => Promise<Recor
   let now = new Date("2026-12-07T12:00:00Z");
   const calls: string[] = [];
   const sessions = createSessions(drizzle({ client: client! }), {
+    tokenKey: Buffer.alloc(32, 1),
     now: () => now,
     fetchUserInfo: async (accessToken, subject) => {
       calls.push(accessToken);
@@ -25,15 +26,18 @@ function setup(userInfo: (accessToken: string, subject: string) => Promise<Recor
   return {
     sessions,
     calls,
-    advance: (ms: number) => { now = new Date(now.getTime() + ms); },
-    signIn: (admin: boolean, hubTokenLifetimeMs = 60 * minute) => sessions.issue({
-      issuer: "https://hub.test",
-      subject: crypto.randomUUID(),
-      displayName: "Sexmästare",
-      hubAccessToken: "hub-token-" + crypto.randomUUID(),
-      hubTokenExpiresAt: new Date(now.getTime() + hubTokenLifetimeMs),
-      admin,
-    }),
+    advance: (ms: number) => {
+      now = new Date(now.getTime() + ms);
+    },
+    signIn: (admin: boolean, hubTokenLifetimeMs = 60 * minute) =>
+      sessions.issue({
+        issuer: "https://hub.test",
+        subject: crypto.randomUUID(),
+        displayName: "Sexmästare",
+        hubAccessToken: "hub-token-" + crypto.randomUUID(),
+        hubTokenExpiresAt: new Date(now.getTime() + hubTokenLifetimeMs),
+        admin,
+      }),
   };
 }
 
@@ -78,13 +82,13 @@ integrationTest("denies admin work when a due check fails, and retries on the ne
 integrationTest("concurrent requests share a due role check and observe the downgrade", async () => {
   const entered = Promise.withResolvers<void>();
   const claims = Promise.withResolvers<Record<string, unknown>>();
-  const t = setup(() => { entered.resolve(); return claims.promise; });
+  const t = setup(() => {
+    entered.resolve();
+    return claims.promise;
+  });
   const { token } = await t.signIn(true);
   t.advance(6 * minute);
-  const [first, second] = await Promise.all([
-    t.sessions.resolveViewer(headers(token)),
-    t.sessions.resolveViewer(headers(token)),
-  ]);
+  const [first, second] = await Promise.all([t.sessions.resolveViewer(headers(token)), t.sessions.resolveViewer(headers(token))]);
 
   const checks = Promise.all([first!.adminAccess(), second!.adminAccess()]);
   await entered.promise;
@@ -96,7 +100,10 @@ integrationTest("concurrent requests share a due role check and observe the down
 integrationTest("a late result cannot overwrite a newer role check from another process", async () => {
   const entered = Promise.withResolvers<void>();
   const claims = Promise.withResolvers<Record<string, unknown>>();
-  const earlier = setup(() => { entered.resolve(); return claims.promise; });
+  const earlier = setup(() => {
+    entered.resolve();
+    return claims.promise;
+  });
   const later = setup(async () => ({}));
   const { token } = await earlier.signIn(true);
   earlier.advance(6 * minute);
@@ -116,7 +123,10 @@ integrationTest("a late result cannot overwrite a newer role check from another 
 integrationTest("sign-out during a due role check prevents the stale grant", async () => {
   const entered = Promise.withResolvers<void>();
   const claims = Promise.withResolvers<Record<string, unknown>>();
-  const t = setup(() => { entered.resolve(); return claims.promise; });
+  const t = setup(() => {
+    entered.resolve();
+    return claims.promise;
+  });
   const { token } = await t.signIn(true);
   t.advance(6 * minute);
 
@@ -198,9 +208,27 @@ integrationTest("rejects existing cookies after the configured Hub issuer change
   const { token } = await original.signIn(true);
   const sessions = createSessions(drizzle({ client: client! }), {
     now: () => new Date("2026-12-07T12:00:00Z"),
+    tokenKey: Buffer.alloc(32, 1),
     acceptsIssuer: (issuer) => issuer === "https://new-issuer.test",
     fetchUserInfo: async () => adminClaims,
   });
   expect(await original.sessions.resolveViewer(headers(token))).not.toBeNull();
   expect(await sessions.resolveViewer(headers(token))).toBeNull();
+});
+
+integrationTest("stores encrypted Hub tokens and ends Hub sessions when the key rotates", async () => {
+  const original = setup(async () => adminClaims);
+  const { token, accountId } = await original.signIn(true);
+  const local = await original.sessions.issueLocal("admin");
+  const [stored] = await client!`select encrypted_hub_token from klokkylen.sessions where account_id = ${accountId}`;
+  expect(stored!.encrypted_hub_token).not.toContain("hub-token-");
+
+  const rotated = createSessions(drizzle({ client: client! }), {
+    tokenKey: Buffer.alloc(32, 2),
+    now: () => new Date("2026-12-07T12:00:00Z"),
+    fetchUserInfo: async () => adminClaims,
+  });
+  expect(await original.sessions.resolveViewer(headers(token))).not.toBeNull();
+  expect(await rotated.resolveViewer(headers(token))).toBeNull();
+  expect(await rotated.resolveViewer(headers(local.token))).not.toBeNull();
 });
