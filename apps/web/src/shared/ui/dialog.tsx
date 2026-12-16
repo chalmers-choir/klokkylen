@@ -45,7 +45,7 @@ export function AppDialog({ open, onClose, title, description, wide, centered, c
               <X aria-hidden="true" />
             </Dialog.Close>
           </header>
-          <div ref={body} className="dialog-body min-h-0 overflow-y-auto overscroll-contain px-4 pt-4 sm:px-6 sm:pt-5">
+          <div ref={body} className="dialog-body min-h-0 overflow-y-auto overscroll-none px-4 pt-4 sm:px-6 sm:pt-5">
             {children}
           </div>
         </Dialog.Popup>

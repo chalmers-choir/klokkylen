@@ -20,29 +20,26 @@ const route = getRouteApi("/admin/products");
 
 export function CataloguePage() {
   const queryClient = useQueryClient();
-  const [selected, setSelected] = useState<Product | { id: string } | null>(null);
-  const { create: creating, q: search = "" } = route.useSearch();
+  const { create: creating, q: search = "", product: productId, unpriced, action } = route.useSearch();
   const navigate = route.useNavigate();
-  const [editing, setEditing] = useState(false);
+  const editing = action === "edit";
   const term = search.trim();
   const catalogue = useQuery({ ...productsQuery, refetchInterval: term ? false : pageQueryRefresh.refetchInterval });
   const results = useQuery(productSearchQuery(term));
   const listing = term ? results : catalogue;
-  const product = catalogue.data?.products.find((item) => item.id === selected?.id)
-    ?? (selected && "name" in selected ? selected : undefined);
-
+  const browse = { q: search || undefined, unpriced };
+  const product = catalogue.data?.products.find((item) => item.id === productId);
+  const visibleProducts = listing.data?.products.filter((item) => !unpriced || !item.hasCurrentSellingPrice || item.purchasePriceMinor === null);
   const refresh = (id: string) => refreshCatalogue(queryClient, id);
+  const priceHistory = product && catalogue.data &&
+    <PriceHistory product={product} today={catalogue.data.today} startEditing={action === "price"} onSave={() => refresh(product.id)} />;
 
-  function select(product: Product | { id: string } | null) {
-    if (creating) void navigate({ search: { q: search }, replace: true });
-    setEditing(false);
-    setSelected(product);
+  function closeProduct() {
+    void navigate({ search: browse, replace: true, resetScroll: false });
   }
 
-  function showSavedProduct(id: string) {
-    if (creating) void navigate({ search: {}, replace: true });
-    setEditing(false);
-    setSelected({ id });
+  function showProduct(id: string, action?: "edit" | "price") {
+    void navigate({ search: { ...browse, product: id, action }, replace: true, resetScroll: false });
   }
 
   return (
@@ -50,50 +47,57 @@ export function CataloguePage() {
       <header className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1>Produktkatalog</h1>
-          <Link to="/admin/products" search={{ create: true, q: search }} aria-haspopup="dialog" disabled={!catalogue.data}
-            className={buttonVariants()} onClick={() => select(null)}>
+          <Link to="/admin/products" search={{ ...browse, create: true }} aria-haspopup="dialog" disabled={!catalogue.data}
+            className={buttonVariants()} resetScroll={false}>
             <Plus data-icon="inline-start" />Ny produkt
           </Link>
         </div>
       </header>
       {catalogue.data && (
-        <AppDialog open={creating || Boolean(product)} onClose={() => select(null)}
+        <AppDialog open={creating || Boolean(productId)} onClose={closeProduct}
           title={creating ? "Ny produkt" : editing ? "Redigera produkt" : product?.name ?? "Produkt"}>
-          {creating || editing ? (
+          {creating || (editing && product) ? (
             <ProductForm
-              key={product?.id ?? "new"}
+              key={creating ? "new" : product?.id}
               product={creating ? undefined : product}
               today={catalogue.data.today}
               refresh={refresh}
-              onSave={showSavedProduct}
-              onCancel={() => creating ? select(null) : setEditing(false)}
+              onSave={showProduct}
+              onCancel={() => creating || !product ? closeProduct() : showProduct(product.id)}
             />
-          ) : product && (
-            <>
+          ) : product ? (
+            <div key={product.id}>
+              {action === "price" && priceHistory}
               <ProductSummary
-                key={product.id}
                 product={product}
-                onEdit={() => setEditing(true)}
+                onEdit={() => showProduct(product.id, "edit")}
+                onRemoved={closeProduct}
                 onSave={() => refresh(product.id)}
               />
-              <PriceHistory id={product.id} today={catalogue.data.today} kind={product.kind} pourMl={product.pourMl} onSave={() => refresh(product.id)} />
+              {action !== "price" && priceHistory}
               <CatalogueChanges id={product.id} />
-            </>
-          )}
+            </div>
+          ) : <p role="status">Produkten finns inte i produktkatalogen.</p>}
         </AppDialog>
       )}
       <section aria-label="Produkter">
-        <div className="relative">
-          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="bg-card pl-9"
-            type="search"
-            aria-label="Sök efter namn eller streckkod"
-            placeholder="Sök efter namn eller streckkod"
-            maxLength={160}
-            value={search}
-            onChange={(event) => void navigate({ search: { q: event.target.value }, replace: true, resetScroll: false })}
-          />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-48 flex-1">
+            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              className="bg-card pl-9"
+              type="search"
+              aria-label="Sök efter namn eller streckkod"
+              placeholder="Sök efter namn eller streckkod"
+              maxLength={160}
+              value={search}
+              onChange={(event) => void navigate({ search: { ...browse, q: event.target.value }, replace: true, resetScroll: false })}
+            />
+          </div>
+          <Button variant={unpriced ? "secondary" : "outline"} aria-pressed={Boolean(unpriced)}
+            onClick={() => void navigate({ search: { ...browse, unpriced: unpriced ? undefined : true }, replace: true, resetScroll: false })}>
+            Saknar pris
+          </Button>
         </div>
         {listing.isPending && <p role="status" className="mt-4 text-sm text-muted-foreground">Läser in produkter…</p>}
         {listing.isError && (
@@ -102,15 +106,15 @@ export function CataloguePage() {
             <Button variant="link" className="w-fit px-0" onClick={() => void listing.refetch()}>Försök igen</Button>
           </Alert>
         )}
-        {listing.data?.products.length === 0 && (
-          <p className="mt-4 text-sm text-muted-foreground">{term ? "Inga produkter matchar sökningen." : "Inga produkter har registrerats ännu."}</p>
+        {visibleProducts?.length === 0 && (
+          <p className="mt-4 text-sm text-muted-foreground">{unpriced ? "Inga produkter utan pris matchar filtret." : term ? "Inga produkter matchar sökningen." : "Inga produkter har registrerats ännu."}</p>
         )}
-        {!!listing.data?.products.length && (
+        {!!visibleProducts?.length && (
           <div className="mt-4 grid gap-5">
-            <ProductGroup name="Drycker" products={listing.data.products.filter(({ kind }) => kind === "unit")}
-              select={select} />
-            <ProductGroup name="Sprit" products={listing.data.products.filter(({ kind }) => kind === "liquor")}
-              select={select} />
+            <ProductGroup name="Drycker" products={visibleProducts.filter(({ kind }) => kind === "unit")}
+              search={browse} />
+            <ProductGroup name="Sprit" products={visibleProducts.filter(({ kind }) => kind === "liquor")}
+              search={browse} />
           </div>
         )}
       </section>
@@ -118,10 +122,10 @@ export function CataloguePage() {
   );
 }
 
-function ProductGroup({ name, products, select }: {
+function ProductGroup({ name, products, search }: {
   name: string;
   products: Product[];
-  select: (product: Product) => void;
+  search: { q?: string; unpriced?: true };
 }) {
   if (!products.length) return null;
 
@@ -129,45 +133,66 @@ function ProductGroup({ name, products, select }: {
     <section>
       <h2 className="mb-2 text-base font-semibold">{name}</h2>
       <ul className="divide-y rounded-xl border bg-card">
-        {products.map((item) => (
-          <li key={item.id}>
-            <Button
-              type="button"
-              variant="ghost"
-              aria-haspopup="dialog"
-              className="h-auto w-full justify-start gap-3 rounded-md px-3 py-2.5 text-left whitespace-normal"
-              onClick={() => select(item)}
-            >
-              <span className="relative flex h-10 w-8 shrink-0 items-end justify-center rounded bg-muted/70 p-1 text-primary/75">
-                <ProductArt container={item.container} imageUrl={item.imageUrl} className="size-full" warnOnError />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block break-words font-semibold">{item.name}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {[item.shelf && shelfLabels[item.shelf], drinkMeasurements(item)].filter(Boolean).join(" / ")}
+        {products.map((item) => {
+          const priceAction = !item.hasCurrentSellingPrice ? "price" : item.purchasePriceMinor === null ? "edit" : undefined;
+          return (
+            <li key={item.id} className="flex flex-wrap items-center">
+              <Link
+                to="/admin/products"
+                search={{ ...search, product: item.id }}
+                resetScroll={false}
+                aria-haspopup="dialog"
+                className={buttonVariants({ variant: "ghost", className: "h-auto min-w-0 flex-1 justify-start gap-3 rounded-md px-3 py-2.5 text-left whitespace-normal" })}
+              >
+                <span className="relative flex h-10 w-8 shrink-0 items-end justify-center rounded bg-muted/70 p-1 text-primary/75">
+                  <ProductArt container={item.container} imageUrl={item.imageUrl} className="size-full" warnOnError />
                 </span>
-              </span>
-              <span className="shrink-0 text-right text-xs tabular-nums sm:text-sm">
-                {item.kind === "unit" && <span className="block">{item.currentPriceMinor === null ? "Pris saknas" : formatPrice(item.currentPriceMinor)}</span>}
-                {!item.active && <Badge variant="outline">Inaktiv</Badge>}
-              </span>
-              <ChevronRight aria-hidden="true" className="text-muted-foreground" />
-            </Button>
-          </li>
-        ))}
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words font-semibold">{item.name}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {[item.shelf && shelfLabels[item.shelf], drinkMeasurements(item)].filter(Boolean).join(" / ")}
+                  </span>
+                  {priceAction && <span className="block text-xs font-medium text-destructive">
+                    {!item.hasCurrentSellingPrice && (item.kind === "liquor" ? "Standardpris per shot" : "Försäljningspris saknas")}
+                    {!item.hasCurrentSellingPrice && item.purchasePriceMinor === null && " · "}
+                    {item.purchasePriceMinor === null && "Inköpspris saknas"}
+                  </span>}
+                </span>
+                <span className="shrink-0 text-right text-xs tabular-nums sm:text-sm">
+                  {item.currentPriceMinor !== null && <span className="block">{formatPrice(item.currentPriceMinor)}</span>}
+                  {!item.active && <Badge variant="outline">Inaktiv</Badge>}
+                </span>
+                <ChevronRight aria-hidden="true" className="text-muted-foreground" />
+              </Link>
+              {priceAction && <Link to="/admin/products" search={{ ...search, product: item.id, action: priceAction }}
+                resetScroll={false} aria-haspopup="dialog"
+                aria-label={`Sätt ${priceAction === "price" ? "försäljningspris" : "inköpspris"} för ${item.name}`}
+                className={buttonVariants({ variant: "link", size: "sm", className: "mr-2" })}>Sätt pris</Link>}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
 }
 
-function ProductSummary({ product, onEdit, onSave }: {
+function ProductSummary({ product, onEdit, onRemoved, onSave }: {
   product: Product;
   onEdit: () => void;
+  onRemoved: () => void;
   onSave: () => Promise<void>;
 }) {
+  const [confirming, setConfirming] = useState(false);
   const status = useMutation({
     mutationFn: () => catalogueRequest("/" + product.id + "/status", jsonRequest("PATCH", { active: !product.active })),
     onSuccess: onSave,
+  });
+  const remove = useMutation({
+    mutationFn: () => catalogueRequest("/" + product.id, { method: "DELETE" }),
+    onSuccess: async () => {
+      onRemoved();
+      await onSave();
+    },
   });
   return (
     <>
@@ -202,7 +227,7 @@ function ProductSummary({ product, onEdit, onSave }: {
           <dd>{product.alcoholByVolume == null ? "—" : `${product.alcoholByVolume}% ABV`}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Inköpspris exkl. pant</dt>
+          <dt className="text-muted-foreground">Förvalt inköpspris exkl. pant</dt>
           <dd>{product.purchasePriceMinor == null ? "Pris saknas" : formatPrice(product.purchasePriceMinor)}</dd>
         </div>
         {product.expectedStock !== null && (
@@ -249,11 +274,24 @@ function ProductSummary({ product, onEdit, onSave }: {
         </a>
       </p>}
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={onEdit}>Redigera</Button>
-        <Button size="sm" variant="outline" onClick={() => status.mutate()} disabled={status.isPending}>
+        <Button size="sm" variant="outline" onClick={onEdit} disabled={confirming}>Redigera</Button>
+        <Button size="sm" variant="outline" onClick={() => status.mutate()} disabled={status.isPending || confirming}>
           {product.active ? "Inaktivera" : "Återaktivera"}
         </Button>
+        {product.canRemove && !confirming && <Button size="sm" variant="ghost" className="text-destructive"
+          onClick={() => setConfirming(true)} disabled={status.isPending}>Ta bort</Button>}
       </div>
+      {confirming && <div className="mt-3 grid gap-3 rounded-md border p-3 text-sm">
+        <p>Ta bort {product.name} från produktkatalogen?</p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>Ta bort produkt</Button>
+          <Button size="sm" variant="outline" disabled={remove.isPending} onClick={() => {
+            setConfirming(false);
+            remove.reset();
+          }}>Avbryt</Button>
+        </div>
+        {remove.error && <Alert variant="destructive"><AlertTitle>{remove.error.message}</AlertTitle></Alert>}
+      </div>}
       {status.error && <Alert variant="destructive" className="mt-3"><AlertTitle>{status.error.message}</AlertTitle></Alert>}
     </>
   );
@@ -265,24 +303,26 @@ const changeLabels: Record<CatalogueChange["action"], string> = {
   activate: "Återaktiverad",
   deactivate: "Inaktiverad",
   "purchase-price": "Inköpspris uppdaterat",
+  remove: "Borttagen från produktkatalogen",
 };
 const changeTime = new Intl.DateTimeFormat("sv-SE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Oslo" });
 
 function CatalogueChanges({ id }: { id: string }) {
-  const changes = useQuery(catalogueChangesQuery(id));
-  return <>
+  const [open, setOpen] = useState(false);
+  const changes = useQuery({ ...catalogueChangesQuery(id), enabled: open });
+  return <details className="mt-4 text-sm" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary className="w-fit cursor-pointer font-medium">Katalogändringar</summary>
+    {changes.isPending && open && <p role="status" className="mt-2">Läser in katalogändringar…</p>}
     {changes.isError && <Alert variant="destructive" className="mt-2">
       <AlertTitle>{changes.error.message}</AlertTitle>
       <Button variant="link" onClick={() => void changes.refetch()}>Försök igen</Button>
     </Alert>}
-    {changes.data && changes.data.length > 0 && <details className="mt-4 text-sm">
-      <summary className="w-fit cursor-pointer font-medium">Katalogändringar</summary>
-      <ul className="mt-2 divide-y">
-        {changes.data.map(({ id: changeId, action, recordedAt, recordedBy }) => <li key={changeId} className="py-2">
-          {changeLabels[action]}{recordedBy && ` av ${recordedBy}`}
-          <time className="ml-2 text-muted-foreground" dateTime={recordedAt}>{changeTime.format(new Date(recordedAt))}</time>
-        </li>)}
-      </ul>
-    </details>}
-  </>;
+    {changes.data?.length === 0 && <p className="mt-2 text-muted-foreground">Inga katalogändringar.</p>}
+    {!!changes.data?.length && <ul className="mt-2 divide-y">
+      {changes.data.map(({ id: changeId, action, recordedAt, recordedBy }) => <li key={changeId} className="py-2">
+        {changeLabels[action]}{recordedBy && ` av ${recordedBy}`}
+        <time className="ml-2 text-muted-foreground" dateTime={recordedAt}>{changeTime.format(new Date(recordedAt))}</time>
+      </li>)}
+    </ul>}
+  </details>;
 }

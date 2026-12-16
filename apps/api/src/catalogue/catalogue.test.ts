@@ -26,6 +26,81 @@ const sample = {
   initialPrice: { amountMinor: 4500, effectiveDate: "2026-01-01" },
 };
 
+integrationTest("warns about duplicate names before creation and allows an explicit override", async () => {
+  const name = "Duplicate drink " + crypto.randomUUID();
+  const nameVariant = { ...sample, name: `  ${name.toUpperCase()}  `, barcodes: [] };
+  const original = await request("", "POST", { ...sample, name, barcodes: [] });
+  expect(original.status).toBe(201);
+  const { id } = await original.json();
+  expect((await request(`/${id}/status`, "PATCH", { active: false })).status).toBe(200);
+
+  const key = crypto.randomUUID();
+  const duplicate = await request("", "POST", nameVariant, key);
+  expect(duplicate.status).toBe(409);
+  expect(await duplicate.json()).toMatchObject({ code: "DUPLICATE_PRODUCT_NAME" });
+  const query = "?q=" + encodeURIComponent(name);
+  expect((await (await request(query)).json()).products).toHaveLength(1);
+
+  const confirmed = { ...nameVariant, confirmDuplicateName: true };
+  const created = await request("", "POST", confirmed, key);
+  expect(created.status).toBe(201);
+  expect(await (await request("", "POST", confirmed, key)).json()).toEqual(await created.json());
+  expect((await (await request(query)).json()).products).toHaveLength(2);
+});
+
+integrationTest("removes an unused product from stock workflows and releases its barcode while preserving its price record", async () => {
+  const name = "Accidental drink " + crypto.randomUUID();
+  const barcode = "000" + crypto.randomUUID();
+  const input = { ...sample, name, barcodes: [barcode], minLevel: 1 };
+  const registered = await request("", "POST", input);
+  expect(registered.status).toBe(201);
+  const { id } = await registered.json();
+  const path = "/" + id;
+  const query = "?q=" + barcode;
+  expect(await (await request(query)).json()).toMatchObject({ products: [{ id, canRemove: true }] });
+  const [{ id: priceId }] = await (await request(path + "/prices")).json();
+
+  expect((await request(path, "DELETE")).status).toBe(200);
+  expect((await request(path, "DELETE")).status).toBe(200);
+  expect(await (await request(query)).json()).toMatchObject({ products: [] });
+  expect(await (await request("/fridge?barcode=" + barcode)).json()).toEqual([]);
+  expect((await request(path + "/status", "PATCH", { active: true })).status).toBe(404);
+  expect((await request(path + "/prices", "POST", sample.initialPrice)).status).toBe(404);
+  expect((await app.request(`/api/records/${priceId}`)).status).toBe(200);
+  expect((await (await request(path + "/changes")).json()).filter(({ action }: { action: string }) => action === "remove")).toHaveLength(1);
+
+  const expectedStock = await (await app.request("/api/stock-counts/expected")).json();
+  expect(expectedStock.some((product: { id: string }) => product.id === id)).toBe(false);
+  const staleCount = await app.request("/api/stock-counts", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ partial: true, items: [{ productId: id, quantity: 1 }] }),
+  });
+  expect(staleCount.status).toBe(400);
+  expect((await request("", "POST", input)).status).toBe(201);
+});
+
+integrationTest("blocks removal even after the product's only stock count has been voided", async () => {
+  const name = "Counted drink " + crypto.randomUUID();
+  const created = await request("", "POST", { ...sample, name, barcodes: [] });
+  expect(created.status).toBe(201);
+  const { id } = await created.json();
+  const count = await app.request("/api/stock-counts", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ partial: true, items: [{ productId: id, quantity: 1 }] }),
+  });
+  expect(count.status).toBe(201);
+  const saved = await count.json();
+  const voided = await app.request(`/api/records/${saved.id}/void`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "Fel dryck" }),
+  });
+  expect(voided.status).toBe(200);
+  expect((await request("/" + id, "DELETE")).status).toBe(409);
+  expect(await (await request("?q=" + encodeURIComponent(name))).json()).toMatchObject({
+    products: [{ id, canRemove: false }],
+  });
+});
+
 integrationTest("shares tags across products and preserves them when assignments change", async () => {
   const suffix = crypto.randomUUID();
   const tag = "IPA " + suffix;
@@ -123,16 +198,16 @@ integrationTest("validates product kind, shelf and barcode type", async () => {
   const { id } = await registered.json();
   expect(await (await request(`/${id}/prices`)).json()).toEqual([]);
   expect(await (await request("?q=" + encodeURIComponent(name))).json()).toMatchObject({
-    products: [{ name, kind: "liquor", shelf: null, container: null, volumeMl: 700, alcoholByVolume: 40, currentPriceMinor: 2000 }],
+    products: [{ name, kind: "liquor", shelf: null, container: null, volumeMl: 700, alcoholByVolume: 40, currentPriceMinor: 2000, hasCurrentSellingPrice: false }],
   });
   const search = "?q=" + encodeURIComponent(name);
   expect((await request(`/${id}/prices`, "POST", { effectiveDate: "2099-01-01", amountMinor: 3000 })).status).toBe(201);
   expect(await (await request(search)).json()).toMatchObject({
-    products: [{ currentPriceMinor: 2000 }],
+    products: [{ currentPriceMinor: 2000, hasCurrentSellingPrice: false }],
   });
   expect((await request(`/${id}/prices`, "POST", { effectiveDate: "2025-01-01", amountMinor: 0 })).status).toBe(201);
   expect(await (await request(search)).json()).toMatchObject({
-    products: [{ currentPriceMinor: 0 }],
+    products: [{ currentPriceMinor: 0, hasCurrentSellingPrice: true }],
   });
   expect((await request("/invalid/prices")).status).toBe(404);
 });
@@ -328,8 +403,11 @@ integrationTest("concurrent registration retries reuse the product and its initi
   // Move this fixture beyond the retry window without waiting for the server clock.
   await client!`update klokkylen.inventory_operations set expires_at = clock_timestamp() - interval '1 second' where key = ${key}`;
   const afterExpiry = await send();
-  expect(afterExpiry.status).toBe(201);
-  expect((await afterExpiry.json()).id).not.toBe(saved.id);
+  expect(afterExpiry.status).toBe(409);
+  expect(await afterExpiry.json()).toMatchObject({ code: "DUPLICATE_PRODUCT_NAME" });
+  const confirmed = await request("", "POST", { ...body, confirmDuplicateName: true }, key);
+  expect(confirmed.status).toBe(201);
+  expect((await confirmed.json()).id).not.toBe(saved.id);
 });
 
 integrationTest("catalogue and fridge read the applicable Oslo price using PostgreSQL time", async () => {

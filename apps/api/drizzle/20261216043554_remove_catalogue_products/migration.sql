@@ -1,0 +1,1 @@
+ALTER TABLE "klokkylen"."products" ADD COLUMN "removed_at" timestamp with time zone;

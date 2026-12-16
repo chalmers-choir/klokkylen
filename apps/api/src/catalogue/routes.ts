@@ -1,19 +1,19 @@
-import { asc, desc, eq, getColumns, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getColumns, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
 import { auditActorName } from "../auth/audit-actor-name";
 import type { ViewerEnv } from "../auth/viewer";
 import { catalogueChanges, products, productBarcodes, productTags, tags, priceRecords, records, recordLines } from "../db/schema";
-import { RequestError, readBody, readText, recordId } from "../http-input";
+import { ConflictError, RequestError, readBody, readText, recordId } from "../http-input";
 import { currentBalance, savePrice } from "../ledger";
 import { withInventoryTransaction } from "../inventory/transaction";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
-import { defaultPourMl } from "@klokkylen/contracts/catalogue";
+import { defaultLiquorSellingPriceMinor, defaultPourMl } from "@klokkylen/contracts/catalogue";
 import { parsePriceBody } from "@klokkylen/contracts/price-wire";
 import { readProduct } from "./input";
 import { lookupBarcode } from "./open-food-facts";
-import { cataloguePriceNow } from "./pricing";
-import { catalogueTags } from "./queries";
+import { explicitCataloguePriceNow } from "./pricing";
+import { canRemoveProduct, catalogueTags, listedProduct } from "./queries";
 import { routeErrors } from "../http-errors";
 
 
@@ -63,7 +63,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
     const query = search ? readText(search, "Sökningen", 160) : "";
     const matchingBarcode = db.select({ productId: productBarcodes.productId })
       .from(productBarcodes).where(eq(productBarcodes.barcode, query));
-    const { defaultPurchasePriceMinor, ...productColumns } = getColumns(products);
+    const { defaultPurchasePriceMinor, removedAt: _removedAt, ...productColumns } = getColumns(products);
     const result = await db.select({
       catalogueDay: sql<string>`(statement_timestamp() at time zone 'Europe/Oslo')::date::text`,
       ...productColumns,
@@ -74,15 +74,23 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
         where ${productBarcodes.productId} = ${products.id} order by ${productBarcodes.barcode}
       )`,
       tags: catalogueTags,
-      currentPriceMinor: cataloguePriceNow(),
+      explicitPriceMinor: explicitCataloguePriceNow(),
+      canRemove: canRemoveProduct,
       expectedStock: sql<number | null>`case when ${products.kind} = 'unit' then ${currentBalance(products.id)} end`,
     }).from(products)
-      .where(query ? sql`strpos(lower(${products.name}), lower(${query})) > 0 or ${products.id} in (${matchingBarcode})` : undefined)
+      .where(and(listedProduct, query ? sql`(strpos(lower(${products.name}), lower(${query})) > 0 or ${products.id} in (${matchingBarcode}))` : undefined))
       .orderBy(asc(sql`lower(${products.name})`), asc(products.id));
     const today = result[0]?.catalogueDay ?? (await db.execute<{ today: string }>(sql`
       select (statement_timestamp() at time zone 'Europe/Oslo')::date::text as today
     `))[0]!.today;
-    return c.json({ products: result.map(({ catalogueDay: _, ...product }) => product), today });
+    return c.json({
+      products: result.map(({ catalogueDay: _, explicitPriceMinor, ...product }) => ({
+        ...product,
+        hasCurrentSellingPrice: explicitPriceMinor !== null,
+        currentPriceMinor: explicitPriceMinor ?? (product.kind === "liquor" ? defaultLiquorSellingPriceMinor : null),
+      })),
+      today,
+    });
   });
 
   routes.post("/", async (c) => {
@@ -96,6 +104,11 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
       ...details, barcodes, tagEntries, initialPrice: initialPrice?.value ?? null,
     });
     const product = await withInventoryOperation(db, operation, async (tx) => {
+      if (body.confirmDuplicateName !== true) {
+        const [duplicate] = await tx.select({ id: products.id }).from(products)
+          .where(and(listedProduct, sql`lower(${products.name}) = lower(${details.name})`)).limit(1);
+        if (duplicate) throw new ConflictError("DUPLICATE_PRODUCT_NAME", "Det finns redan en produkt med det här namnet.");
+      }
       const [product] = await tx.insert(products).values(details).returning();
       if (!product) throw new Error("Product insert returned no record.");
       if (barcodes.length) {
@@ -116,7 +129,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
       const [product] = await tx.select({
         kind: products.kind, alcoholByVolume: products.alcoholByVolume, imageUrl: products.imageUrl,
         defaultPurchasePriceMinor: products.defaultPurchasePriceMinor,
-      }).from(products).where(eq(products.id, id)).for("update");
+      }).from(products).where(and(listedProduct, eq(products.id, id))).for("update");
       if (!product) throw new RequestError("Produkten finns inte.", 404);
       const { barcodes, tagEntries, ...details } = readProduct(body, product);
       if (product.kind !== details.kind) {
@@ -145,13 +158,32 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
     const { active } = await readBody(c);
     if (typeof active !== "boolean") throw new RequestError("Välj om produkten ska vara aktiv.");
     await withInventoryTransaction(db, async (tx) => {
-      const [product] = await tx.update(products).set({ active }).where(eq(products.id, id)).returning();
+      const [product] = await tx.update(products).set({ active }).where(and(listedProduct, eq(products.id, id))).returning();
       if (!product) throw new RequestError("Produkten finns inte.", 404);
       await tx.insert(catalogueChanges).values({
         productId: id, action: active ? "activate" : "deactivate", accountId: c.get("viewer").accountId,
       });
     });
     return c.json({ id, active });
+  });
+
+  routes.delete("/:id", async (c) => {
+    const id = recordId(c.req.param("id"));
+    await withInventoryTransaction(db, async (tx) => {
+      // Hearts lock the product for share, so check usage after any in-flight heart has committed.
+      const [product] = await tx.select({ removedAt: products.removedAt }).from(products)
+        .where(eq(products.id, id)).for("update");
+      if (!product) throw new RequestError("Produkten finns inte.", 404);
+      if (product.removedAt !== null) return;
+      const [usage] = await tx.select({ canRemove: canRemoveProduct }).from(products).where(eq(products.id, id));
+      if (!usage?.canRemove) {
+        throw new RequestError("Produkten används i lagerhistoriken eller av medlemmar och kan bara inaktiveras.", 409);
+      }
+      await tx.update(products).set({ active: false, removedAt: sql`statement_timestamp()` }).where(eq(products.id, id));
+      await tx.delete(productBarcodes).where(eq(productBarcodes.productId, id));
+      await tx.insert(catalogueChanges).values({ productId: id, action: "remove", accountId: c.get("viewer").accountId });
+    });
+    return c.json({ id });
   });
 
   routes.get("/:id/changes", async (c) => {
@@ -167,7 +199,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
 
   routes.get("/:id/prices", async (c) => {
     const id = recordId(c.req.param("id"));
-    const [product] = await db.select({ id: products.id }).from(products).where(eq(products.id, id));
+    const [product] = await db.select({ id: products.id }).from(products).where(and(listedProduct, eq(products.id, id)));
     if (!product) throw new RequestError("Produkten finns inte.", 404);
     const entries = await db.select({
       id: records.id,
@@ -194,7 +226,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
     const { accountId } = c.get("viewer");
     const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, "price", { productId, ...parsed.value });
     const saved = await withInventoryOperation(db, operation, async (tx) => {
-      const [product] = await tx.select({ id: products.id }).from(products).where(eq(products.id, productId));
+      const [product] = await tx.select({ id: products.id }).from(products).where(and(listedProduct, eq(products.id, productId)));
       if (!product) throw new RequestError("Produkten finns inte.", 404);
       return savePrice(tx, { productId, ...parsed.value, accountId });
     });

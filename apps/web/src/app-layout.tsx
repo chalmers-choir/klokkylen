@@ -99,7 +99,7 @@ function TabBar({ accountActions }: { accountActions: ReactNode }) {
                 <X aria-hidden="true" />
               </Dialog.Close>
             </div>
-            <ul className="grid min-h-0 grid-cols-2 gap-2 overflow-y-auto overscroll-contain px-4 pb-3">
+            <ul className="grid min-h-0 grid-cols-2 gap-2 overflow-y-auto overscroll-none px-4 pb-3">
               {moreLinks.map(({ label, icon: Icon, ...target }) => {
                 const count = counts[target.to] ?? 0;
                 return (
@@ -145,10 +145,10 @@ function SideNav({ accountActions }: { accountActions: ReactNode }) {
   return (
     <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r bg-card md:flex lg:w-64">
       <div className="flex items-center gap-2 px-5 pt-5 pb-4">
-        <Link to="/" className="text-lg font-semibold tracking-tight">Klokkylen</Link>
+        <BrandLink />
         <Badge variant="secondary">Beta</Badge>
       </div>
-      <nav aria-label="Huvudmeny" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
+      <nav aria-label="Huvudmeny" className="min-h-0 flex-1 overflow-y-auto overscroll-none px-3 pb-3">
         <ul className="grid gap-1">{primaryLinks.map(renderLink)}</ul>
         <hr className="my-3" />
         <ul className="grid gap-1">{moreLinks.map(renderLink)}</ul>
@@ -156,6 +156,13 @@ function SideNav({ accountActions }: { accountActions: ReactNode }) {
       <div className="border-t px-4 py-3">{accountActions}</div>
     </aside>
   );
+}
+
+function BrandLink() {
+  return <Link to="/" className="flex min-w-0 items-center gap-2 font-semibold tracking-tight md:text-lg">
+    <img src="/icon-192.png?v=2" width={28} height={28} alt="" className="size-7 shrink-0" />
+    <span className="truncate">Klokkylen</span>
+  </Link>;
 }
 
 function AccountActions({ name, pending, error, onSignOut }: {
@@ -216,7 +223,7 @@ export function AppLayout() {
       <header className={cn("sticky top-0 z-20 border-b bg-card", session.admin && "md:hidden")}>
         <div className="layout-width flex items-center justify-between gap-2 py-2">
           <div className="flex min-w-0 items-center gap-2">
-            <Link to="/" className="truncate text-base font-semibold tracking-tight">Klokkylen</Link>
+            <BrandLink />
             <Badge variant="secondary">Beta</Badge>
           </div>
           {!session.admin && accountActions}

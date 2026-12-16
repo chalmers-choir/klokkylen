@@ -1,5 +1,6 @@
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { StockCountInput } from "@klokkylen/contracts/stock-count-wire";
+import { listedProduct } from "../catalogue/queries";
 import { products, stockCountRecords } from "../db/schema";
 import { ConflictError, RequestError } from "../http-input";
 import type { InventoryTransaction } from "../inventory/transaction";
@@ -40,7 +41,7 @@ export async function saveStockCount(
   const times = await recordTimes(tx, input);
   const productIds = input.items.map(({ productId }) => productId);
   const registered = await tx.select({ id: products.id, kind: products.kind, purchasePriceMinor: products.defaultPurchasePriceMinor })
-    .from(products).where(inArray(products.id, productIds));
+    .from(products).where(and(listedProduct, inArray(products.id, productIds)));
   if (registered.length !== productIds.length || registered.some(({ kind }) => kind !== "unit")) {
     throw new RequestError("Stock counts only accept registered drinks sold by the can or bottle.");
   }
@@ -63,7 +64,7 @@ export async function saveStockCount(
   if (input.foundBottles?.length) {
     const found = await tx.select({
       id: products.id, name: products.name, volumeMl: products.volumeMl, costMinor: products.defaultPurchasePriceMinor,
-    }).from(products).where(and(eq(products.kind, "liquor"), inArray(products.id, input.foundBottles.map(({ productId }) => productId))));
+    }).from(products).where(and(listedProduct, eq(products.kind, "liquor"), inArray(products.id, input.foundBottles.map(({ productId }) => productId))));
     const byId = new Map(found.map((product) => [product.id, product]));
     for (const { productId, remainingMl } of input.foundBottles) {
       const product = byId.get(productId);

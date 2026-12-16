@@ -1,6 +1,7 @@
-import { inArray } from "drizzle-orm";
+import { and, inArray } from "drizzle-orm";
 import type { WriteOffKind } from "@klokkylen/contracts/write-offs";
 import type { WriteOffInput } from "@klokkylen/contracts/write-off-wire";
+import { listedProduct } from "../catalogue/queries";
 import { products } from "../db/schema";
 import { RequestError } from "../http-input";
 import type { InventoryTransaction } from "../inventory/transaction";
@@ -13,7 +14,7 @@ import { bottlesAt, post, recordTimes } from "../ledger";
 export async function saveWriteOff(tx: InventoryTransaction, kind: WriteOffKind, input: WriteOffInput, accountId: string | null) {
   const times = await recordTimes(tx, input);
   const productIds = [...new Set(input.lines.map(({ productId }) => productId))];
-  const registered = await tx.select({ id: products.id, kind: products.kind }).from(products).where(inArray(products.id, productIds));
+  const registered = await tx.select({ id: products.id, kind: products.kind }).from(products).where(and(listedProduct, inArray(products.id, productIds)));
   if (registered.length !== productIds.length) throw new RequestError("Choose a registered drink for each line.");
   const kinds = new Map(registered.map(({ id, kind }) => [id, kind]));
   if (input.lines.some(({ productId, bottleId }) => (kinds.get(productId) === "liquor") !== Boolean(bottleId))) {

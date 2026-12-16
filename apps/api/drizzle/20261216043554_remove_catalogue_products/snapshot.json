@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b63692cd-3feb-4639-b6b0-f7a70ab9241e",
+  "prevIds": [
+    "baa504b6-4485-424c-bf1d-c45ba2e39cee"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "klokkylen",
+        "products",
+        "removed_at"
+      ],
+      "writes": [
+        "s|col|klokkylen.products.removed_at",
+        "n|col|klokkylen.products.removed_at",
+        "e|col|klokkylen.products.removed_at"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.products",
+        "n|sch|klokkylen"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "products",
+        "name": "removed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

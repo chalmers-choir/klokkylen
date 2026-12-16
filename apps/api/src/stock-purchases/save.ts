@@ -1,10 +1,11 @@
-import { inArray } from "drizzle-orm";
+import { and, inArray } from "drizzle-orm";
 import { maxStockQuantity } from "@klokkylen/contracts/stock-counts";
 import type { StockPurchaseInput } from "@klokkylen/contracts/stock-purchase-wire";
 import {
   canPant, defaultCanPantMinor, isStockPurchaseProduct, maxLiquorBottlesPerLine, stockPurchaseUnits,
 } from "@klokkylen/contracts/stock-purchases";
 import { updatePurchasePriceDefaults } from "../catalogue/purchase-price-default";
+import { listedProduct } from "../catalogue/queries";
 import { products, purchaseReceiptLines, purchaseReceipts } from "../db/schema";
 import { RequestError } from "../http-input";
 import type { InventoryTransaction } from "../inventory/transaction";
@@ -16,7 +17,7 @@ import { resolveSupplier } from "../suppliers/suppliers";
 export async function saveStockPurchase(tx: InventoryTransaction, input: StockPurchaseInput, accountId: string | null) {
   const productIds = [...new Set(input.lines.map(({ productId }) => productId))];
   const registered = await tx.select({ id: products.id, kind: products.kind, container: products.container, volumeMl: products.volumeMl })
-    .from(products).where(inArray(products.id, productIds));
+    .from(products).where(and(listedProduct, inArray(products.id, productIds)));
   if (registered.length !== productIds.length) throw new RequestError("Choose a registered drink for each line.");
   if (!registered.every(isStockPurchaseProduct)) throw new RequestError("Enter the bottle volume of a liquor product before buying it.");
   const cans = new Set(registered.filter(({ container }) => container === "can").map(({ id }) => id));

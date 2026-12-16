@@ -12,6 +12,7 @@ import { Form } from "~/shared/ui/form";
 import { FormField, FormInput, FormTextarea } from "~/shared/ui/form-field";
 import { NativeSelect, NativeSelectOption } from "~/shared/ui/native-select";
 import { Separator } from "~/shared/ui/separator";
+import { ApiError } from "~/shared/api";
 import { submitInventoryOperation } from "~/shared/inventory-operation";
 import { catalogueRequest, jsonRequest } from "./api";
 import { BarcodeField, barcodeProblem } from "./barcode-field";
@@ -37,6 +38,7 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
   onSave: (id: string) => void;
   onCancel: () => void;
 }) {
+  const [duplicateName, setDuplicateName] = useState<string | null>(null);
   const initial = product ?? draft;
   const initialShelf: NonNullable<ProductDetails["shelf"]> | "" = initial?.shelf ?? "";
   const defaultValues = {
@@ -83,7 +85,11 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
         purchasePriceMinor: defaultPurchasePriceMinor === product?.purchasePriceMinor ? undefined : defaultPurchasePriceMinor,
       };
       if (!product) {
-        const registration = { ...details, initialPrice: readPriceFields({ amount: data.amount, effectiveDate: today }) };
+        const registration = {
+          ...details,
+          initialPrice: readPriceFields({ amount: data.amount, effectiveDate: today }),
+          confirmDuplicateName: duplicateName === data.name,
+        };
         return submitInventoryOperation("product-registration", registration,
           (request) => catalogueRequest<{ id: string }>("", request));
       }
@@ -97,6 +103,9 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
       return saved;
     },
     onSuccess: ({ id }) => refresh(id),
+    onError: (error, data) => {
+      if (error instanceof ApiError && error.code === "DUPLICATE_PRODUCT_NAME") setDuplicateName(data.name);
+    },
   });
   const form = useForm({
     defaultValues,
@@ -112,7 +121,9 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
     <Form submit={() => form.handleSubmit()}>
       <fieldset disabled={save.isPending} className="grid min-w-0 gap-5">
         <div className="grid gap-4">
-          <form.Field name="name" validators={{ onSubmit: ({ value }) => requiredText(value, "Ange ett produktnamn.") }}>
+          <form.Field name="name" listeners={{ onChange: () => {
+            if (duplicateName !== null) { setDuplicateName(null); save.reset(); }
+          } }} validators={{ onSubmit: ({ value }) => requiredText(value, "Ange ett produktnamn.") }}>
             {(field) => <FormInput field={field} label="Namn" control={{ maxLength: 160, "aria-required": true }} />}
           </form.Field>
           <form.Field name="description">
@@ -183,7 +194,7 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
           <form.Field name="purchasePrice" validators={{ onSubmit: ({ value }) =>
             decimal(value, { label: "ett inköpspris", max: maxStockQuantity / 100, required: true }),
           }}>
-            {(field) => <FormInput field={field} label="Inköpspris (SEK)"
+            {(field) => <FormInput field={field} label="Förvalt inköpspris (SEK)"
               control={{ inputMode: "decimal" }} />}
           </form.Field>
           <div className="grid grid-cols-2 gap-4">
@@ -236,10 +247,15 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
             {(field) => <SellingPriceInput field={field} />}
           </form.Field>
         </>}
-        {save.error && <Alert variant="destructive"><AlertTitle>{save.error.message}</AlertTitle></Alert>}
+        {duplicateName !== null && <Alert>
+          <AlertTitle>En produkt med samma namn finns redan.</AlertTitle>
+          <p>Kontrollera namnet eller välj Skapa ändå.</p>
+        </Alert>}
+        {save.error && !(save.error instanceof ApiError && save.error.code === "DUPLICATE_PRODUCT_NAME") &&
+          <Alert variant="destructive"><AlertTitle>{save.error.message}</AlertTitle></Alert>}
         <div className="dialog-actions">
           <Button type="button" variant="outline" onClick={onCancel}>Avbryt</Button>
-          <Button type="submit">{product ? "Spara uppgifter" : "Skapa produkt"}</Button>
+          <Button type="submit">{product ? "Spara uppgifter" : duplicateName !== null ? "Skapa ändå" : "Skapa produkt"}</Button>
         </div>
       </fieldset>
     </Form>

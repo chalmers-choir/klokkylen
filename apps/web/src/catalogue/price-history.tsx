@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { defaultLiquorSellingPriceMinor } from "@klokkylen/contracts/catalogue";
+import { defaultPourMl } from "@klokkylen/contracts/catalogue";
 import { maxReasonLength } from "@klokkylen/contracts/ledger";
 import type { PriceEntry, Product } from "@klokkylen/contracts/catalogue";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
@@ -25,23 +25,24 @@ const auditTime = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Europe/Oslo",
 });
 
-export function PriceHistory({ id, today, kind, pourMl, onSave }: {
-  id: string;
+export function PriceHistory({ product, today, startEditing, onSave }: {
+  product: Product;
   today: string;
-  kind: Product["kind"];
-  pourMl: number | null;
+  startEditing: boolean;
   onSave: () => Promise<void>;
 }) {
+  const { id, kind, pourMl, currentPriceMinor, hasCurrentSellingPrice } = product;
   const path = "/" + id + "/prices";
-  const history = useQuery(sellingPricesQuery(id));
-  const [editing, setEditing] = useState<"new" | PriceEntry | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const history = useQuery({ ...sellingPricesQuery(id), enabled: showHistory });
+  const [editing, setEditing] = useState(startEditing);
   const [voiding, setVoiding] = useState<PriceEntry | null>(null);
   const entries = history.data ?? [];
   const applicable = entries.filter((entry) => entry.status === "saved");
   const current = applicable.find((entry) => entry.effectiveDate <= today);
   const upcoming = applicable.filter((entry) => entry.effectiveDate > today);
   const previous = entries.filter((entry) => entry !== current && !upcoming.includes(entry));
-  const label = kind === "liquor" ? `Försäljningspris per shot (${(pourMl ?? 40) / 10} cl, SEK)` : undefined;
+  const label = kind === "liquor" ? `Försäljningspris per shot (${(pourMl ?? defaultPourMl) / 10} cl, SEK)` : undefined;
 
   function renderPrice(entry: PriceEntry) {
     const voided = entry.status === "void";
@@ -76,47 +77,51 @@ export function PriceHistory({ id, today, kind, pourMl, onSave }: {
   }
 
   return (
-    <section className="mt-6 border-t border-border/60 pt-5" aria-label="Försäljningspris">
+    <section className={startEditing ? "mb-5 border-b border-border/60 pb-5" : "mt-6 border-t border-border/60 pt-5"} aria-label="Försäljningspris">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-lg font-semibold">Försäljningspris</h3>
-        {!editing && <Button variant="outline" size="sm" onClick={() => setEditing("new")}>Prisändring</Button>}
+        {!editing && <Button variant="outline" size="sm" onClick={() => setEditing(true)}>{hasCurrentSellingPrice ? "Ändra pris" : "Sätt försäljningspris"}</Button>}
       </div>
-      {kind === "liquor" && <p className="mt-1 text-sm text-muted-foreground">Pris per shot om {(pourMl ?? 40) / 10} cl.</p>}
+      {kind === "liquor" && <p className="mt-1 text-sm text-muted-foreground">Pris per shot om {(pourMl ?? defaultPourMl) / 10} cl.</p>}
+      <p className="mt-2">
+        <span className="font-semibold tabular-nums">{currentPriceMinor === null ? "Pris saknas" : formatPrice(currentPriceMinor)}</span>
+        {kind === "liquor" && !hasCurrentSellingPrice && <span className="ml-1 text-sm text-muted-foreground">Standardpris</span>}
+      </p>
       {editing && (
         <PriceForm
           path={path}
           today={today}
           label={label}
-          onCancel={() => setEditing(null)}
+          onCancel={() => setEditing(false)}
           onSave={async () => {
-            setEditing(null);
+            setEditing(false);
             await onSave();
           }}
         />
       )}
-      {history.isPending && <p role="status" className="mt-3">Läser in försäljningspriser…</p>}
-      {history.isError && (
-        <Alert variant="destructive" className="mt-3">
-          <AlertTitle>{history.error.message}</AlertTitle>
-          <Button variant="link" className="w-fit px-0" onClick={() => void history.refetch()}>Försök igen</Button>
-        </Alert>
-      )}
-      {kind === "liquor" && history.data && !current && <p className="mt-3">
-        <span className="font-semibold tabular-nums">{formatPrice(defaultLiquorSellingPriceMinor)}</span>{" "}
-        <span className="text-sm text-muted-foreground">Standardpris</span>
-      </p>}
-      {(current || upcoming.length > 0) && (
-        <ul className="mt-3 divide-y divide-border/50">
-          {current && renderPrice(current)}
-          {upcoming.map(renderPrice)}
-        </ul>
-      )}
-      {previous.length > 0 && (
-        <details className="mt-3">
-          <summary className="w-fit cursor-pointer text-sm font-medium">Tidigare och makulerade priser</summary>
-          <ul className="mt-1 divide-y divide-border/50">{previous.map(renderPrice)}</ul>
-        </details>
-      )}
+      <details className="mt-3" onToggle={(event) => setShowHistory(event.currentTarget.open)}>
+        <summary className="w-fit cursor-pointer text-sm font-medium">Prishistorik och kommande priser</summary>
+        {history.isPending && showHistory && <p role="status" className="mt-2">Läser in försäljningspriser…</p>}
+        {history.isError && (
+          <Alert variant="destructive" className="mt-2">
+            <AlertTitle>{history.error.message}</AlertTitle>
+            <Button variant="link" className="w-fit px-0" onClick={() => void history.refetch()}>Försök igen</Button>
+          </Alert>
+        )}
+        {history.data?.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Inga sparade priser.</p>}
+        {(current || upcoming.length > 0) && (
+          <ul className="mt-2 divide-y divide-border/50">
+            {current && renderPrice(current)}
+            {upcoming.map(renderPrice)}
+          </ul>
+        )}
+        {previous.length > 0 && (
+          <details className="mt-2">
+            <summary className="w-fit cursor-pointer text-sm font-medium">Tidigare och makulerade priser</summary>
+            <ul className="mt-1 divide-y divide-border/50">{previous.map(renderPrice)}</ul>
+          </details>
+        )}
+      </details>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { and, asc, eq, sql, type SQL } from "drizzle-orm";
 import { bottleStatus, type LiquorBottle, type LiquorProduct } from "@klokkylen/contracts/liquor";
-import { catalogueTags } from "../catalogue/queries";
+import { catalogueTags, listedProduct } from "../catalogue/queries";
 import { liquorBottles, products, recordLines, records } from "../db/schema";
 import { currentBalance, type LedgerReader } from "../ledger/reads";
 
@@ -37,7 +37,7 @@ export async function listLiquor(db: LedgerReader): Promise<LiquorProduct[]> {
       where ${liquorBottles.productId} = ${products.id} and ${liquorBottles.remainingMl} <= 0 and ${records.status} = 'saved'
     )`,
   }).from(products)
-    .where(eq(products.kind, "liquor"))
+    .where(and(listedProduct, eq(products.kind, "liquor")))
     .orderBy(asc(sql`lower(${products.name})`), asc(products.id));
 }
 
@@ -87,6 +87,6 @@ export async function bottleProduct(db: LedgerReader, bottleId: string) {
 
 export async function isLiquorProduct(db: LedgerReader, productId: string) {
   const [product] = await db.select({ id: products.id }).from(products)
-    .where(and(eq(products.id, productId), eq(products.kind, "liquor")));
+    .where(and(listedProduct, eq(products.id, productId), eq(products.kind, "liquor")));
   return product !== undefined;
 }

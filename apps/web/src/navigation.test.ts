@@ -53,3 +53,14 @@ test("cold navigation loads each page's data once and warm navigation reuses it"
     close();
   }
 });
+
+test("a link to a catalogue product loads the catalogue and keeps the selected product in the URL", async () => {
+  const { requests, router, close } = navigation(`/admin/products?product=${testRecordId}`);
+  try {
+    await router.load();
+    expect(requests).toEqual(["/api/auth/session", "/api/products"]);
+    expect(router.state.matches.at(-1)?.search).toMatchObject({ product: testRecordId });
+  } finally {
+    close();
+  }
+});
