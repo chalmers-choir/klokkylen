@@ -1,0 +1,2 @@
+ALTER TABLE "klokkylen"."products" DROP CONSTRAINT "products_alcohol_free_explicit_zero_abv";--> statement-breakpoint
+ALTER TABLE "klokkylen"."products" ADD CONSTRAINT "products_alcohol_free_abv_limit" CHECK ("shelf" is distinct from 'alcohol-free' or ("alcohol_by_volume" is not null and "alcohol_by_volume" <= 0.5));

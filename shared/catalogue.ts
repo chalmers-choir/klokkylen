@@ -11,6 +11,7 @@ import type {
 } from "./catalogue-wire";
 import type { priceSchema, priceEntrySchema } from "./price-wire";
 export const productKinds = ["unit", "liquor"] as const;
+export const maxAlcoholFreeAbv = 0.5;
 export const shelves = ["beer", "cider-seltzer", "alcohol-free", "other"] as const;
 export const containers = ["can", "bottle"] as const;
 export const maxProductImageUrlLength = 4096;
