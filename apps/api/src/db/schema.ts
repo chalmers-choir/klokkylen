@@ -124,7 +124,7 @@ export const sessions = klokkylen.table("sessions", {
   tokenDigest: text("token_digest").primaryKey(),
   accountId: uuid("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  hubAccessToken: text("hub_access_token").notNull(),
+  encryptedHubToken: text("encrypted_hub_token"),
   hubTokenExpiresAt: timestamp("hub_token_expires_at", { withTimezone: true }).notNull(),
   admin: boolean().notNull(),
   adminCheckedAt: timestamp("admin_checked_at", { withTimezone: true }).notNull(),

@@ -5,6 +5,7 @@ import { parse } from "hono/utils/cookie";
 import { accounts, sessions } from "../db/schema";
 import { signal } from "../telemetry";
 import { hasKlokkylAdminRole } from "./hub-roles";
+import { openHubToken, sealHubToken } from "./hub-token";
 import type { AdminAccess, Viewer } from "./viewer";
 
 export const sessionLifetimeMs = 4 * 60 * 60 * 1000;
@@ -37,8 +38,8 @@ export function pruneExpiredSessions(db: PostgresJsDatabase, through: Date | SQL
 
 export function createSessions(
   db: PostgresJsDatabase,
-  { fetchUserInfo, now = () => new Date(), secure = false, acceptsIssuer = () => true }: {
-    fetchUserInfo: FetchUserInfo; now?: () => Date; secure?: boolean; acceptsIssuer?: (issuer: string) => boolean;
+  { fetchUserInfo, tokenKey, now = () => new Date(), secure = false, acceptsIssuer = () => true }: {
+    fetchUserInfo: FetchUserInfo; tokenKey?: Buffer; now?: () => Date; secure?: boolean; acceptsIssuer?: (issuer: string) => boolean;
   },
 ) {
   const cookieName = sessionCookie(secure);
@@ -51,6 +52,12 @@ export function createSessions(
   async function issue(member: SignedInMember) {
     const signedInAt = now();
     const token = randomBytes(32).toString("base64url");
+    const tokenDigest = digest(token);
+    let encryptedHubToken: string | null = null;
+    if (member.issuer !== localIssuer) {
+      if (!tokenKey || !member.hubAccessToken) throw new Error("A Hub session requires a token and encryption key");
+      encryptedHubToken = sealHubToken(tokenKey, member.hubAccessToken, tokenDigest);
+    }
     const expiresAt = new Date(signedInAt.getTime() + sessionLifetimeMs);
     const accountId = await db.transaction(async (tx) => {
       const [account] = await tx.insert(accounts)
@@ -64,10 +71,10 @@ export function createSessions(
         .returning({ id: accounts.id });
       await pruneExpiredSessions(tx, signedInAt);
       await tx.insert(sessions).values({
-        tokenDigest: digest(token),
+        tokenDigest,
         accountId: account!.id,
         expiresAt,
-        hubAccessToken: member.hubAccessToken,
+        encryptedHubToken,
         hubTokenExpiresAt: member.hubTokenExpiresAt,
         admin: member.admin,
         adminCheckedAt: signedInAt,
@@ -83,7 +90,7 @@ export function createSessions(
       name: accounts.displayName,
       issuer: accounts.issuer,
       subject: accounts.subject,
-      hubAccessToken: sessions.hubAccessToken,
+      encryptedHubToken: sessions.encryptedHubToken,
       hubTokenExpiresAt: sessions.hubTokenExpiresAt,
       admin: sessions.admin,
       adminCheckedAt: sessions.adminCheckedAt,
@@ -91,7 +98,11 @@ export function createSessions(
     }).from(sessions)
       .innerJoin(accounts, eq(accounts.id, sessions.accountId))
       .where(and(eq(sessions.tokenDigest, tokenDigest), gt(sessions.expiresAt, now())));
-    return session && acceptsIssuer(session.issuer) ? session : undefined;
+    if (!session || !acceptsIssuer(session.issuer)) return undefined;
+    if (session.issuer === localIssuer) return { ...session, hubAccessToken: "" };
+    const hubAccessToken = tokenKey && session.encryptedHubToken && openHubToken(tokenKey, session.encryptedHubToken, tokenDigest);
+    if (!hubAccessToken) return undefined;
+    return { ...session, hubAccessToken };
   }
 
   function cachedRole(session: Awaited<ReturnType<typeof findSession>> | undefined, at: Date): AdminAccess | undefined {

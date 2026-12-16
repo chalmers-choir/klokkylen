@@ -16,6 +16,7 @@ function setup(userInfo: (accessToken: string, subject: string) => Promise<Recor
   let now = new Date("2026-12-07T12:00:00Z");
   const calls: string[] = [];
   const sessions = createSessions(drizzle({ client: client! }), {
+    tokenKey: Buffer.alloc(32, 1),
     now: () => now,
     fetchUserInfo: async (accessToken, subject) => {
       calls.push(accessToken);
@@ -198,9 +199,27 @@ integrationTest("rejects existing cookies after the configured Hub issuer change
   const { token } = await original.signIn(true);
   const sessions = createSessions(drizzle({ client: client! }), {
     now: () => new Date("2026-12-07T12:00:00Z"),
+    tokenKey: Buffer.alloc(32, 1),
     acceptsIssuer: (issuer) => issuer === "https://new-issuer.test",
     fetchUserInfo: async () => adminClaims,
   });
   expect(await original.sessions.resolveViewer(headers(token))).not.toBeNull();
   expect(await sessions.resolveViewer(headers(token))).toBeNull();
+});
+
+integrationTest("stores encrypted Hub tokens and ends Hub sessions when the key rotates", async () => {
+  const original = setup(async () => adminClaims);
+  const { token, accountId } = await original.signIn(true);
+  const local = await original.sessions.issueLocal("admin");
+  const [stored] = await client!`select encrypted_hub_token from klokkylen.sessions where account_id = ${accountId}`;
+  expect(stored!.encrypted_hub_token).not.toContain("hub-token-");
+
+  const rotated = createSessions(drizzle({ client: client! }), {
+    tokenKey: Buffer.alloc(32, 2),
+    now: () => new Date("2026-12-07T12:00:00Z"),
+    fetchUserInfo: async () => adminClaims,
+  });
+  expect(await original.sessions.resolveViewer(headers(token))).not.toBeNull();
+  expect(await rotated.resolveViewer(headers(token))).toBeNull();
+  expect(await rotated.resolveViewer(headers(local.token))).not.toBeNull();
 });

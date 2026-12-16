@@ -9,18 +9,25 @@ export const minCookieSecretLength = 32;
 
 /** Reads the CSK Hub Login Client settings. Undefined when none are set. */
 export function readHubConfig(env: NodeJS.ProcessEnv) {
-  const { KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET, KLOKKYLEN_ORIGIN, KLOKKYLEN_COOKIE_SECRET } = env;
+  const { KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET, KLOKKYLEN_ORIGIN, KLOKKYLEN_COOKIE_SECRET, KLOKKYLEN_HUB_TOKEN_KEY } = env;
   if (![KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET].some(Boolean)) return undefined;
-  if (!KLOKKYLEN_HUB_ISSUER || !KLOKKYLEN_HUB_CLIENT_ID || !KLOKKYLEN_HUB_CLIENT_SECRET || !KLOKKYLEN_ORIGIN || !KLOKKYLEN_COOKIE_SECRET) {
+  if (!KLOKKYLEN_HUB_ISSUER || !KLOKKYLEN_HUB_CLIENT_ID || !KLOKKYLEN_HUB_CLIENT_SECRET || !KLOKKYLEN_ORIGIN || !KLOKKYLEN_COOKIE_SECRET || !KLOKKYLEN_HUB_TOKEN_KEY) {
     // A Vercel Preview with partial settings runs without Hub sign-in, as in CSK Bookie.
     if (env.VERCEL_ENV === "preview") return undefined;
     throw new Error(
-      "Set KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET, KLOKKYLEN_ORIGIN and KLOKKYLEN_COOKIE_SECRET together",
+      "Set KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET, KLOKKYLEN_ORIGIN KLOKKYLEN_COOKIE_SECRET and KLOKKYLEN_HUB_TOKEN_KEY together",
     );
   }
   // The cookie key is separate from the Hub client secret so either can be rotated without the other.
   if (KLOKKYLEN_COOKIE_SECRET.length < minCookieSecretLength || KLOKKYLEN_COOKIE_SECRET === KLOKKYLEN_HUB_CLIENT_SECRET) {
     throw new Error(`Set KLOKKYLEN_COOKIE_SECRET to a random value of at least ${minCookieSecretLength} characters, not the Hub client secret`);
+  }
+
+  const tokenKey = Buffer.from(KLOKKYLEN_HUB_TOKEN_KEY, "base64");
+  if (tokenKey.length !== 32 || tokenKey.toString("base64") !== KLOKKYLEN_HUB_TOKEN_KEY
+    || [KLOKKYLEN_COOKIE_SECRET, KLOKKYLEN_HUB_CLIENT_SECRET].some((secret) =>
+      secret === KLOKKYLEN_HUB_TOKEN_KEY || tokenKey.toString("base64") === Buffer.from(secret).toString("base64"))) {
+    throw new Error("Set KLOKKYLEN_HUB_TOKEN_KEY to a separate random key generated with openssl rand -base64 32");
   }
 
   const issuer = new URL(KLOKKYLEN_HUB_ISSUER);
@@ -34,6 +41,7 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
     throw new Error("Use an HTTPS Hub issuer and an HTTPS Klokkylen origin without a path");
   }
   return {
+    tokenKey,
     issuer,
     expectedIssuer: KLOKKYLEN_HUB_ISSUER,
     origin,

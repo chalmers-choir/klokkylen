@@ -1,0 +1,69 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "275ad559-7f09-474a-8422-dcfab6180b03",
+  "prevIds": [
+    "b63692cd-3feb-4639-b6b0-f7a70ab9241e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "klokkylen",
+        "sessions",
+        "encrypted_hub_token"
+      ],
+      "writes": [
+        "s|col|klokkylen.sessions.encrypted_hub_token",
+        "n|col|klokkylen.sessions.encrypted_hub_token",
+        "e|col|klokkylen.sessions.encrypted_hub_token"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.sessions",
+        "n|sch|klokkylen"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "klokkylen",
+        "sessions",
+        "hub_access_token"
+      ],
+      "writes": [
+        "s|col|klokkylen.sessions.hub_access_token",
+        "n|col|klokkylen.sessions.hub_access_token",
+        "e|col|klokkylen.sessions.hub_access_token"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.sessions",
+        "n|sch|klokkylen"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "sessions",
+        "name": "encrypted_hub_token",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"sessions\",\"hub_access_token\"]"
+    }
+  ]
+}
