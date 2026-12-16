@@ -63,6 +63,9 @@ export const valuationSchema = v.object({
   negativeBalances: v.array(
     v.object({ productId: recordIdSchema, name: v.string(), kind: v.picklist(productKinds), quantity: v.number() }),
   ),
+  uncostedDrinks: v.array(
+    v.object({ productId: recordIdSchema, name: v.string(), quantity: integerSchema, countId: v.nullable(recordIdSchema) }),
+  ),
 });
 export const historyTotalsSchema = v.object({ ...totals, sellableUnits: v.number(), presentLiquorBottles: v.number() });
 export const historyPointSchema = v.object({ ...historyTotalsSchema.entries, at: timestampSchema, hasEvent: v.boolean() });

@@ -84,16 +84,21 @@ export function RecordsPage() {
   const navigate = route.useNavigate();
   const queryClient = useQueryClient();
   const search = route.useSearch();
-  const { draft, liquorBarcode, record } = search;
+  const { draft, liquorBarcode, record, returnToStatistics } = search;
   const filters = filtersOf(search);
   const filtered = isFiltered(filters);
   const [filterReset, setFilterReset] = useState(0);
-  const [selected, setSelected] = useState<string | null>(record?.id ?? null);
+  const [selectedRecord, setSelected] = useState<string | null>(null);
+  const selected = record?.id ?? selectedRecord;
   const [writeOffRedo, setWriteOffRedo] = useState<{ kind: WriteOffKind; prefill: WriteOffPrefill }>();
   const records = useInfiniteQuery(recordsQuery(filters));
   const items = records.data?.pages.flat();
   const products = useQuery(productsQuery);
   const close = () => {
+    if (returnToStatistics) {
+      void navigate({ to: "/admin/inventory", search: { range: returnToStatistics, view: "drinks" }, replace: true });
+      return;
+    }
     void navigate({ search: (previous) => filtersOf(previous), replace: true, resetScroll: false });
   };
   function changeFilters(patch: Partial<RecordLogFilters>) {
@@ -101,7 +106,7 @@ export function RecordsPage() {
   }
   function redo(draft: NonNullable<StockRecordsSearch["draft"]>) {
     setSelected(null);
-    void navigate({ search: (previous) => ({ ...filtersOf(previous), draft }), replace: true, resetScroll: false });
+    void navigate({ search: (previous) => ({ ...filtersOf(previous), draft, returnToStatistics }), replace: true, resetScroll: false });
   }
   const creation = draft ?? (liquorBarcode ? "stock-purchase" : undefined);
   const days = items ? byDay(items) : [];
@@ -200,7 +205,7 @@ export function RecordsPage() {
             onCancel={close}
             onSave={(id) => {
               close();
-              setSelected(id);
+              if (!returnToStatistics) setSelected(id);
             }}
           />
         )}

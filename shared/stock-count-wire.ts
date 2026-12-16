@@ -122,6 +122,7 @@ export const expectedStockSchema = v.object({
   name: v.string(),
   active: v.boolean(),
   expectedStock: v.nullable(signedQuantitySchema),
+  averageCostKnown: v.optional(v.boolean()),
 });
 export const isStockCount = matches(stockCountSchema);
 export const isStockCountList = matches(stockCountListSchema);

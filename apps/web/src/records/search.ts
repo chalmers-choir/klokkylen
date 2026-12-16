@@ -21,6 +21,7 @@ export type StockRecordsSearch = RecordLogFilters & {
   record?: { kind: RecordKind; id: string };
   liquorBarcode?: string;
   draft?: RecordKind;
+  returnToStatistics?: HistoryRange;
 };
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -57,6 +58,8 @@ export function readStockRecordsSearch(search: Record<string, unknown>): StockRe
   const filters = readRecordFilters(search);
   if (typeof search.productId === "string" && uuid.test(search.productId) && !filters.products) filters.products = [search.productId];
   const record = search.record;
+  const returnToStatistics = readHistoryRange(search.returnToStatistics);
+  const countReturn = returnToStatistics ? { returnToStatistics } : {};
   if (
     record &&
     typeof record === "object" &&
@@ -66,17 +69,18 @@ export function readStockRecordsSearch(search: Record<string, unknown>): StockRe
     typeof record.id === "string" &&
     uuid.test(record.id)
   ) {
-    return { ...filters, record: { kind: record.kind, id: record.id } };
+    return { ...filters, ...(record.kind === "count" && countReturn), record: { kind: record.kind, id: record.id } };
   }
   const barcode = search.liquorBarcode;
   if (typeof barcode === "string" && barcode.trim() && barcode.length <= 128 && !/[\r\n\0]/.test(barcode)) {
     return { ...filters, liquorBarcode: barcode.trim() };
   }
-  return search.draft === "count" || search.draft === "stock-purchase" ? { ...filters, draft: search.draft } : filters;
+  if (search.draft === "count") return { ...filters, ...countReturn, draft: "count" };
+  return search.draft === "stock-purchase" ? { ...filters, draft: search.draft } : filters;
 }
 
 export function filtersOf(search: StockRecordsSearch): RecordLogFilters {
-  const { record: _record, liquorBarcode: _barcode, draft: _draft, ...filters } = search;
+  const { record: _record, liquorBarcode: _barcode, draft: _draft, returnToStatistics: _returnToStatistics, ...filters } = search;
   return filters;
 }
 

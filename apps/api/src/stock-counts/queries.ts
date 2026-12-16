@@ -52,6 +52,7 @@ export function expectedStock(db: PostgresJsDatabase, at: Date | null): Promise<
       name: products.name,
       active: products.active,
       expectedStock: sql<number | null>`expected.balance_after`,
+      averageCostKnown: sql<boolean>`coalesce(expected.average_cost_known_after, false)`,
     })
     .from(products)
     .leftJoinLateral(sql`(${lastMovementAsOf(products.id, time)}) expected`, sql`true`)

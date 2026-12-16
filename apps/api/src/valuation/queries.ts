@@ -5,11 +5,11 @@ import { liquorSellingPriceAt, sellingPriceAt } from "../catalogue/pricing";
 import { lastMovementAsOf } from "../ledger";
 import { inventoryFigures, liquorValue, standardDrinks } from "./figures";
 
-function stockAndValueAt(time: SQLWrapper) {
+function stockAndValueAt(time: SQLWrapper, exporting: boolean) {
   const product = sql`product.id`;
   return sql`
     with drinks as (
-      select coalesce(movement.balance_after, 0)::numeric as quantity,
+      select product.id, product.name, coalesce(movement.balance_after, 0)::numeric as quantity,
         case when movement.average_cost_known_after then movement.average_cost_after_minor end as purchase_cost,
         ${sellingPriceAt(product, time)} as selling_price
       from klokkylen.products product
@@ -61,8 +61,29 @@ function stockAndValueAt(time: SQLWrapper) {
       drink_totals.quantity::double precision as "sellableUnits",
       liquor_totals.bottles::double precision as "presentLiquorBottles",
       jsonb_build_object('drinks', ${inventoryFigures(sql`drink_totals`)}, 'liquor', ${inventoryFigures(sql`liquor_totals`)}) as inventory
+      ${exporting ? sql`` : sql`, ${uncostedDrinksAt(time)} as "uncostedDrinks"`}
     from drink_totals cross join liquor_totals
   `;
+}
+
+function uncostedDrinksAt(time: SQLWrapper) {
+  // Use the count that brought this run of positive stock on hand. Later counts may also have added units at an unknown cost.
+  return sql`coalesce((
+    select jsonb_agg(jsonb_build_object('productId', drinks.id, 'name', drinks.name, 'quantity', drinks.quantity,
+      'countId', origin.record_id) order by lower(drinks.name), drinks.id)
+    from drinks
+    left join lateral (
+      select movement.record_id
+      from klokkylen.stock_movements movement
+      join klokkylen.stock_count_records stock_count on stock_count.record_id = movement.record_id
+      where movement.product_id = drinks.id and movement.effective_at <= ${time}
+        and movement.balance_after > 0 and movement.balance_after <= movement.quantity and not movement.average_cost_known_after
+      order by movement.effective_at desc, movement.precedence desc, movement.recorded_at desc, movement.record_id desc,
+        movement.sequence desc
+      limit 1
+    ) origin on true
+    where drinks.quantity > 0 and drinks.purchase_cost is null
+  ), '[]'::jsonb)`;
 }
 
 export function valuationQuery(at?: Date, exporting = false) {
@@ -74,14 +95,14 @@ export function valuationQuery(at?: Date, exporting = false) {
       ${
         exporting
           ? sql``
-          : sql`, coalesce((select jsonb_agg(jsonb_build_object('productId', product.id, 'name', product.name, 'kind', product.kind, 'quantity', movement.balance_after)
+          : sql`, inventory."uncostedDrinks", coalesce((select jsonb_agg(jsonb_build_object('productId', product.id, 'name', product.name, 'kind', product.kind, 'quantity', movement.balance_after)
           order by product.name, product.id)
         from klokkylen.products product
         cross join lateral (${lastMovementAsOf(sql`product.id`, time)}) movement
         where movement.balance_after < 0), '[]'::jsonb) as "negativeBalances"`
       }
     from (select ${at ? sql`${at.toISOString()}::timestamptz` : sql`statement_timestamp()`} as at) valuation
-    cross join lateral (${stockAndValueAt(time)}) inventory
+    cross join lateral (${stockAndValueAt(time, exporting)}) inventory
   `;
 }
 
