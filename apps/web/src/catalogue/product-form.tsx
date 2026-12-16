@@ -22,7 +22,7 @@ import { Button } from "~/shared/ui/button";
 import { FieldDescription } from "~/shared/ui/field";
 import { Form } from "~/shared/ui/form";
 import { FormField, FormInput, FormTextarea } from "~/shared/ui/form-field";
-import { NativeSelect, NativeSelectOption } from "~/shared/ui/native-select";
+import { Select } from "~/shared/ui/select";
 import { Separator } from "~/shared/ui/separator";
 import { saveCatalogueProduct, jsonRequest } from "./api";
 import { BarcodeField, barcodeProblem } from "./barcode-field";
@@ -161,16 +161,16 @@ export function ProductForm({
               {(field) => (
                 <FormField field={field} label="Typ">
                   {(control) => (
-                    <NativeSelect
+                    <Select
                       {...control}
-                      className="w-full"
                       value={field.state.value}
                       onBlur={field.handleBlur}
-                      onChange={(event) => field.handleChange(event.target.value as ProductDetails["kind"])}
-                    >
-                      <NativeSelectOption value="unit">Säljs per burk eller flaska</NativeSelectOption>
-                      <NativeSelectOption value="liquor">Sprit</NativeSelectOption>
-                    </NativeSelect>
+                      onValueChange={field.handleChange}
+                      options={[
+                        { value: "unit", label: "Säljs per burk eller flaska" },
+                        { value: "liquor", label: "Sprit" },
+                      ]}
+                    />
                   )}
                 </FormField>
               )}
@@ -180,19 +180,13 @@ export function ProductForm({
                 {(field) => (
                   <FormField field={field} label="Förpackning">
                     {(control) => (
-                      <NativeSelect
+                      <Select
                         {...control}
-                        className="w-full"
                         value={field.state.value}
                         onBlur={field.handleBlur}
-                        onChange={(event) => field.handleChange(event.target.value as NonNullable<ProductDetails["container"]>)}
-                      >
-                        {containers.map((item) => (
-                          <NativeSelectOption key={item} value={item}>
-                            {item === "can" ? "Burk" : "Flaska"}
-                          </NativeSelectOption>
-                        ))}
-                      </NativeSelect>
+                        onValueChange={field.handleChange}
+                        options={containers.map((value) => ({ value, label: value === "can" ? "Burk" : "Flaska" }))}
+                      />
                     )}
                   </FormField>
                 )}
@@ -266,23 +260,21 @@ export function ProductForm({
                 >
                   {(control) => (
                     <>
-                      <NativeSelect
+                      <Select
                         {...control}
-                        className="w-full"
                         value={field.state.value}
                         aria-required
                         onBlur={field.handleBlur}
-                        onChange={(event) => field.handleChange(event.target.value as typeof shelf)}
-                      >
-                        <NativeSelectOption value="" disabled>
-                          Välj hyllplan
-                        </NativeSelectOption>
-                        {shelves.map((item) => (
-                          <NativeSelectOption key={item} value={item} disabled={item === "alcohol-free" && exceedsAlcoholFreeLimit}>
-                            {shelfLabels[item]}
-                          </NativeSelectOption>
-                        ))}
-                      </NativeSelect>
+                        onValueChange={field.handleChange}
+                        options={[
+                          { value: "", label: "Välj hyllplan", disabled: true },
+                          ...shelves.map((value) => ({
+                            value,
+                            label: shelfLabels[value],
+                            disabled: value === "alcohol-free" && exceedsAlcoholFreeLimit,
+                          })),
+                        ]}
+                      />
                       {(exceedsAlcoholFreeLimit || shelf === "alcohol-free") && (
                         <FieldDescription id="shelf-hint">Hyllplanet Alkoholfritt kräver högst 0,5 % alkohol.</FieldDescription>
                       )}

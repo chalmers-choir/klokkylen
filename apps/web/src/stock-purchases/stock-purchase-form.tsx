@@ -15,10 +15,12 @@ import { localDateTime, readLocalDateTime, validateLocalDateTime } from "~/share
 import { decimal, wholeNumber } from "~/shared/form-validation";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
+import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem } from "~/shared/ui/combobox";
 import { DateTimeField } from "~/shared/ui/date-picker";
 import { AppDialog } from "~/shared/ui/dialog";
+import { EmptyState } from "~/shared/ui/empty-state";
 import { Form } from "~/shared/ui/form";
-import { FormInput, FormTextarea } from "~/shared/ui/form-field";
+import { FormField, FormInput, FormTextarea } from "~/shared/ui/form-field";
 import { suppliersQuery } from "~/suppliers/api";
 import { saveStockPurchaseOptions } from "./mutations";
 import {
@@ -224,24 +226,39 @@ export function StockPurchaseForm({
     <div className="max-w-xs">
       <form.Field name="supplier">
         {(field) => (
-          <FormInput
-            field={field}
-            label="Leverantör (valfri)"
-            control={{
-              list: "supplier-options",
-              maxLength: maxSupplierNameLength,
-              autoComplete: "off",
-              className: "h-11",
-              placeholder: "Välj eller skriv en ny",
-            }}
-          />
+          <FormField field={field} label="Leverantör (valfri)">
+            {(control) => (
+              <Combobox
+                items={(suppliers.data ?? []).map(({ name }) => name)}
+                value={null}
+                inputValue={field.state.value}
+                onInputValueChange={(value, { reason }) => {
+                  if (reason === "input-change") field.handleChange(value);
+                }}
+                onValueChange={(name) => {
+                  if (name !== null) field.handleChange(name);
+                }}
+              >
+                <ComboboxInput
+                  {...control}
+                  onBlur={field.handleBlur}
+                  maxLength={maxSupplierNameLength}
+                  autoComplete="off"
+                  className="h-11"
+                  placeholder="Välj eller skriv en ny"
+                />
+                <ComboboxContent>
+                  {(name: string) => (
+                    <ComboboxItem key={name} value={name}>
+                      {name}
+                    </ComboboxItem>
+                  )}
+                </ComboboxContent>
+              </Combobox>
+            )}
+          </FormField>
         )}
       </form.Field>
-      <datalist id="supplier-options">
-        {suppliers.data?.map(({ id, name }) => (
-          <option key={id} value={name} />
-        ))}
-      </datalist>
     </div>
   );
 
@@ -294,11 +311,7 @@ export function StockPurchaseForm({
         <fieldset disabled={save.isPending || adding} className="grid min-w-0 gap-5">
           <fieldset className="min-w-0">
             <legend className="text-lg font-semibold tracking-tight">Kvittorader</legend>
-            {!lines.length && !adding && (
-              <p className="mt-2 rounded-xl border border-dashed px-4 py-6 text-sm text-muted-foreground">
-                Lägg till dryckerna på kvittot.
-              </p>
-            )}
+            {!lines.length && !adding && <EmptyState className="mt-2">Lägg till dryckerna på kvittot.</EmptyState>}
             <div className={lines.length ? "mt-2 grid gap-3" : undefined}>
               {lines.map((line, index) => {
                 const { submitted, pantMinor } = amounts[index]!;

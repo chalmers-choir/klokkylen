@@ -65,7 +65,14 @@ function navigation(path: string, session = admin) {
           "/api/auth/session": session,
           [`/api/stock-purchases/${testRecordId}`]: testStockPurchase,
           "/api/products": { products: [], today: "2026-12-09" },
-          "/api/valuation": { ...totals, at, negativeBalances: [], drinkPurchaseValueMinor: 0, liquorPurchaseValueMinor: 0 },
+          "/api/valuation": {
+            ...totals,
+            at,
+            negativeBalances: [],
+            uncostedDrinks: [],
+            drinkPurchaseValueMinor: 0,
+            liquorPurchaseValueMinor: 0,
+          },
           "/api/history?range=30": {
             from: at,
             through: at,

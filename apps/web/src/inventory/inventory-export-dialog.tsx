@@ -1,10 +1,10 @@
-import { historyRangeLabels, historyRanges, readHistoryRange, type HistoryRange } from "@klokkylen/contracts/history";
+import { historyRangeLabels, historyRanges, type HistoryRange } from "@klokkylen/contracts/history";
 import { inventoryViewLabels, inventoryViews, type InventoryView } from "@klokkylen/contracts/valuation";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { buttonVariants } from "~/shared/ui/button";
 import { AppDialog } from "~/shared/ui/dialog";
-import { NativeSelect, NativeSelectOption } from "~/shared/ui/native-select";
+import { Select } from "~/shared/ui/select";
 import { valuationQuery } from "~/valuation/api";
 
 export function InventoryExportDialog({ range, view, onClose }: { range: HistoryRange; view: InventoryView; onClose: () => void }) {
@@ -21,43 +21,31 @@ export function InventoryExportDialog({ range, view, onClose }: { range: History
       <div className="grid gap-4 pb-4 sm:pb-5">
         <label className="grid gap-1.5 text-sm font-medium">
           Innehåll
-          <NativeSelect
-            className="w-full"
+          <Select
             value={dataset}
-            onChange={(event) => setDataset(event.target.value === "history" ? "history" : "valuation")}
-          >
-            <NativeSelectOption value="valuation">Aktuellt lagervärde</NativeSelectOption>
-            <NativeSelectOption value="history">Lagerhistorik</NativeSelectOption>
-          </NativeSelect>
+            onValueChange={setDataset}
+            options={[
+              { value: "valuation", label: "Aktuellt lagervärde" },
+              { value: "history", label: "Lagerhistorik" },
+            ]}
+          />
         </label>
         <label className="grid gap-1.5 text-sm font-medium">
           Lagertyp
-          <NativeSelect
-            className="w-full"
+          <Select
             value={exportView}
-            onChange={(event) => setExportView(event.target.value === "liquor" ? "liquor" : "drinks")}
-          >
-            {inventoryViews.map((option) => (
-              <NativeSelectOption key={option} value={option}>
-                {inventoryViewLabels[option]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            onValueChange={setExportView}
+            options={inventoryViews.map((value) => ({ value, label: inventoryViewLabels[value] }))}
+          />
         </label>
         {dataset === "history" && (
           <label className="grid gap-1.5 text-sm font-medium">
             Period
-            <NativeSelect
-              className="w-full"
+            <Select
               value={exportRange}
-              onChange={(event) => setExportRange(readHistoryRange(event.target.value) ?? range)}
-            >
-              {historyRanges.map((option) => (
-                <NativeSelectOption key={option} value={option}>
-                  {historyRangeLabels[option]}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              onValueChange={setExportRange}
+              options={historyRanges.map((value) => ({ value, label: historyRangeLabels[value] }))}
+            />
           </label>
         )}
         <div className="dialog-actions">

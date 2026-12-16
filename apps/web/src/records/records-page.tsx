@@ -6,6 +6,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import {
   ChevronRight,
   ClipboardCheck,
+  Download,
   GlassWater,
   Gift,
   PackageOpen,
@@ -28,8 +29,10 @@ import { Badge } from "~/shared/ui/badge";
 import { Button, buttonVariants } from "~/shared/ui/button";
 import { DatePicker, DateTimeField } from "~/shared/ui/date-picker";
 import { AppDialog } from "~/shared/ui/dialog";
+import { EmptyState } from "~/shared/ui/empty-state";
 import { Input } from "~/shared/ui/input";
 import { Label } from "~/shared/ui/label";
+import { PageHeader } from "~/shared/ui/page-header";
 import { cn } from "~/shared/utils";
 import { CountDetails } from "~/stock-counts/count-details";
 import { CountForm } from "~/stock-counts/count-form";
@@ -111,13 +114,17 @@ export function RecordsPage() {
   const creation = draft ?? (liquorBarcode ? "stock-purchase" : undefined);
   const days = items ? byDay(items) : [];
   return (
-    <section className="grid gap-4" aria-labelledby="records-title">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 id="records-title">Händelser</h1>
-        <a href={recordsCsvUrl(filters)} className={buttonVariants({ variant: "outline" })}>
-          Ladda ned CSV
-        </a>
-      </header>
+    <section className="grid gap-5" aria-labelledby="records-title">
+      <PageHeader
+        title="Händelser"
+        titleId="records-title"
+        className="mb-0"
+        actions={
+          <a href={recordsCsvUrl(filters)} className={buttonVariants({ variant: "outline", size: "page" })}>
+            <Download aria-hidden="true" /> Ladda ned CSV
+          </a>
+        }
+      />
       <div>
         <RecordFilters key={filterReset} search={filters} onChange={changeFilters} searching={records.isPlaceholderData} />
         {filtered && (
@@ -151,11 +158,7 @@ export function RecordsPage() {
           Läser in händelser…
         </p>
       )}
-      {items?.length === 0 && (
-        <p role="status" className="rounded-xl border bg-card p-6 text-sm">
-          {filtered ? "Inga händelser matchar filtren." : "Inga händelser har registrerats."}
-        </p>
-      )}
+      {items?.length === 0 && <EmptyState>{filtered ? "Inga händelser matchar filtren." : "Inga händelser har registrerats."}</EmptyState>}
       <div className={records.isPlaceholderData ? "grid gap-5 opacity-60" : "grid gap-5"} aria-busy={records.isPlaceholderData}>
         {days.map((day) => (
           <section key={day.key} aria-label={day.title} className="grid gap-2">

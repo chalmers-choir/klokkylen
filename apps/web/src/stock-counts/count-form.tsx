@@ -15,6 +15,7 @@ import { decimal, wholeNumber } from "~/shared/form-validation";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { DateTimeField } from "~/shared/ui/date-picker";
+import { EmptyState } from "~/shared/ui/empty-state";
 import { Form } from "~/shared/ui/form";
 import { FormInput, FormTextarea } from "~/shared/ui/form-field";
 import { Input } from "~/shared/ui/input";
@@ -281,11 +282,11 @@ export function CountForm({ catalogue, onCancel, onSave }: { catalogue: ProductL
           </ul>
         ) : (
           !adding && (
-            <p className="mb-4 rounded-xl border border-dashed bg-muted/20 p-4 text-sm text-muted-foreground">
+            <EmptyState className="mb-4">
               {drinks.length
                 ? "Lägg till dryckerna du hittar i kylen och reservlagret."
                 : "Registrera en dryck i produktkatalogen för att börja inventera."}
-            </p>
+            </EmptyState>
           )
         )
       }
