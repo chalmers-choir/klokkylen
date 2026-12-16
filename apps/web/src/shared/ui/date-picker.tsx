@@ -7,8 +7,8 @@ import { Calendar } from "./calendar";
 import { Field, FieldError } from "./field";
 import type { StringField } from "./form-field";
 import { Label } from "./label";
-import { NativeSelect, NativeSelectOption } from "./native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
+import { Select } from "./select";
 
 export function DatePicker({
   id,
@@ -100,7 +100,7 @@ function TimePicker({
 }) {
   const [open, setOpen] = useState(false);
   const [hour = "00", minute = "00"] = (value || "00:00").split(":");
-  const parts = [hour, minute];
+  const parts = [hour, minute] as const;
   const time = parts.join(":");
 
   return (
@@ -128,18 +128,13 @@ function TimePicker({
             return (
               <div key={label} className="grid gap-1.5">
                 <Label htmlFor={partId}>{label}</Label>
-                <NativeSelect
+                <Select
                   id={partId}
                   className="w-full tabular-nums"
-                  value={parts[index]}
-                  onChange={(event) => onChange(parts.map((part, i) => (i === index ? event.target.value : part)).join(":"))}
-                >
-                  {options.map((option) => (
-                    <NativeSelectOption key={option} value={option}>
-                      {option}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
+                  value={parts[index] ?? "00"}
+                  onValueChange={(value) => onChange(parts.map((part, i) => (i === index ? value : part)).join(":"))}
+                  options={options.map((value) => ({ value, label: value }))}
+                />
               </div>
             );
           })}

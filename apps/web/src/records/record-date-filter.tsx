@@ -1,4 +1,4 @@
-import { historyRangeLabels, historyRanges, readHistoryRange, type HistoryRange } from "@klokkylen/contracts/history";
+import { historyRangeLabels, historyRanges, type HistoryRange } from "@klokkylen/contracts/history";
 import { useForm, useStore } from "@tanstack/react-form";
 import { CalendarDays, ChevronDown } from "lucide-react";
 import { useState } from "react";
@@ -7,8 +7,8 @@ import { Button } from "~/shared/ui/button";
 import { DatePicker } from "~/shared/ui/date-picker";
 import { Form } from "~/shared/ui/form";
 import { FormField } from "~/shared/ui/form-field";
-import { NativeSelect, NativeSelectOption } from "~/shared/ui/native-select";
 import { Popover, PopoverContent, PopoverTrigger } from "~/shared/ui/popover";
+import { Select } from "~/shared/ui/select";
 import { RecordSearchBox } from "./record-search-box";
 import type { RecordLogFilters } from "./search";
 
@@ -85,22 +85,19 @@ function RecordDates({ filter: { range, from, through }, onChange }: { filter: D
             {(field) => (
               <FormField field={field} label="Period" className="min-w-0 gap-1.5">
                 {(control) => (
-                  <NativeSelect
+                  <Select
                     {...control}
                     value={field.state.value}
-                    className="w-full"
-                    onChange={(event) => {
-                      field.handleChange(readHistoryRange(event.target.value) ?? "all");
+                    onValueChange={(range) => {
+                      field.handleChange(range);
                       form.setFieldValue("from", "");
                       form.setFieldValue("through", "");
                     }}
-                  >
-                    {historyRanges.map((range) => (
-                      <NativeSelectOption key={range} value={range}>
-                        {range === "all" ? "Alla datum" : `Senaste ${historyRangeLabels[range]}`}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                    options={historyRanges.map((value) => ({
+                      value,
+                      label: value === "all" ? "Alla datum" : `Senaste ${historyRangeLabels[value]}`,
+                    }))}
+                  />
                 )}
               </FormField>
             )}

@@ -10,7 +10,9 @@ import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Badge } from "~/shared/ui/badge";
 import { Button, buttonVariants } from "~/shared/ui/button";
 import { AppDialog } from "~/shared/ui/dialog";
+import { EmptyState } from "~/shared/ui/empty-state";
 import { Input } from "~/shared/ui/input";
+import { PageHeader } from "~/shared/ui/page-header";
 import { cn } from "~/shared/utils";
 import { catalogueChangesQuery, catalogueRequest, saveCatalogueProduct, jsonRequest, productsQuery, productSearchQuery } from "./api";
 import { refreshCatalogue } from "./cache";
@@ -49,22 +51,22 @@ export function CataloguePage() {
 
   return (
     <>
-      <header className="mb-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1>Produktkatalog</h1>
+      <PageHeader
+        title="Produktkatalog"
+        actions={
           <Link
             to="/admin/products"
             search={{ ...browse, create: true }}
             aria-haspopup="dialog"
             disabled={!catalogue.data}
-            className={buttonVariants()}
+            className={buttonVariants({ size: "page" })}
             resetScroll={false}
           >
-            <Plus data-icon="inline-start" />
+            <Plus aria-hidden="true" />
             Ny produkt
           </Link>
-        </div>
-      </header>
+        }
+      />
       {catalogue.data && (
         <AppDialog
           open={creating || Boolean(productId)}
@@ -138,13 +140,13 @@ export function CataloguePage() {
           </Alert>
         )}
         {visibleProducts?.length === 0 && (
-          <p className="mt-4 text-sm text-muted-foreground">
+          <EmptyState className="mt-4">
             {unpriced
               ? "Inga produkter utan pris matchar filtret."
               : term
                 ? "Inga produkter matchar sökningen."
                 : "Inga produkter har registrerats ännu."}
-          </p>
+          </EmptyState>
         )}
         {!!visibleProducts?.length && (
           <div className="mt-4 grid grid-cols-1 gap-5">

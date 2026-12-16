@@ -10,6 +10,7 @@ import { pageQueryRefresh } from "~/shared/page-query";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button, buttonVariants } from "~/shared/ui/button";
 import { AppDialog } from "~/shared/ui/dialog";
+import { EmptyState } from "~/shared/ui/empty-state";
 import { liquorBottlesQuery, liquorProductsQuery } from "./api";
 import { bottleLabel, fillPercent, formatBottleCount, formatCentilitres } from "./format";
 import { EmptyForm, VoidForm } from "./forms";
@@ -271,7 +272,7 @@ export function LiquorPage() {
           </Button>
         </Alert>
       )}
-      {liquor.data && !present.length && <p className="text-sm text-muted-foreground">Inga spritflaskor i lager.</p>}
+      {liquor.data && !present.length && <EmptyState>Inga spritflaskor i lager.</EmptyState>}
       {present.length > 0 && (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {present.map((product) => (

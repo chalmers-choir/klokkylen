@@ -1,6 +1,7 @@
 import type { Product } from "@klokkylen/contracts/catalogue";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { productsQuery } from "~/catalogue/api";
 import { LiquorPage } from "~/liquor/liquor-page";
@@ -9,6 +10,8 @@ import { Alert, AlertDescription, AlertTitle } from "~/shared/ui/alert";
 import { Badge } from "~/shared/ui/badge";
 import { Button } from "~/shared/ui/button";
 import { AppDialog } from "~/shared/ui/dialog";
+import { EmptyState } from "~/shared/ui/empty-state";
+import { PageHeader } from "~/shared/ui/page-header";
 import { CountForm } from "~/stock-counts/count-form";
 import { StockPurchaseForm } from "~/stock-purchases/stock-purchase-form";
 
@@ -24,17 +27,19 @@ export function StockPage() {
 
   return (
     <>
-      <header className="mb-6 grid gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
-        <h1>Lager</h1>
-        <div className="grid grid-cols-2 gap-2 sm:flex">
-          <Button variant="outline" className="h-11" aria-haspopup="dialog" onClick={() => setCreating("count")}>
-            Ny inventering
-          </Button>
-          <Button className="h-11" aria-haspopup="dialog" onClick={() => setCreating("stock-purchase")}>
-            Registrera inköp
-          </Button>
-        </div>
-      </header>
+      <PageHeader
+        title="Lager"
+        actions={
+          <>
+            <Button variant="outline" size="page" aria-haspopup="dialog" onClick={() => setCreating("count")}>
+              <Plus aria-hidden="true" /> Ny inventering
+            </Button>
+            <Button size="page" aria-haspopup="dialog" onClick={() => setCreating("stock-purchase")}>
+              <Plus aria-hidden="true" /> Registrera inköp
+            </Button>
+          </>
+        }
+      />
       <div className="grid gap-8">
         <DrinkOverview />
         <section aria-labelledby="stock-liquor">
@@ -96,7 +101,7 @@ function DrinkOverview() {
           <AlertDescription>Saldot ska inte kunna understiga noll. Gör en inventering för att rätta det.</AlertDescription>
         </Alert>
       )}
-      {products.data && !drinks.length && <p className="text-sm text-muted-foreground">Inga burkar eller flaskor i katalogen.</p>}
+      {products.data && !drinks.length && <EmptyState>Inga burkar eller flaskor i katalogen.</EmptyState>}
       <div className="grid gap-6">
         {sections.map(({ title, drinks }) => (
           <section key={title} aria-labelledby={`stock-${title}`}>

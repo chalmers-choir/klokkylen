@@ -6,8 +6,10 @@ import { useState } from "react";
 import { wholeNumber } from "~/shared/form-validation";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
+import { EmptyState } from "~/shared/ui/empty-state";
 import { Form } from "~/shared/ui/form";
 import { FormInput } from "~/shared/ui/form-field";
+import { PageHeader } from "~/shared/ui/page-header";
 import { pendingReportsQuery } from "./api";
 import { resolveReportOptions } from "./mutations";
 
@@ -17,9 +19,7 @@ export function ReportsPage() {
   const reports = useQuery(pendingReportsQuery);
   return (
     <>
-      <header className="mb-5 border-b pb-4">
-        <h1>Rapporterat som slut</h1>
-      </header>
+      <PageHeader title="Rapporterat som slut" />
       {reports.isPending && (
         <p role="status" className="text-sm text-muted-foreground">
           Läser in rapporter…
@@ -33,11 +33,7 @@ export function ReportsPage() {
           </Button>
         </Alert>
       )}
-      {reports.data?.length === 0 && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Inga väntande rapporter.
-        </p>
-      )}
+      {reports.data?.length === 0 && <EmptyState>Inga väntande rapporter.</EmptyState>}
       {Boolean(reports.data?.length) && (
         <ul className="divide-y rounded-xl border bg-card px-4 sm:px-5">
           {reports.data?.map((report) => (

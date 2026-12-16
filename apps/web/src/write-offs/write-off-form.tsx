@@ -23,7 +23,7 @@ import { DateTimeField } from "~/shared/ui/date-picker";
 import { Form } from "~/shared/ui/form";
 import { FormInput, FormTextarea } from "~/shared/ui/form-field";
 import { Label } from "~/shared/ui/label";
-import { NativeSelect, NativeSelectOption } from "~/shared/ui/native-select";
+import { Select } from "~/shared/ui/select";
 import { expectedBottlesQuery } from "~/stock-counts/api";
 import { saveWriteOffOptions } from "./mutations";
 
@@ -125,21 +125,17 @@ export function WriteOffForm({
               {(field) => (
                 <div className="grid content-start gap-2">
                   <Label htmlFor="waste-reason">Orsak</Label>
-                  <NativeSelect
+                  <Select
                     id="waste-reason"
-                    className="w-full"
                     value={field.state.value}
                     aria-required
                     aria-invalid={field.state.meta.errors.length > 0 || undefined}
-                    onChange={(event) => field.handleChange(event.target.value as WasteReason | "")}
-                  >
-                    <NativeSelectOption value="">Välj orsak</NativeSelectOption>
-                    {wasteReasons.map((reason) => (
-                      <NativeSelectOption key={reason} value={reason}>
-                        {wasteReasonLabels[reason]}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                    onValueChange={field.handleChange}
+                    options={[
+                      { value: "", label: "Välj orsak" },
+                      ...wasteReasons.map((value) => ({ value, label: wasteReasonLabels[value] })),
+                    ]}
+                  />
                   {field.state.meta.errors.map((error) => (
                     <p key={String(error)} className="text-sm text-destructive">
                       {String(error)}
@@ -206,27 +202,24 @@ export function WriteOffForm({
                       {(field) => (
                         <div className="grid gap-2">
                           <Label htmlFor={`bottle-${line.key}`}>Flaska</Label>
-                          <NativeSelect
+                          <Select
                             id={`bottle-${line.key}`}
-                            className="w-full"
                             value={field.state.value}
                             aria-required
                             disabled={!effectiveAt || !bottles.isSuccess}
                             aria-invalid={field.state.meta.errors.length > 0 || undefined}
-                            onChange={(event) => field.handleChange(event.target.value)}
-                          >
-                            <NativeSelectOption value="">Välj flaska</NativeSelectOption>
-                            {line.bottleId && !selected && (
-                              <NativeSelectOption value={line.bottleId} disabled>
-                                {bottleLabel(line.bottleId)} · saknas vid tidpunkten
-                              </NativeSelectOption>
-                            )}
-                            {choices.map((bottle) => (
-                              <NativeSelectOption key={bottle.bottleId} value={bottle.bottleId}>
-                                {bottleLabel(bottle.bottleId)} · {formatCentilitres(bottle.remainingMl)} kvar
-                              </NativeSelectOption>
-                            ))}
-                          </NativeSelect>
+                            onValueChange={field.handleChange}
+                            options={[
+                              { value: "", label: "Välj flaska" },
+                              ...(line.bottleId && !selected
+                                ? [{ value: line.bottleId, label: `${bottleLabel(line.bottleId)} · saknas vid tidpunkten`, disabled: true }]
+                                : []),
+                              ...choices.map(({ bottleId, remainingMl }) => ({
+                                value: bottleId,
+                                label: `${bottleLabel(bottleId)} · ${formatCentilitres(remainingMl)} kvar`,
+                              })),
+                            ]}
+                          />
                           {effectiveAt && bottles.isPending && (
                             <p role="status" className="text-sm text-muted-foreground">
                               Hämtar flaskor…

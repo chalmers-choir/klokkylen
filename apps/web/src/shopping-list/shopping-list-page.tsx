@@ -1,10 +1,13 @@
 import { wishArchiveSchema } from "@klokkylen/contracts/public-wire";
 import type { BelowMinimumDrink, WishedProduct } from "@klokkylen/contracts/shopping-list";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { formatCentilitres } from "~/liquor/format";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
+import { Checkbox } from "~/shared/ui/checkbox";
+import { EmptyState } from "~/shared/ui/empty-state";
+import { PageHeader } from "~/shared/ui/page-header";
 import { wishRequest } from "~/wishes/api";
 import { shoppingListQuery } from "./api";
 
@@ -12,9 +15,7 @@ export function ShoppingListPage() {
   const list = useQuery(shoppingListQuery);
   return (
     <>
-      <header className="mb-5 border-b pb-4">
-        <h1>Att köpa</h1>
-      </header>
+      <PageHeader title="Att köpa" />
       {list.isPending && (
         <p role="status" className="text-sm text-muted-foreground">
           Läser in Att köpa…
@@ -36,9 +37,7 @@ export function ShoppingListPage() {
               Önskemål
             </h2>
             {list.data.wishes.length === 0 ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                Inga aktiva önskemål.
-              </p>
+              <EmptyState>Inga aktiva önskemål.</EmptyState>
             ) : (
               <ul className="divide-y rounded-xl border bg-card px-4 sm:px-5">
                 {list.data.wishes.map((group) => (
@@ -56,12 +55,7 @@ export function ShoppingListPage() {
 /** A shopping checklist. Ticks live only in this page's state, so they reset on reload. */
 function BelowMinimumList({ drinks }: { drinks: BelowMinimumDrink[] }) {
   const [done, setDone] = useState<ReadonlySet<string>>(new Set());
-  if (drinks.length === 0)
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Inga drycker är på eller under sin miniminivå.
-      </p>
-    );
+  if (drinks.length === 0) return <EmptyState>Inga drycker är på eller under sin miniminivå.</EmptyState>;
   const toggle = (id: string) =>
     setDone((current) => {
       const next = new Set(current);
@@ -89,14 +83,16 @@ function BelowMinimumList({ drinks }: { drinks: BelowMinimumDrink[] }) {
 }
 
 function BelowMinimumRow({ drink, checked, onToggle }: { drink: BelowMinimumDrink; checked: boolean; onToggle: () => void }) {
+  const id = useId();
   const liquor = drink.kind === "liquor";
   const amount = (value: number) => (liquor ? formatCentilitres(value) : `${value} st`);
   return (
     <li>
       <label
+        htmlFor={id}
         className={`flex min-h-16 cursor-pointer items-center gap-3 px-4 py-3 hover:bg-muted/55 has-focus-visible:bg-muted/55 sm:px-5 ${checked ? "text-muted-foreground" : ""}`}
       >
-        <input type="checkbox" checked={checked} onChange={onToggle} className="size-6 shrink-0 accent-primary" />
+        <Checkbox id={id} checked={checked} onCheckedChange={onToggle} className="size-6" />
         <span className="min-w-0 flex-1">
           <span className={`block font-medium wrap-anywhere ${checked ? "line-through" : ""}`}>{drink.name}</span>
           <span className="block text-sm text-muted-foreground tabular-nums">

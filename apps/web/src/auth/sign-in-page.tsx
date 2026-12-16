@@ -3,7 +3,8 @@ import { useLocation } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/shared/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "~/shared/ui/card";
+import { PageHeader } from "~/shared/ui/page-header";
 import { Spinner } from "~/shared/ui/spinner";
 import { hubSignInHref, signInLocally, signInMethodsQuery } from "./api";
 
@@ -47,12 +48,15 @@ export function SignInPage() {
   return (
     <Card className="mx-auto max-w-md">
       <CardHeader>
-        <CardTitle>
-          <h1 className="flex items-center gap-3">
-            <img src="/icon-192.png?v=2" width={44} height={44} alt="" className="size-11 shrink-0" />
-            Klokkylen
-          </h1>
-        </CardTitle>
+        <PageHeader
+          className="mb-2"
+          title={
+            <span className="flex items-center gap-3">
+              <img src="/icon-192.png?v=2" width={44} height={44} alt="" className="size-11 shrink-0" />
+              Klokkylen
+            </span>
+          }
+        />
         <CardDescription>Logga in med ditt CSK Hub-konto för att se vad som finns i kylen.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">

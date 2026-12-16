@@ -4,7 +4,8 @@ import { useId, useState } from "react";
 import { formatPrice } from "~/catalogue/format";
 import { bottleLabel, fillPercent, formatCentilitres } from "~/liquor/format";
 import { Button } from "~/shared/ui/button";
-import { NativeSelect, NativeSelectOption } from "~/shared/ui/native-select";
+import { Select } from "~/shared/ui/select";
+import { Slider } from "~/shared/ui/slider";
 import { fillMillilitres } from "./count-review";
 
 export function BottleFill({ remainingMl, volumeMl }: { remainingMl: number; volumeMl: number }) {
@@ -30,19 +31,20 @@ function FillSlider({
   const id = useId();
   return (
     <div className="grid min-w-0 gap-1">
-      <label htmlFor={id} className="text-sm">
-        {label} <span className="tabular-nums">{percent} %</span>
-      </label>
-      <input
-        id={id}
-        type="range"
-        className="h-9 w-full accent-primary"
+      <p id={id} className="text-sm">
+        {label}{" "}
+        <span aria-hidden="true" className="tabular-nums">
+          {percent} %
+        </span>
+      </p>
+      <Slider
+        label={id}
         min={minimum}
         max={100}
         step={10}
         value={percent}
-        aria-valuetext={percent + " procent"}
-        onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
+        getAriaValueText={(_, value) => value + " procent"}
+        onValueChange={onChange}
       />
     </div>
   );
@@ -137,14 +139,16 @@ export function FoundBottleEntry({ products, onAdd }: { products: Product[]; onA
       <label htmlFor={id} className="text-sm font-medium">
         Spritprodukt
       </label>
-      <NativeSelect id={id} className="w-full" value={productId} onChange={(event) => setProductId(event.target.value)}>
-        <NativeSelectOption value="">Välj produkt</NativeSelectOption>
-        {products.map(({ id, name, volumeMl }) => (
-          <NativeSelectOption key={id} value={id}>
-            {name} · {formatCentilitres(volumeMl ?? 0)}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      <Select
+        id={id}
+        className="w-full"
+        value={productId}
+        onValueChange={setProductId}
+        options={[
+          { value: "", label: "Välj produkt" },
+          ...products.map(({ id, name, volumeMl }) => ({ value: id, label: `${name} · ${formatCentilitres(volumeMl ?? 0)}` })),
+        ]}
+      />
       {product?.volumeMl && (
         <>
           <FillSlider label="Uppskattad fyllnad" minimum={10} percent={percent} onChange={setPercent} />

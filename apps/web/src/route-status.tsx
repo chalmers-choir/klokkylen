@@ -1,6 +1,8 @@
 import { Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
-import { Button } from "~/shared/ui/button";
+import { Button, buttonVariants } from "~/shared/ui/button";
+import { PageHeader } from "~/shared/ui/page-header";
 import { Spinner } from "~/shared/ui/spinner";
 
 export function RoutePending() {
@@ -31,9 +33,9 @@ export function RouteError({ error }: ErrorComponentProps) {
 export function RouteMissing() {
   return (
     <div className="py-6">
-      <h1>Sidan finns inte</h1>
-      <Link to="/" className="text-primary underline">
-        Till kylen
+      <PageHeader title="Sidan finns inte" />
+      <Link to="/" className={buttonVariants({ size: "page", variant: "outline" })}>
+        <ArrowLeft aria-hidden="true" /> Till kylen
       </Link>
     </div>
   );

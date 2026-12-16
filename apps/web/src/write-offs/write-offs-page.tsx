@@ -8,6 +8,8 @@ import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Badge } from "~/shared/ui/badge";
 import { Button, buttonVariants } from "~/shared/ui/button";
 import { AppDialog } from "~/shared/ui/dialog";
+import { EmptyState } from "~/shared/ui/empty-state";
+import { PageHeader } from "~/shared/ui/page-header";
 import { writeOffsQuery } from "./api";
 import { WriteOffDetails } from "./write-off-details";
 import { WriteOffForm, type WriteOffPrefill } from "./write-off-form";
@@ -48,20 +50,21 @@ export function WriteOffsPage() {
 
   return (
     <>
-      <header className="grid gap-5 border-b border-primary/25 pb-5 sm:flex sm:items-end sm:justify-between">
-        <h1>Svinn och representation</h1>
-        <Button
-          type="button"
-          size="lg"
-          className="h-11 px-2 sm:px-4"
-          aria-haspopup="dialog"
-          onClick={() => void navigate({ search: { kind, draft: true }, resetScroll: false })}
-        >
-          <Plus aria-hidden="true" /> {create}
-        </Button>
-      </header>
+      <PageHeader
+        title="Svinn och representation"
+        actions={
+          <Button
+            type="button"
+            size="page"
+            aria-haspopup="dialog"
+            onClick={() => void navigate({ search: { kind, draft: true }, resetScroll: false })}
+          >
+            <Plus aria-hidden="true" /> {create}
+          </Button>
+        }
+      />
 
-      <nav className="my-4 flex flex-wrap gap-1.5" aria-label="Välj typ">
+      <nav className="mb-4 flex w-fit flex-wrap gap-1 rounded-full bg-muted p-1" aria-label="Välj typ">
         {(Object.keys(kinds) as WriteOffKind[]).map((value) => (
           <Link
             key={value}
@@ -71,8 +74,8 @@ export function WriteOffsPage() {
             preload={false}
             aria-current={value === kind ? "page" : undefined}
             className={buttonVariants({
-              variant: value === kind ? "secondary" : "ghost",
-              className: "min-h-10 rounded-md aria-[current=page]:font-semibold",
+              variant: value === kind ? "default" : "ghost",
+              size: "sm",
             })}
           >
             {kinds[value].name}
@@ -94,11 +97,7 @@ export function WriteOffsPage() {
             </Button>
           </Alert>
         )}
-        {list.isSuccess && !items?.length && (
-          <p className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground" role="status">
-            {empty}
-          </p>
-        )}
+        {list.isSuccess && !items?.length && <EmptyState>{empty}</EmptyState>}
         {[...byMonth(items ?? [])].map(([month, records]) => (
           <section key={month} className="overflow-hidden rounded-xl border bg-card">
             <h2 className="border-b bg-muted/45 px-4 py-2.5 text-sm font-semibold capitalize sm:px-5">{month}</h2>

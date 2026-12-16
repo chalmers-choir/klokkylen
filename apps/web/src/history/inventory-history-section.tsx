@@ -6,6 +6,7 @@ import { useState } from "react";
 import { formatPrice } from "~/catalogue/format";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button, buttonVariants } from "~/shared/ui/button";
+import { EmptyState } from "~/shared/ui/empty-state";
 import { inventoryHistoryQuery } from "./api";
 import { HistoryChart } from "./history-chart";
 
@@ -24,7 +25,7 @@ function TopSellers({ sellers, view }: { sellers: TopSeller[]; view: InventoryVi
       </h3>
       <p className="mb-3 text-sm text-muted-foreground">Det som saknats vid inventeringarna under perioden.</p>
       {sellers.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Ingen försäljning under perioden.</p>
+        <EmptyState>Ingen försäljning under perioden.</EmptyState>
       ) : (
         <ol className="grid gap-3">
           {sellers.map(({ productId, name, quantity }, index) => (
