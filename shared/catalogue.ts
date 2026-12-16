@@ -53,11 +53,16 @@ export type Price = {
   effectiveDate: string;
 };
 
+export type CatalogueField = keyof ProductDetails | "active" | "removedAt";
+export type CatalogueFieldValue = string | number | boolean | string[] | null;
+export type CatalogueFieldsChanged = Partial<Record<CatalogueField, { before: CatalogueFieldValue; after: CatalogueFieldValue }>>;
+
 export type CatalogueChange = {
   id: string;
   action: "register" | "edit" | "activate" | "deactivate" | "purchase-price" | "remove";
   recordedAt: string;
   recordedBy: string | null;
+  fields: CatalogueFieldsChanged | null;
 };
 
 /** A saved price record: per unit for unit drinks, per shot for liquor. A voided price no longer applies. */

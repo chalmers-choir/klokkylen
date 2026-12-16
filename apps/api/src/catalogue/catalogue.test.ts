@@ -444,3 +444,31 @@ integrationTest("requires a purchase price, a bottle volume for liquor, and a pa
   const { initialPrice: __, ...edit } = withoutPrice;
   expect((await request(`/${id}`, "PUT", { ...edit, name, barcodes: [] })).status).toBe(200);
 });
+
+integrationTest("records the saved field values and keeps older catalogue changes readable", async () => {
+  const suffix = crypto.randomUUID();
+  const product = { ...sample, name: "Audit drink " + suffix, barcodes: [suffix], minLevel: 2, parLevel: 6, tags: ["Torr"] };
+  const created = await request("", "POST", product);
+  expect(created.status).toBe(201);
+  const { id } = await created.json();
+
+  await client!`
+    insert into klokkylen.catalogue_changes (product_id, action, actor_name)
+    values (${id}, 'edit', 'Tidigare administratör')
+  `;
+  const updated = { ...product, purchasePriceMinor: 1200, parLevel: 8, barcodes: [suffix + "-new"], tags: ["Ny tagg"] };
+  expect((await request("/" + id, "PUT", updated)).status).toBe(200);
+  expect((await request("/" + id, "PUT", updated)).status).toBe(200);
+  expect((await request("/" + id + "/status", "PATCH", { active: false })).status).toBe(200);
+  const changes = await (await request("/" + id + "/changes")).json();
+  expect(changes).toHaveLength(4);
+  expect(changes).toEqual([
+    expect.objectContaining({ action: "deactivate", fields: { active: { before: true, after: false } } }),
+    expect.objectContaining({ action: "edit", fields: {
+      purchasePriceMinor: { before: 1000, after: 1200 }, parLevel: { before: 6, after: 8 },
+      barcodes: { before: [suffix], after: [suffix + "-new"] }, tags: { before: ["Torr"], after: ["Ny tagg"] },
+    } }),
+    expect.objectContaining({ action: "edit", fields: null, recordedBy: "Tidigare administratör" }),
+    expect.objectContaining({ action: "register", fields: expect.objectContaining({ name: { before: null, after: product.name } }) }),
+  ]);
+});

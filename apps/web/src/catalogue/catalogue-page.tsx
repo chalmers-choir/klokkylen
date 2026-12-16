@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { ChevronRight, Plus, Search, TriangleAlert } from "lucide-react";
-import type { CatalogueChange, Product } from "@klokkylen/contracts/catalogue";
+import type { CatalogueChange, CatalogueField, CatalogueFieldValue, Product } from "@klokkylen/contracts/catalogue";
 import { pageQueryRefresh } from "~/shared/page-query";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Badge } from "~/shared/ui/badge";
@@ -318,10 +318,43 @@ function CatalogueChanges({ id }: { id: string }) {
     </Alert>}
     {changes.data?.length === 0 && <p className="mt-2 text-muted-foreground">Inga katalogändringar.</p>}
     {!!changes.data?.length && <ul className="mt-2 divide-y">
-      {changes.data.map(({ id: changeId, action, recordedAt, recordedBy }) => <li key={changeId} className="py-2">
+      {changes.data.map(({ id: changeId, action, recordedAt, recordedBy, fields }) => <li key={changeId} className="py-2">
         {changeLabels[action]}{recordedBy && ` av ${recordedBy}`}
         <time className="ml-2 text-muted-foreground" dateTime={recordedAt}>{changeTime.format(new Date(recordedAt))}</time>
+        {fields && <dl className="mt-1 grid gap-1">
+          {(Object.keys(fields) as CatalogueField[]).map((field) => {
+            const { before, after } = fields[field]!;
+            return <div key={field} className="wrap-anywhere">
+              <dt className="inline font-medium">{fieldLabels[field]} </dt>
+              <dd className="inline">{changeValue(field, before)} → {changeValue(field, after)}</dd>
+            </div>;
+          })}
+        </dl>}
       </li>)}
     </ul>}
   </details>;
+}
+
+const fieldLabels: Record<CatalogueField, string> = {
+  name: "Namn", description: "Beskrivning", kind: "Produkttyp", shelf: "Hyllplan", container: "Förpackning",
+  volumeMl: "Volym", alcoholByVolume: "Alkoholhalt", imageUrl: "Bildlänk", productUrl: "Produktlänk",
+  purchasePriceMinor: "Förvalt inköpspris", minLevel: "Miniminivå", parLevel: "Fyllnadsnivå", pourMl: "Shotstorlek",
+  barcodes: "Streckkoder", tags: "Taggar", active: "Status", removedAt: "Borttagningstid",
+};
+
+function changeValue(field: CatalogueField, value: CatalogueFieldValue) {
+  if (value === null) return "—";
+  if (Array.isArray(value)) return value.join(", ") || "—";
+  switch (field) {
+    case "purchasePriceMinor": return formatPrice(Number(value));
+    case "volumeMl":
+    case "pourMl": return `${value} ml`;
+    case "alcoholByVolume": return `${value} %`;
+    case "kind": return value === "liquor" ? "Sprit" : "Säljs per burk eller flaska";
+    case "container": return value === "can" ? "Burk" : "Flaska";
+    case "shelf": return shelfLabels[value as keyof typeof shelfLabels];
+    case "active": return value ? "Aktiv" : "Inaktiv";
+    case "removedAt": return changeTime.format(new Date(String(value)));
+    default: return String(value);
+  }
 }

@@ -13,7 +13,8 @@ import { parsePriceBody } from "@klokkylen/contracts/price-wire";
 import { readProduct } from "./input";
 import { lookupBarcode } from "./open-food-facts";
 import { explicitCataloguePriceNow } from "./pricing";
-import { canRemoveProduct, catalogueTags, listedProduct } from "./queries";
+import { canRemoveProduct, catalogueBarcodes, catalogueSnapshot, catalogueTags, listedProduct } from "./queries";
+import { logCatalogueChange } from "./changes";
 import { routeErrors } from "../http-errors";
 
 
@@ -69,10 +70,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
       ...productColumns,
       purchasePriceMinor: defaultPurchasePriceMinor,
       pourMl: sql<number | null>`case when ${products.kind} = 'liquor' then coalesce(${products.pourMl}, ${defaultPourMl}) end`,
-      barcodes: sql<string[]>`array(
-        select ${productBarcodes.barcode} from ${productBarcodes}
-        where ${productBarcodes.productId} = ${products.id} order by ${productBarcodes.barcode}
-      )`,
+      barcodes: catalogueBarcodes,
       tags: catalogueTags,
       explicitPriceMinor: explicitCataloguePriceNow(),
       canRemove: canRemoveProduct,
@@ -115,8 +113,8 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
         await tx.insert(productBarcodes).values(barcodes.map((barcode) => ({ barcode, productId: product.id })));
       }
       if (initialPrice) await savePrice(tx, { productId: product.id, ...initialPrice.value, accountId });
-      await tx.insert(catalogueChanges).values({ productId: product.id, action: "register", accountId });
       await assignTags(tx, product.id, tagEntries);
+      await logCatalogueChange(tx, product.id, "register", accountId);
       return { id: product.id };
     });
     return c.json(product, 201);
@@ -126,11 +124,8 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
     const id = recordId(c.req.param("id"));
     const body = await readBody(c);
     await withInventoryTransaction(db, async (tx) => {
-      const [product] = await tx.select({
-        kind: products.kind, alcoholByVolume: products.alcoholByVolume, imageUrl: products.imageUrl,
-        defaultPurchasePriceMinor: products.defaultPurchasePriceMinor,
-      }).from(products).where(and(listedProduct, eq(products.id, id))).for("update");
-      if (!product) throw new RequestError("Produkten finns inte.", 404);
+      const product = await catalogueSnapshot(tx, id);
+      if (!product || product.removedAt) throw new RequestError("Produkten finns inte.", 404);
       const { barcodes, tagEntries, ...details } = readProduct(body, product);
       if (product.kind !== details.kind) {
         const [history] = await tx.execute<{ recorded: boolean }>(sql`
@@ -148,7 +143,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
         await tx.delete(productTags).where(eq(productTags.productId, id));
         await assignTags(tx, id, tagEntries);
       }
-      await tx.insert(catalogueChanges).values({ productId: id, action: "edit", accountId: c.get("viewer").accountId });
+      await logCatalogueChange(tx, id, "edit", c.get("viewer").accountId, product);
     });
     return c.json({ id });
   });
@@ -158,11 +153,11 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
     const { active } = await readBody(c);
     if (typeof active !== "boolean") throw new RequestError("Välj om produkten ska vara aktiv.");
     await withInventoryTransaction(db, async (tx) => {
-      const [product] = await tx.update(products).set({ active }).where(and(listedProduct, eq(products.id, id))).returning();
-      if (!product) throw new RequestError("Produkten finns inte.", 404);
-      await tx.insert(catalogueChanges).values({
-        productId: id, action: active ? "activate" : "deactivate", accountId: c.get("viewer").accountId,
-      });
+      const product = await catalogueSnapshot(tx, id);
+      if (!product || product.removedAt) throw new RequestError("Produkten finns inte.", 404);
+      if (product.active === active) return;
+      await tx.update(products).set({ active }).where(eq(products.id, id));
+      await logCatalogueChange(tx, id, active ? "activate" : "deactivate", c.get("viewer").accountId, product);
     });
     return c.json({ id, active });
   });
@@ -179,9 +174,10 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
       if (!usage?.canRemove) {
         throw new RequestError("Produkten används i lagerhistoriken eller av medlemmar och kan bara inaktiveras.", 409);
       }
+      const before = await catalogueSnapshot(tx, id);
       await tx.update(products).set({ active: false, removedAt: sql`statement_timestamp()` }).where(eq(products.id, id));
       await tx.delete(productBarcodes).where(eq(productBarcodes.productId, id));
-      await tx.insert(catalogueChanges).values({ productId: id, action: "remove", accountId: c.get("viewer").accountId });
+      await logCatalogueChange(tx, id, "remove", c.get("viewer").accountId, before);
     });
     return c.json({ id });
   });
@@ -191,6 +187,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
     return c.json(await db.select({
       id: catalogueChanges.id,
       action: catalogueChanges.action,
+      fields: catalogueChanges.fields,
       recordedAt: catalogueChanges.recordedAt,
       recordedBy: auditActorName(catalogueChanges.actorName),
     }).from(catalogueChanges).where(eq(catalogueChanges.productId, id))

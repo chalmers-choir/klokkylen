@@ -1,0 +1,1 @@
+ALTER TABLE "klokkylen"."catalogue_changes" ADD COLUMN "fields" jsonb;

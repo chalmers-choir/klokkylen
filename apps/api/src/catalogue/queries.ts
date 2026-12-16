@@ -1,5 +1,5 @@
-import { isNull, sql } from "drizzle-orm";
-import { drinkHearts, emptyReports, liquorBottles, productBalances, products, productTags, recordLines, tags } from "../db/schema";
+import { eq, getColumns, isNull, sql } from "drizzle-orm";
+import { drinkHearts, emptyReports, liquorBottles, productBalances, productBarcodes, products, productTags, recordLines, tags } from "../db/schema";
 
 export const listedProduct = isNull(products.removedAt);
 
@@ -16,3 +16,15 @@ export const catalogueTags = sql<string[]>`array(
   select ${tags.name} from ${productTags} join ${tags} on ${tags.key} = ${productTags.tagKey}
   where ${productTags.productId} = ${products.id} order by ${tags.key}
 )`;
+
+export const catalogueBarcodes = sql<string[]>`array(
+  select ${productBarcodes.barcode} from ${productBarcodes}
+  where ${productBarcodes.productId} = ${products.id} order by ${productBarcodes.barcode}
+)`;
+
+export async function catalogueSnapshot(db: import("drizzle-orm/postgres-js").PostgresJsDatabase, id: string) {
+  const [product] = await db.select({
+    ...getColumns(products), barcodes: catalogueBarcodes, tags: catalogueTags,
+  }).from(products).where(eq(products.id, id));
+  return product;
+}

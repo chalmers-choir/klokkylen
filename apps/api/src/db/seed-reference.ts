@@ -3,8 +3,10 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { defaultPourMl } from "@klokkylen/contracts/catalogue";
 import { referenceCatalogue, systembolagetImage } from "./reference-catalogue";
+import { logCatalogueChange } from "../catalogue/changes";
+import { withInventoryTransaction } from "../inventory/transaction";
 import { listedProduct } from "../catalogue/queries";
-import { catalogueChanges, products } from "./schema";
+import { products } from "./schema";
 
 const databaseUrl = process.env.REFERENCE_DATABASE_URL;
 if (!databaseUrl) throw new Error("Set REFERENCE_DATABASE_URL to the migrated PostgreSQL database to fill.");
@@ -14,7 +16,7 @@ if (!databaseUrl) throw new Error("Set REFERENCE_DATABASE_URL to the migrated Po
 const client = postgres(databaseUrl, { max: 1, connect_timeout: 5 });
 try {
   const db = drizzle({ client });
-  await db.transaction(async (tx) => {
+  await withInventoryTransaction(db, async (tx) => {
     for (const { imageId, purchasePriceMinor, ...product } of referenceCatalogue) {
       const [existing] = await tx.select({ id: products.id }).from(products)
         .where(and(listedProduct, eq(sql`lower(${products.name})`, product.name.toLowerCase())));
@@ -26,7 +28,7 @@ try {
         ...product, imageUrl: systembolagetImage(imageId), defaultPurchasePriceMinor: purchasePriceMinor,
         pourMl: product.kind === "liquor" ? defaultPourMl : null,
       }).returning({ id: products.id });
-      await tx.insert(catalogueChanges).values({ productId: added!.id, action: "register", accountId: null });
+      await logCatalogueChange(tx, added!.id, "register", null);
       console.log(`Added ${product.name}.`);
     }
   });

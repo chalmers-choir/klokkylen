@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { type AnyPgColumn, boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgSchema, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { containers, productKinds, shelves } from "@klokkylen/contracts/catalogue";
+import { containers, productKinds, shelves, type CatalogueFieldsChanged } from "@klokkylen/contracts/catalogue";
 
 export const klokkylen = pgSchema("klokkylen");
 
@@ -69,6 +69,7 @@ export const catalogueChanges = klokkylen.table("catalogue_changes", {
   recordedAt: timestamp("recorded_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
   accountId: uuid("account_id").references(() => accounts.id),
   actorName: text("actor_name"),
+  fields: jsonb().$type<CatalogueFieldsChanged>(),
 }, (table) => [index("catalogue_changes_product_idx").on(table.productId, table.recordedAt)]);
 
 /** A CSK Hub member, identified by the verified issuer and subject from sign-in. */
