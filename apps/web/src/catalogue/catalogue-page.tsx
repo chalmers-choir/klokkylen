@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronRight, Plus, Search, TriangleAlert } from "lucide-react";
 import type { CatalogueChange, Product } from "@klokkylen/contracts/catalogue";
 import { pageQueryRefresh } from "~/shared/page-query";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
@@ -9,6 +9,7 @@ import { Badge } from "~/shared/ui/badge";
 import { AppDialog } from "~/shared/ui/dialog";
 import { Input } from "~/shared/ui/input";
 import { Button, buttonVariants } from "~/shared/ui/button";
+import { cn } from "~/shared/utils";
 import { catalogueChangesQuery, catalogueRequest, jsonRequest, productsQuery, productSearchQuery } from "./api";
 import { refreshCatalogue } from "./cache";
 import { ProductArt } from "~/fridge/drink-art";
@@ -110,7 +111,7 @@ export function CataloguePage() {
           <p className="mt-4 text-sm text-muted-foreground">{unpriced ? "Inga produkter utan pris matchar filtret." : term ? "Inga produkter matchar sökningen." : "Inga produkter har registrerats ännu."}</p>
         )}
         {!!visibleProducts?.length && (
-          <div className="mt-4 grid gap-5">
+          <div className="mt-4 grid grid-cols-1 gap-5">
             <ProductGroup name="Drycker" products={visibleProducts.filter(({ kind }) => kind === "unit")}
               search={browse} />
             <ProductGroup name="Sprit" products={visibleProducts.filter(({ kind }) => kind === "liquor")}
@@ -134,25 +135,25 @@ function ProductGroup({ name, products, search }: {
       <h2 className="mb-2 text-base font-semibold">{name}</h2>
       <ul className="divide-y rounded-xl border bg-card">
         {products.map((item) => {
-          const priceAction = !item.hasCurrentSellingPrice ? "price" : item.purchasePriceMinor === null ? "edit" : undefined;
+          const priceWarning = !item.hasCurrentSellingPrice || item.purchasePriceMinor === null;
           return (
-            <li key={item.id} className="flex flex-wrap items-center">
+            <li key={item.id}>
               <Link
                 to="/admin/products"
                 search={{ ...search, product: item.id }}
                 resetScroll={false}
                 aria-haspopup="dialog"
-                className={buttonVariants({ variant: "ghost", className: "h-auto min-w-0 flex-1 justify-start gap-3 rounded-md px-3 py-2.5 text-left whitespace-normal" })}
+                className={cn(buttonVariants({ variant: "ghost" }), "h-auto w-full justify-start gap-3 rounded-md px-3 py-2.5 text-left whitespace-normal")}
               >
                 <span className="relative flex h-10 w-8 shrink-0 items-end justify-center rounded bg-muted/70 p-1 text-primary/75">
                   <ProductArt container={item.container} imageUrl={item.imageUrl} className="size-full" warnOnError />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block break-words font-semibold">{item.name}</span>
+                  <span className="block font-semibold wrap-anywhere">{item.name}</span>
                   <span className="block text-xs text-muted-foreground">
                     {[item.shelf && shelfLabels[item.shelf], drinkMeasurements(item)].filter(Boolean).join(" / ")}
                   </span>
-                  {priceAction && <span className="block text-xs font-medium text-destructive">
+                  {priceWarning && <span className="sr-only">
                     {!item.hasCurrentSellingPrice && (item.kind === "liquor" ? "Standardpris per shot" : "Försäljningspris saknas")}
                     {!item.hasCurrentSellingPrice && item.purchasePriceMinor === null && " · "}
                     {item.purchasePriceMinor === null && "Inköpspris saknas"}
@@ -162,12 +163,10 @@ function ProductGroup({ name, products, search }: {
                   {item.currentPriceMinor !== null && <span className="block">{formatPrice(item.currentPriceMinor)}</span>}
                   {!item.active && <Badge variant="outline">Inaktiv</Badge>}
                 </span>
-                <ChevronRight aria-hidden="true" className="text-muted-foreground" />
+                {priceWarning
+                  ? <TriangleAlert aria-hidden="true" className="text-destructive" />
+                  : <ChevronRight aria-hidden="true" className="text-muted-foreground" />}
               </Link>
-              {priceAction && <Link to="/admin/products" search={{ ...search, product: item.id, action: priceAction }}
-                resetScroll={false} aria-haspopup="dialog"
-                aria-label={`Sätt ${priceAction === "price" ? "försäljningspris" : "inköpspris"} för ${item.name}`}
-                className={buttonVariants({ variant: "link", size: "sm", className: "mr-2" })}>Sätt pris</Link>}
             </li>
           );
         })}
