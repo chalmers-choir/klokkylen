@@ -1,10 +1,14 @@
+import { isRecordId } from "@klokkylen/contracts/http-values";
 import { createFileRoute } from "@tanstack/react-router";
 import { productsQuery, productSearchQuery } from "~/catalogue/api";
 import { CataloguePage } from "~/catalogue/catalogue-page";
 
 export const Route = createFileRoute("/admin/products")({
-  validateSearch: (search: Record<string, unknown>): { create?: true; q?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { create?: true; q?: string; product?: string; unpriced?: true; action?: "price" | "edit" } => ({
     create: search.create === true ? true : undefined,
+    product: typeof search.product === "string" && isRecordId(search.product) ? search.product.toLowerCase() : undefined,
+    unpriced: search.unpriced === true ? true : undefined,
+    action: search.action === "price" || search.action === "edit" ? search.action : undefined,
     q: typeof search.q === "string" ? search.q.slice(0, 160) || undefined : undefined,
   }),
   loaderDeps: ({ search }) => ({ term: search.q?.trim() }),

@@ -34,6 +34,7 @@ export const products = klokkylen.table("products", {
   /** Millilitres in one shot of a liquor product; null reads as the default of 40. */
   pourMl: integer("pour_ml"),
   active: boolean().notNull().default(true),
+  removedAt: timestamp("removed_at", { withTimezone: true }),
 }, (table) => [
   check("products_nonnegative_min_level", sql`${table.minLevel} >= 0`),
   check("products_nonnegative_par_level", sql`${table.parLevel} >= 0`),
@@ -64,7 +65,7 @@ export const productTags = klokkylen.table("product_tags", {
 export const catalogueChanges = klokkylen.table("catalogue_changes", {
   id: uuid().defaultRandom().primaryKey(),
   productId: uuid("product_id").notNull().references(() => products.id),
-  action: text().$type<"register" | "edit" | "activate" | "deactivate" | "purchase-price">().notNull(),
+  action: text().$type<"register" | "edit" | "activate" | "deactivate" | "purchase-price" | "remove">().notNull(),
   recordedAt: timestamp("recorded_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
   accountId: uuid("account_id").references(() => accounts.id),
   actorName: text("actor_name"),

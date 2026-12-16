@@ -1,10 +1,11 @@
 import { useId, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { LayoutGrid, List, ScanBarcode } from "lucide-react";
 import { shelves, type FridgeDrink } from "@klokkylen/contracts/catalogue";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Badge } from "~/shared/ui/badge";
-import { Button } from "~/shared/ui/button";
+import { Button, buttonVariants } from "~/shared/ui/button";
 import { AppDialog } from "~/shared/ui/dialog";
 import { Label } from "~/shared/ui/label";
 import { NativeSelect, NativeSelectOption } from "~/shared/ui/native-select";
@@ -144,13 +145,13 @@ export function FridgePage() {
       <AppDialog open={scanning || Boolean(drink)} centered={!scanning} onClose={() => { setScanning(false); setSelected(null); }}
         title={scanning ? "Skanna" : drink?.name ?? "Dryck"}
         description={scanning ? "Rikta kameran mot streckkoden på burken eller flaskan." : undefined}>
-        {scanning ? <FridgeScanner onMatch={openScannedDrink} /> : drink && <DrinkDetails key={drink.id} drink={drink} />}
+        {scanning ? <FridgeScanner onMatch={openScannedDrink} /> : drink && <DrinkDetails key={drink.id} drink={drink} admin={session?.admin === true} />}
       </AppDialog>
     </>
   );
 }
 
-function DrinkDetails({ drink }: { drink: FridgeDrink }) {
+function DrinkDetails({ drink, admin }: { drink: FridgeDrink; admin: boolean }) {
   return <div className="grid gap-4 pb-5">
     <div className="flex flex-wrap items-center gap-4">
       <div className="flex h-28 w-20 shrink-0 items-center justify-center rounded-lg bg-muted p-2 text-primary">
@@ -169,6 +170,9 @@ function DrinkDetails({ drink }: { drink: FridgeDrink }) {
     {drink.description && <p className="whitespace-pre-wrap wrap-anywhere text-sm">{drink.description}</p>}
     {drink.productUrl && <a href={drink.productUrl} target="_blank" rel="noreferrer"
       className="w-fit text-sm font-medium text-primary underline underline-offset-4">Visa produktsidan</a>}
+    {admin && <Link to="/admin/products" search={{ product: drink.id }} className={buttonVariants({ variant: "outline", className: "w-fit" })}>
+      Öppna i produktkatalogen
+    </Link>}
     <EmptyReport drink={drink} />
   </div>;
 }

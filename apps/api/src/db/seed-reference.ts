@@ -1,8 +1,9 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { defaultPourMl } from "@klokkylen/contracts/catalogue";
 import { referenceCatalogue, systembolagetImage } from "./reference-catalogue";
+import { listedProduct } from "../catalogue/queries";
 import { catalogueChanges, products } from "./schema";
 
 const databaseUrl = process.env.REFERENCE_DATABASE_URL;
@@ -16,7 +17,7 @@ try {
   await db.transaction(async (tx) => {
     for (const { imageId, purchasePriceMinor, ...product } of referenceCatalogue) {
       const [existing] = await tx.select({ id: products.id }).from(products)
-        .where(eq(sql`lower(${products.name})`, product.name.toLowerCase()));
+        .where(and(listedProduct, eq(sql`lower(${products.name})`, product.name.toLowerCase())));
       if (existing) {
         console.log(`Skipped ${product.name}, it is already in the catalogue.`);
         continue;

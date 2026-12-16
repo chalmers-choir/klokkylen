@@ -46,7 +46,10 @@ export function SignInPage() {
   return (
     <Card className="mx-auto max-w-md">
       <CardHeader>
-        <CardTitle><h1>Klokkylen</h1></CardTitle>
+        <CardTitle><h1 className="flex items-center gap-3">
+          <img src="/icon-192.png?v=2" width={44} height={44} alt="" className="size-11 shrink-0" />
+          Klokkylen
+        </h1></CardTitle>
         <CardDescription>Logga in med ditt CSK Hub-konto för att se vad som finns i kylen.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">

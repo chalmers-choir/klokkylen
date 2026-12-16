@@ -1,7 +1,8 @@
-import { asc, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { ExpectedStock, StockCount, StockCountSummary } from "@klokkylen/contracts/stock-counts";
 import { auditActorName } from "../auth/audit-actor-name";
+import { listedProduct } from "../catalogue/queries";
 import { emptyReports, liquorBottles, products, recordLines, records, stockCountRecords, stockMovements } from "../db/schema";
 import { RequestError } from "../http-input";
 import { lastMovementAsOf, recordMovements } from "../ledger";
@@ -40,7 +41,7 @@ export function expectedStock(db: PostgresJsDatabase, at: Date | null): Promise<
     expectedStock: sql<number | null>`expected.balance_after`,
   }).from(products)
     .leftJoinLateral(sql`(${lastMovementAsOf(products.id, time)}) expected`, sql`true`)
-    .where(eq(products.kind, "unit"))
+    .where(and(listedProduct, eq(products.kind, "unit")))
     .orderBy(asc(sql`lower(${products.name})`), asc(products.id));
 }
 

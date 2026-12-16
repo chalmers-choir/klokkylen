@@ -44,6 +44,8 @@ export type Product = ProductDetails & {
   active: boolean;
   currentPriceMinor: number | null;
   expectedStock: number | null;
+  hasCurrentSellingPrice: boolean;
+  canRemove: boolean;
 };
 
 export type Price = {
@@ -53,7 +55,7 @@ export type Price = {
 
 export type CatalogueChange = {
   id: string;
-  action: "register" | "edit" | "activate" | "deactivate" | "purchase-price";
+  action: "register" | "edit" | "activate" | "deactivate" | "purchase-price" | "remove";
   recordedAt: string;
   recordedBy: string | null;
 };

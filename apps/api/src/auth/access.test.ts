@@ -11,6 +11,7 @@ function appFor(admin: AdminAccess | null) {
 const adminPaths = [
   ["GET", "/api/products"],
   ["POST", "/api/products"],
+  ["DELETE", "/api/products/00000000-0000-4000-8000-000000000000"],
   ["GET", "/api/products/tags"],
   ["GET", "/api/stock-counts"],
   ["POST", "/api/stock-purchases"],
