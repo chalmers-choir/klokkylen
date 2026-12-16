@@ -4,7 +4,7 @@ import {
   stockPurchasePaths, type StockPurchaseErrorBody, type StockPurchaseErrorCode,
 } from "@klokkylen/contracts/stock-purchases";
 import type { ViewerEnv } from "../auth/viewer";
-import { readBody, readListPage, recordId } from "../http-input";
+import { readJson, readListPage, recordId } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { readStockPurchaseBody } from "./input";
 import { listStockPurchases, stockPurchaseDetails } from "./queries";
@@ -36,7 +36,7 @@ export function stockPurchaseRoutes(db: PostgresJsDatabase | undefined) {
   });
 
   routes.post("/", async (c) => {
-    const input = readStockPurchaseBody(await readBody(c));
+    const input = readStockPurchaseBody(await readJson(c));
     const { accountId } = c.get("viewer");
     const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, "stock-purchase-record", input);
     const saved = await withInventoryOperation(db, operation, async (tx) =>

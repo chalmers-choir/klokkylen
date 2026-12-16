@@ -1,3 +1,7 @@
+import * as v from "valibot";
+import { errorBodySchema } from "@klokkylen/contracts/public-wire";
+import type { WireSchema } from "@klokkylen/contracts/http-values";
+
 const accessMessages = {
   SIGN_IN_REQUIRED: "Logga in med CSK Hub igen.",
   ADMIN_REQUIRED: "Bara Klokkylens administratörer kan göra det här.",
@@ -32,19 +36,34 @@ export async function apiRequest<T>(path: string, fallback: string, init?: Reque
   const signal = init?.signal ? AbortSignal.any([init.signal, activeRequests.signal]) : activeRequests.signal;
   const response = await fetch("/api" + path, { ...init, signal, cache: "no-store" });
   if (!response.ok) {
-    const body = await response.json().catch(() => null);
+    const parsed = v.safeParse(errorBodySchema, await response.json().catch(() => null));
+    const body = parsed.success ? parsed.output : undefined;
     signal.throwIfAborted();
-    const code: unknown = body?.code;
+    const code = body?.code;
     if (isAccessCode(code)) {
       for (const listener of accessListeners) listener(code);
       throw new ApiError(accessMessages[code], response.status, code);
     }
-    throw new ApiError(typeof body?.error === "string" ? body.error : fallback, response.status,
-      typeof code === "string" ? code : undefined);
+    throw new ApiError(body?.error ?? fallback, response.status, code);
   }
   const data: T = await response.json();
   signal.throwIfAborted();
   return data;
+}
+
+export function checkedData<S extends WireSchema>(schema: S, value: unknown, fallback: string): v.InferOutput<S> {
+  const result = v.safeParse(schema, value, { abortEarly: true });
+  if (!result.success) throw new ApiError(fallback, 502, "INVALID_RESPONSE");
+  return result.output;
+}
+
+export async function checkedRequest<S extends WireSchema>(schema: S, path: string, fallback: string, init?: RequestInit) {
+  try {
+    return checkedData(schema, await apiRequest(path, fallback, init), fallback);
+  } catch (error) {
+    if (error instanceof SyntaxError) throw new ApiError(fallback, 502, "INVALID_RESPONSE");
+    throw error;
+  }
 }
 
 export function jsonRequest(method: string, body: unknown): RequestInit {

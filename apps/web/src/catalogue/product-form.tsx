@@ -14,7 +14,7 @@ import { NativeSelect, NativeSelectOption } from "~/shared/ui/native-select";
 import { Separator } from "~/shared/ui/separator";
 import { ApiError } from "~/shared/api";
 import { submitInventoryOperation } from "~/shared/inventory-operation";
-import { catalogueRequest, jsonRequest } from "./api";
+import { saveCatalogueProduct, jsonRequest } from "./api";
 import { BarcodeField, barcodeProblem } from "./barcode-field";
 import { readOptionalDecimal, readPriceFields, shelfLabels } from "./format";
 import { SellingPriceInput, sellingPriceError } from "./price-fields";
@@ -91,14 +91,14 @@ export function ProductForm({ product, draft, today, refresh, onSave, onCancel }
           confirmDuplicateName: duplicateName === data.name,
         };
         return submitInventoryOperation("product-registration", registration,
-          (request) => catalogueRequest<{ id: string }>("", request));
+          (request) => saveCatalogueProduct("", request));
       }
-      const saved = await catalogueRequest<{ id: string }>("/" + product.id, jsonRequest("PUT", details));
+      const saved = await saveCatalogueProduct("/" + product.id, jsonRequest("PUT", details));
       // A changed price per shot is a new price record, effective today.
       if (!isUnit && data.amount !== defaultValues.amount) {
         const price = readPriceFields({ amount: data.amount, effectiveDate: today });
         await submitInventoryOperation("price/" + product.id, price,
-          (request) => catalogueRequest("/" + product.id + "/prices", request));
+          (request) => saveCatalogueProduct("/" + product.id + "/prices", request));
       }
       return saved;
     },

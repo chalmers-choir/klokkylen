@@ -3,7 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { apiRequest } from "~/shared/api";
 import { sessionQuery, signInMethodsQuery, signOut, watchSessionAccess, type Session } from "./api";
 
-const admin: Session = { accountId: "alice", name: "Alice", admin: true, renewalRequired: false };
+const admin: Session = { accountId: "7c19149e-80a2-448c-8bec-d9b714f07cb6", name: "Alice", admin: true, renewalRequired: false };
 const member: Session = { ...admin, admin: false };
 const renewal: Session = { ...member, renewalRequired: true };
 const privateKey = ["stock-purchases", "receipt-id"];
@@ -31,7 +31,7 @@ function seedClient() {
 test.each([
   ["a role downgrade", member],
   ["Hub renewal", renewal],
-  ["an account change", { ...admin, accountId: "bob" }],
+  ["an account change", { ...admin, accountId: "b8584f31-2805-4959-894e-061971735d8e" }],
   ["session expiry", null],
 ] as const)("clears private queries and mutations after %s", async (_reason, next) => {
   const client = seedClient();

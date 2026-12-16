@@ -4,7 +4,7 @@ import type { StockCount } from "@klokkylen/contracts/stock-counts";
 import { createDatabaseTestApp } from "../../../api/src/auth/test-app";
 import type { AdminAccess } from "../../../api/src/auth/viewer";
 import { ApiError, jsonRequest } from "~/shared/api";
-import { catalogueRequest } from "~/catalogue/api";
+import { saveCatalogueProduct } from "~/catalogue/api";
 import { expectedStockQuery, saveStockCount, stockCountQuery, stockCountsQuery } from "./api";
 import { saveStockCountOptions, voidStockCountOptions } from "./mutations";
 
@@ -72,7 +72,7 @@ test.skipIf(!available)("the browser queries and mutations share the live Stock 
   ));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
-    const { id: productId } = await catalogueRequest<{ id: string }>("", jsonRequest("POST", {
+    const { id: productId } = await saveCatalogueProduct("", jsonRequest("POST", {
       name: "Stock count HTTP " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
       initialPrice: { amountMinor: 1000, effectiveDate: "2025-01-01" },
     }));

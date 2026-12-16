@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { recordKindLabels, type RecordDetail, type RecordKind, type RecordSummary } from "@klokkylen/contracts/ledger";
 import type { ProductList } from "@klokkylen/contracts/catalogue";
 import type { WriteOffKind } from "@klokkylen/contracts/write-offs";
-import { catalogueRequest, productsQuery } from "~/catalogue/api";
+import { saveCatalogueProduct, productsQuery } from "~/catalogue/api";
 import { formatDate, formatPrice, readPriceFields } from "~/catalogue/format";
 import { saveBottleAction } from "~/liquor/api";
 import { bottleLabel } from "~/liquor/format";
@@ -265,7 +265,7 @@ export function RedoForm({ item, onCancel, onSave }: { item: RecordDetail; onCan
   const save = useMutation({ mutationFn: async () => {
     if (item.price) {
       const path = `/${item.price.productId}/prices`;
-      return submitInventoryOperation("price" + path, readPriceFields({ amount, effectiveDate: date }), request => catalogueRequest(path, request));
+      return submitInventoryOperation("price" + path, readPriceFields({ amount, effectiveDate: date }), request => saveCatalogueProduct(path, request));
     }
     if (!item.bottleAction || (item.kind !== "bottle-opening" && item.kind !== "bottle-emptying")) throw new Error("Händelsen kan inte göras om.");
     return saveBottleAction(item.bottleAction.bottleId, item.kind, {

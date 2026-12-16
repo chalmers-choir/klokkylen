@@ -1,3 +1,4 @@
+import { savedIdSchema } from "@klokkylen/contracts/http-values";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
@@ -19,7 +20,7 @@ export function EmptyReport({ drink }: { drink: FridgeDrink }) {
   const [confirming, setConfirming] = useState(false);
   const titleId = useId();
   const report = useMutation({
-    mutationFn: () => fridgeRequest<{ id: string }>(`/${drink.id}/empty-report`, { method: "POST" }),
+    mutationFn: () => fridgeRequest(savedIdSchema, `/${drink.id}/empty-report`, { method: "POST" }),
     onSuccess: () => setConfirming(false),
     onSettled: () => Promise.all([
       queryClient.invalidateQueries({ queryKey: fridgeQuery.queryKey }),

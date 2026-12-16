@@ -3,7 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import type { StockPurchase } from "@klokkylen/contracts/stock-purchases";
 import { createDatabaseTestApp } from "../../../api/src/auth/test-app";
 import { signedInAsAdmin } from "../../../api/src/auth/test-access";
-import { catalogueRequest } from "~/catalogue/api";
+import { saveCatalogueProduct } from "~/catalogue/api";
 import { fridgeQuery } from "~/fridge/api";
 import { jsonRequest } from "~/shared/api";
 import { saveStockPurchase, stockPurchaseQuery, stockPurchasesQuery } from "./api";
@@ -65,7 +65,7 @@ test.skipIf(!available)("a receipt saved from the browser lists, reads back and 
   ));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
-    const { id: productId } = await catalogueRequest<{ id: string }>("", jsonRequest("POST", {
+    const { id: productId } = await saveCatalogueProduct("", jsonRequest("POST", {
       name: "Discounted cans " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
       initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
     }));
@@ -94,7 +94,7 @@ test.skipIf(!available)("a receipt saved from the browser lists, reads back and 
     await expect(saveStockPurchase({ effectiveAt: later, lines: [{ productId, quantity: 1, netAmountMinor: 100 }] }))
       .rejects.toMatchObject({ status: 400, code: "FUTURE_EFFECTIVE_TIME", message: expect.stringContaining("fem minuter") });
     // Liquor arrives as bottles of the product's volume, so a liquor product can't be registered without one.
-    await expect(catalogueRequest<{ id: string }>("", jsonRequest("POST", {
+    await expect(saveCatalogueProduct("", jsonRequest("POST", {
       name: "Sprit " + crypto.randomUUID(), kind: "liquor", barcodes: [], purchasePriceMinor: 1000, initialPrice: { amountMinor: 0, effectiveDate: "2025-01-01" },
     }))).rejects.toMatchObject({ status: 400, message: "Ange flaskans volym." });
 

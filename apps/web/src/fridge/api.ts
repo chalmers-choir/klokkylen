@@ -1,21 +1,22 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
-import { apiRequest } from "~/shared/api";
+import { fridgeListSchema } from "@klokkylen/contracts/catalogue-wire";
+import type { WireSchema } from "@klokkylen/contracts/http-values";
+import { checkedRequest } from "~/shared/api";
 import { pageQueryRefresh } from "~/shared/page-query";
 
-export function fridgeRequest<T>(path: string, init?: RequestInit) {
-  return apiRequest<T>("/products/fridge" + path, "Det gick inte att nå kylen. Försök igen.", init);
+export function fridgeRequest<S extends WireSchema>(schema: S, path: string, init?: RequestInit) {
+  return checkedRequest(schema, "/products/fridge" + path, "Det gick inte att nå kylen. Försök igen.", init);
 }
 
 export const fridgeQuery = queryOptions({
   queryKey: ["fridge"],
-  queryFn: ({ signal }) => fridgeRequest<FridgeDrink[]>("", { signal }),
+  queryFn: ({ signal }) => fridgeRequest(fridgeListSchema, "", { signal }),
   ...pageQueryRefresh,
 });
 
 export async function findFridgeDrink(barcode: string, signal: AbortSignal) {
   if (barcode.length > 128 || /[\r\n\0]/.test(barcode)) return undefined;
   const query = new URLSearchParams({ barcode });
-  const [drink] = await fridgeRequest<FridgeDrink[]>(`?${query}`, { signal });
+  const [drink] = await fridgeRequest(fridgeListSchema, `?${query}`, { signal });
   return drink;
 }

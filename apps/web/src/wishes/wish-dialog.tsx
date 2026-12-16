@@ -1,3 +1,4 @@
+import { wishSavedSchema } from "@klokkylen/contracts/public-wire";
 import { useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -24,7 +25,7 @@ export function WishDialog() {
 function WishForm() {
   const queryClient = useQueryClient();
   const submit = useMutation({
-    mutationFn: (productUrl: string) => wishRequest<{ saved: true }>("/submit", jsonRequest("POST", { productUrl })),
+    mutationFn: (productUrl: string) => wishRequest(wishSavedSchema, "/submit", jsonRequest("POST", { productUrl })),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: shoppingListQuery.queryKey });
     },

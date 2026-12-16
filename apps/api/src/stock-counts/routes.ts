@@ -1,8 +1,10 @@
+import * as v from "valibot";
+import { eventTimeSchema } from "@klokkylen/contracts/http-values";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
 import { stockCountPaths, type StockCountErrorBody, type StockCountErrorCode } from "@klokkylen/contracts/stock-counts";
 import type { ViewerEnv } from "../auth/viewer";
-import { readBody, readEventTime, readListPage, recordId } from "../http-input";
+import { readJson, readQuery, readListPage, recordId } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { bottlesAt } from "../ledger";
 import { readStockCountBody } from "./input";
@@ -28,16 +30,16 @@ export function stockCountRoutes(db: PostgresJsDatabase | undefined) {
   routes.get("/", async (c) => c.json(await listStockCounts(db, readListPage(c))));
 
   routes.get(stockCountPaths.expected, async (c) => {
-    const at = c.req.query("at");
-    return c.json(await expectedStock(db, at === undefined ? null : readEventTime(at, "count time")));
+    const { at } = readQuery(c, v.object({ at: v.optional(eventTimeSchema) }));
+    return c.json(await expectedStock(db, at ?? null));
   });
 
   for (const path of [stockCountPaths.bottles, stockCountPaths.expectedBottles]) {
     routes.get(path, async (c) => {
-      const at = c.req.query("at");
-      const view = path === stockCountPaths.bottles ? "blind-count"
-        : c.req.query("view") === "write-off" ? "write-off" : "count-review";
-      const bottles = await bottlesAt(db, at === undefined ? null : readEventTime(at, "record time"), view);
+      const { at, view } = readQuery(c, v.object({
+        at: v.optional(eventTimeSchema), view: v.optional(v.picklist(["write-off", "count-review"]), "count-review"),
+      }));
+      const bottles = await bottlesAt(db, at ?? null, path === stockCountPaths.bottles ? "blind-count" : view);
       return c.json(bottles.map(({ remainingMl, arrivedAt, ...bottle }) => ({
         ...bottle, arrivedAt: arrivedAt.toISOString(), ...(path === stockCountPaths.expectedBottles && { remainingMl }),
       })));
@@ -52,7 +54,7 @@ export function stockCountRoutes(db: PostgresJsDatabase | undefined) {
   });
 
   routes.post("/", async (c) => {
-    const input = readStockCountBody(await readBody(c));
+    const input = readStockCountBody(await readJson(c));
     const { accountId } = c.get("viewer");
     const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, "stock-count-record", input);
     const saved = await withInventoryOperation(db, operation, async (tx) =>

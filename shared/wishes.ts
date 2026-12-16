@@ -1,11 +1,8 @@
+import type { InferOutput } from "valibot";
+import type { wishGroupSchema } from "./public-wire";
 export const maxWishUrlLength = 4096;
 
-export type WishGroup = {
-  id: string;
-  productNumber: string;
-  productUrl: string;
-  memberCount: number;
-};
+export type WishGroup = InferOutput<typeof wishGroupSchema>;
 
 export function parseSystembolagetProduct(value: unknown) {
   if (typeof value !== "string" || value.length > maxWishUrlLength) return null;

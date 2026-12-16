@@ -1,3 +1,4 @@
+import { heartSchema } from "@klokkylen/contracts/public-wire";
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { Heart } from "lucide-react";
 import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
@@ -17,7 +18,8 @@ export function DrinkHeart({ drink }: { drink: FridgeDrink }) {
   const count = drink.heartCount + Number(hearted) - Number(drink.hearted);
   const heart = useMutation({
     mutationKey,
-    mutationFn: (hearted: boolean) => fridgeRequest<{ hearted: boolean }>(
+    mutationFn: (hearted: boolean) => fridgeRequest(
+      heartSchema,
       `/${drink.id}/heart`, jsonRequest("PUT", { hearted }),
     ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: fridgeQuery.queryKey }),

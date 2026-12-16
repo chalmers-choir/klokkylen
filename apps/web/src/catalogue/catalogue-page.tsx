@@ -1,3 +1,4 @@
+import { productStatusResultSchema } from "@klokkylen/contracts/catalogue-wire";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
@@ -10,7 +11,7 @@ import { AppDialog } from "~/shared/ui/dialog";
 import { Input } from "~/shared/ui/input";
 import { Button, buttonVariants } from "~/shared/ui/button";
 import { cn } from "~/shared/utils";
-import { catalogueChangesQuery, catalogueRequest, jsonRequest, productsQuery, productSearchQuery } from "./api";
+import { catalogueChangesQuery, catalogueRequest, saveCatalogueProduct, jsonRequest, productsQuery, productSearchQuery } from "./api";
 import { refreshCatalogue } from "./cache";
 import { ProductArt } from "~/fridge/drink-art";
 import { drinkMeasurements, formatPrice, shelfLabels } from "./format";
@@ -183,11 +184,11 @@ function ProductSummary({ product, onEdit, onRemoved, onSave }: {
 }) {
   const [confirming, setConfirming] = useState(false);
   const status = useMutation({
-    mutationFn: () => catalogueRequest("/" + product.id + "/status", jsonRequest("PATCH", { active: !product.active })),
+    mutationFn: () => catalogueRequest(productStatusResultSchema, "/" + product.id + "/status", jsonRequest("PATCH", { active: !product.active })),
     onSuccess: onSave,
   });
   const remove = useMutation({
-    mutationFn: () => catalogueRequest("/" + product.id, { method: "DELETE" }),
+    mutationFn: () => saveCatalogueProduct("/" + product.id, { method: "DELETE" }),
     onSuccess: async () => {
       onRemoved();
       await onSave();

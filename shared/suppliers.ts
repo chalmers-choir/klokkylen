@@ -1,16 +1,16 @@
-import { isRecordId } from "./http-values";
-import { hasFields, isString, type Check } from "./wire-checks";
+import * as v from "valibot";
+import { matches, recordIdSchema } from "./http-values";
 
 export const suppliersPath = "/suppliers";
 export const maxSupplierNameLength = 80;
 
-export type Supplier = { id: string; name: string };
+export const supplierSchema = v.object({ id: recordIdSchema, name: v.string() });
+export type Supplier = v.InferOutput<typeof supplierSchema>;
 
 /** Picks a supplier for an Inköp: an existing one by ID, or a name that is added when it is new (ignoring case). */
 export type SupplierChoice = { id: string } | { name: string };
 
-export const isSupplier: Check<Supplier> = (value): value is Supplier =>
-  hasFields<Supplier>(value, { id: isRecordId, name: isString });
+export const isSupplier = matches(supplierSchema);
 
 export function sameSupplierName(a: string, b: string) {
   return a.trim().toLowerCase() === b.trim().toLowerCase();

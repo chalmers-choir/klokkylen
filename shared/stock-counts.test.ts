@@ -23,9 +23,9 @@ test("stock count input normalizes IDs, date offsets and notes before a write", 
     value: { effectiveAt: null, items: [{ openingUnitCostMinor: 1250 }] },
   });
   expect(parseStockCountBody({ partial: true, items: [item], effectiveAt: "2026-02-29T12:00:00Z" })).toHaveProperty("error");
-  expect(parseStockCountBody({ items: [item] })).toEqual({ error: "Choose a full or a partial count." });
+  expect(parseStockCountBody({ items: [item] })).toEqual({ error: "Ogiltigt värde för inventeringstypen." });
   expect(parseStockCountBody({ partial: true, items: [{ ...item, openingUnitCostMinor: -1 }] })).toHaveProperty("error");
   expect(parseStockCountBody({ partial: true, items: [item, { ...item, productId: upperCaseId.toLowerCase() }] })).toEqual({
-    error: "Enter each drink once per count.",
+    error: "Ange varje dryck bara en gång.",
   });
 });

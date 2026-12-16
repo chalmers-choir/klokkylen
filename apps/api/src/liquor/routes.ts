@@ -5,7 +5,7 @@ import {
 } from "@klokkylen/contracts/liquor";
 import { parseBottleActionBody, type BottleActionInput } from "@klokkylen/contracts/liquor-wire";
 import type { ViewerEnv } from "../auth/viewer";
-import { ConflictError, RequestError, readBody, recordId } from "../http-input";
+import { ConflictError, RequestError, readJson, recordId } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import type { InventoryTransaction } from "../inventory/transaction";
 import { bottleRemainingAt, post, recordTimes } from "../ledger";
@@ -67,7 +67,7 @@ export function liquorRoutes(db: PostgresJsDatabase | undefined) {
   for (const [path, kind] of [[liquorPaths.opening, "bottle-opening"], [liquorPaths.emptying, "bottle-emptying"]] as const) {
     routes.post(path, async (c) => {
       const bottleId = recordId(c.req.param("id"));
-      const parsed = parseBottleActionBody(await readBody(c));
+      const parsed = parseBottleActionBody(await readJson(c));
       if ("error" in parsed) throw new RequestError(parsed.error);
       const { accountId } = c.get("viewer");
       const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, kind, { bottleId, ...parsed.value });

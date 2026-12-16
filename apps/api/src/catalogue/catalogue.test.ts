@@ -190,7 +190,9 @@ integrationTest("finds visible fridge drinks by exact barcode without exposing c
 integrationTest("validates product kind, shelf and barcode type", async () => {
   const name = "Test liquor " + crypto.randomUUID();
   const liquor = { ...sample, name, kind: "liquor", container: null, volumeMl: 700, alcoholByVolume: 40, barcodes: [] };
-  expect((await request("", "POST", liquor)).status).toBe(400);
+  const invalidShelf = await request("", "POST", liquor);
+  expect(invalidShelf.status).toBe(400);
+  expect((await invalidShelf.json()).error).toContain("hyllplan");
   expect((await request("", "POST", { ...liquor, shelf: null, barcodes: [123] })).status).toBe(400);
   expect((await request("", "POST", { ...liquor, shelf: null, barcodes: ["0001\n0002"] })).status).toBe(400);
   const registered = await request("", "POST", { ...liquor, shelf: null, initialPrice: undefined });

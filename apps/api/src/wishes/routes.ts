@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
-import { parseSystembolagetProduct } from "@klokkylen/contracts/wishes";
+import { wishBodySchema } from "@klokkylen/contracts/public-wire";
 import { signInRequired, type ViewerEnv } from "../auth/viewer";
 import { drinkWishes, wishGroups } from "../db/schema";
 import { RequestError, readBody, recordId } from "../http-input";
@@ -22,8 +22,7 @@ export function wishRoutes(db: PostgresJsDatabase | undefined) {
   routes.post("/submit", async (c) => {
     const accountId = c.get("viewer").accountId;
     if (!accountId) return c.json(signInRequired, 401);
-    const product = parseSystembolagetProduct((await readBody(c)).productUrl);
-    if (!product) throw new RequestError("Ange en produktlänk från Systembolaget.");
+    const { productUrl: product } = await readBody(c, wishBodySchema);
     await db.transaction(async (tx) => {
       // Keep the active group locked until the member wish is saved, including when it already existed.
       const [group] = await tx.insert(wishGroups).values(product).onConflictDoUpdate({

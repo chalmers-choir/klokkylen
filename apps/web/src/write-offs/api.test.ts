@@ -3,7 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import type { WriteOff } from "@klokkylen/contracts/write-offs";
 import { createDatabaseTestApp } from "../../../api/src/auth/test-app";
 import { signedInAsAdmin } from "../../../api/src/auth/test-access";
-import { catalogueRequest } from "~/catalogue/api";
+import { saveCatalogueProduct } from "~/catalogue/api";
 import { jsonRequest } from "~/shared/api";
 import { saveWriteOff, writeOffQuery, writeOffsQuery } from "./api";
 import { saveWriteOffOptions } from "./mutations";
@@ -43,7 +43,7 @@ test.skipIf(!available)("Svinn saved from the browser lists and reads back again
   ));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
-    const { id } = await catalogueRequest<{ id: string }>("", jsonRequest("POST", {
+    const { id } = await saveCatalogueProduct("", jsonRequest("POST", {
       name: "Web write-off " + crypto.randomUUID(), kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000,
       initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
     }));

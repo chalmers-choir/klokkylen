@@ -10,7 +10,7 @@ import { Textarea } from "~/shared/ui/textarea";
 import { Button } from "~/shared/ui/button";
 import { voidRecord } from "~/records/api";
 import { submitInventoryOperation } from "~/shared/inventory-operation";
-import { catalogueRequest, sellingPricesQuery } from "./api";
+import { saveCatalogueProduct, sellingPricesQuery } from "./api";
 import { PriceFields, sellingPriceError } from "./price-fields";
 import { formatDate, formatPrice, readPriceFields } from "./format";
 
@@ -184,7 +184,7 @@ function PriceForm({ path, today, label, onSave, onCancel }: {
   const defaultValues = { amount: "", effectiveDate: today };
   const save = useMutation({
     mutationFn: (data: typeof defaultValues) => submitInventoryOperation("price" + path, readPriceFields(data),
-      (request) => catalogueRequest(path, request)),
+      (request) => saveCatalogueProduct(path, request)),
     onSuccess: onSave,
   });
 

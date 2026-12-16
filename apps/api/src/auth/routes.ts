@@ -1,3 +1,6 @@
+import * as v from "valibot";
+import { signInRoleSchema } from "@klokkylen/contracts/public-wire";
+import { parseInput } from "@klokkylen/contracts/http-values";
 import { Hono, type Context } from "hono";
 import { deleteCookie, getSignedCookie, setCookie, setSignedCookie } from "hono/cookie";
 import { signal } from "../telemetry";
@@ -70,11 +73,11 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
   if (localSignIn && sessions) {
     routes.post("/dev/sign-in", async (c) => {
       if (c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
-        return c.json({ error: "Send a JSON object." }, 400);
+        return c.json({ error: "Ange rollen i ett JSON-objekt." }, 400);
       }
-      const body: unknown = await c.req.json().catch(() => null);
-      const role = body && typeof body === "object" && "role" in body ? body.role : undefined;
-      if (role !== "admin" && role !== "member") return c.json({ error: "Choose the admin or member role." }, 400);
+      const parsed = parseInput(signInRoleSchema, await c.req.json<unknown>().catch(() => undefined));
+      if ("error" in parsed) return c.json({ error: parsed.error }, 400);
+      const { role } = parsed.value;
       startSession(c, await sessions.issueLocal(role));
       return c.json({ role }, 200);
     });
@@ -86,7 +89,9 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
   }
 
   routes.get("/sign-in", async (c) => {
-    const returnTo = localPath(c.req.query("returnTo"));
+    const query = parseInput(v.object({ returnTo: v.optional(v.string()) }), c.req.query());
+    if ("error" in query) return c.json({ error: query.error }, 400);
+    const returnTo = localPath(query.value.returnTo);
     try {
       const { authorization, transaction } = await hub.begin();
       const expires = Date.now() + transactionAgeSeconds * 1000;
@@ -115,14 +120,14 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
     }
 
     const returnTo = localPath(decodeURIComponent(returnPath.join(".")));
-    const { search, searchParams } = new URL(c.req.url);
-    if (searchParams.get("state") !== state || searchParams.has("error")) {
+    const query = v.safeParse(v.object({ state: v.string(), code: v.pipe(v.string(), v.nonEmpty()), error: v.optional(v.never()) }), c.req.query());
+    if (!query.success || query.output.state !== state) {
       signal("hub-callback-failed");
       return hubFailed(c, returnTo);
     }
 
     try {
-      const member = await hub.finish(search, { verifier, state, nonce });
+      const member = await hub.finish(new URL(c.req.url).search, { verifier, state, nonce });
       // Renewal replaces the session it renews.
       await sessions.end(c.req.raw.headers);
       startSession(c, await sessions.issue(member));

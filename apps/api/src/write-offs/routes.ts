@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { parseWriteOffBody } from "@klokkylen/contracts/write-off-wire";
 import { writeOffPaths, type WriteOffErrorBody, type WriteOffErrorCode, type WriteOffKind } from "@klokkylen/contracts/write-offs";
 import type { ViewerEnv } from "../auth/viewer";
-import { RequestError, readBody, readListPage, recordId } from "../http-input";
+import { RequestError, readJson, readListPage, recordId } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { listWriteOffs, writeOffDetails } from "./queries";
 import { saveWriteOff } from "./save";
@@ -35,7 +35,7 @@ export function writeOffRoutes(db: PostgresJsDatabase | undefined, kind: WriteOf
   });
 
   routes.post("/", async (c) => {
-    const parsed = parseWriteOffBody(kind, await readBody(c));
+    const parsed = parseWriteOffBody(kind, await readJson(c));
     if ("error" in parsed) throw new RequestError(parsed.error, parsed.status);
     const input = parsed.value;
     const { accountId } = c.get("viewer");

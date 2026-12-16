@@ -1,9 +1,11 @@
+import type { InferOutput } from "valibot";
+import { sessionSchema, signInMethodsSchema } from "@klokkylen/contracts/public-wire";
 import { isCancelledError, queryOptions, type QueryClient } from "@tanstack/react-query";
-import { ApiError, cancelPrivateRequests, subscribeToAccessRefusals } from "~/shared/api";
+import { ApiError, checkedData, cancelPrivateRequests, subscribeToAccessRefusals } from "~/shared/api";
 import { claimDeviceData, forgetDeviceData } from "~/shared/device-data";
 
-export type Session = { accountId: string; name: string | null; admin: boolean; renewalRequired: boolean };
-export type SignInMethods = { hub: boolean; local: boolean };
+export type Session = InferOutput<typeof sessionSchema>;
+export type SignInMethods = InferOutput<typeof signInMethodsSchema>;
 
 /** The signed-in member, or null when nobody is signed in. */
 export const sessionQuery = queryOptions({
@@ -13,7 +15,7 @@ export const sessionQuery = queryOptions({
     if (!response.ok && response.status !== 401) {
       throw new ApiError("Det gick inte att läsa inloggningen. Försök igen.", response.status);
     }
-    const session: Session | null = response.status === 401 ? null : await response.json();
+    const session: Session | null = response.status === 401 ? null : checkedData(sessionSchema, await response.json(), "Det gick inte att läsa inloggningen. Försök igen.");
     signal.throwIfAborted();
     if (session) claimDeviceData(session.accountId);
     await clearPreviousScope(client, session);
@@ -28,7 +30,7 @@ export const signInMethodsQuery = queryOptions({
   queryFn: async ({ signal }): Promise<SignInMethods> => {
     const response = await fetch("/api/auth/methods", { signal });
     if (!response.ok) throw new ApiError("Det gick inte att nå Klokkylen. Försök igen.", response.status);
-    return response.json();
+    return checkedData(signInMethodsSchema, await response.json(), "Det gick inte att nå Klokkylen. Försök igen.");
   },
   staleTime: Infinity,
 });
