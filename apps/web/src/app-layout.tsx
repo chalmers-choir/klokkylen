@@ -17,6 +17,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { hubSignInHref, sameSessionScope, sessionQuery, signOut } from "~/auth/api";
 import { SignInPage } from "~/auth/sign-in-page";
+import { WhatsNew } from "~/changelog/whats-new";
 import { pendingReportsQuery } from "~/reports/api";
 import { ThemePicker } from "~/shared/theme-picker";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
@@ -295,6 +296,9 @@ export function AppLayout() {
                 Förnya inloggningen
               </Button>
             </Alert>
+          )}
+          {location.pathname === "/" && (
+            <WhatsNew key={session.accountId + session.admin} accountId={session.accountId} admin={session.admin} />
           )}
           <Outlet />
         </main>
