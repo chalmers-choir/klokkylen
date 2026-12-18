@@ -74,10 +74,10 @@ The stock purchase rename requires a coordinated deployment. Pause traffic, appl
 
 [deploy/Dockerfile](deploy/Dockerfile) builds two images from the repository root:
 
-| Target | Runs | Port |
-| --- | --- | --- |
-| `api` | `bun src/main.ts`, the Hono API. `bun run db:migrate` in the same image applies migrations and exits. `bun run sessions:prune` prunes sessions. | 3000 |
-| `web` | Caddy with the SPA, the `vercel.json` security headers and `/api/*` forwarded to `api:3000` ([Caddyfile](deploy/Caddyfile)). | 8080 |
+| Target | Runs                                                                                                                                            | Port |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| `api`  | `bun src/main.ts`, the Hono API. `bun run db:migrate` in the same image applies migrations and exits. `bun run sessions:prune` prunes sessions. | 3000 |
+| `web`  | Caddy with the SPA, the `vercel.json` security headers and `/api/*` forwarded to `api:3000` ([Caddyfile](deploy/Caddyfile)).                    | 8080 |
 
 Name the API service `api` in Compose. In the web container, set `TRUSTED_PROXIES` to the HTTPS proxy's network range so rate limits see the client's address. Run migrations as a one-shot job from the `api` image before starting the API.
 
