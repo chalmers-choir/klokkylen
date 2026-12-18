@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Use GitHub Issues for `liamcco/klokkylen`. Read `docs/agents/issue-tracker.md` when fetching or publishing tickets.
+Use GitHub Issues for `chalmers-choir/klokkylen`. Read `docs/agents/issue-tracker.md` when fetching or publishing tickets.
 
 ### Triage labels
 

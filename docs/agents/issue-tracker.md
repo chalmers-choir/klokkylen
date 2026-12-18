@@ -1,6 +1,6 @@
 # GitHub issue tracker
 
-Track issues and specs in GitHub Issues for `liamcco/klokkylen`. Use `gh` from the repository. GitHub CLI derives the repository from the Git remote.
+Track issues and specs in GitHub Issues for `chalmers-choir/klokkylen`. Use `gh` from the repository. GitHub CLI derives the repository from the Git remote.
 
 ## Issue operations
 
