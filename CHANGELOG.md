@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v0.1.1 — 2026-12-18
+
+The first release published as container images, for running on CSK's own server. Nothing
+changes for members or administrators.
+
+### Before upgrading
+
+- **New images.** Each release is published as `ghcr.io/<owner>/klokkylen-api` and `klokkylen-web`, tagged with its version. The web image serves the app with Caddy and proxies `/api` to the API container.
+
 ## v0.1.0 — 2026-12-17
 
 Klokkylen now tracks stock from purchase to the last pour. Administrators can see what to buy, investigate changes in stock and export statistics. Members get a new layout, dark mode and a confirmation before reporting an empty shelf.
