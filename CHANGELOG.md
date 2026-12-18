@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v0.1.2 — 2026-12-19
+
+The first release from the `chalmers-choir` organization. Nothing changes for members or administrators.
+
+### Before upgrading
+
+- **The images move.** The repository now lives in the `chalmers-choir` organization, so releases
+  publish `ghcr.io/chalmers-choir/klokkylen-api` and `klokkylen-web`. Earlier versions stay under
+  `ghcr.io/liamcco`.
+
 ## v0.1.1 — 2026-12-18
 
 The first release published as container images, for running on CSK's own server. Nothing
