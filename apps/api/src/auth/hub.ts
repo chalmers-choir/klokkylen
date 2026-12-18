@@ -26,8 +26,6 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
     !KLOKKYLEN_COOKIE_SECRET ||
     !KLOKKYLEN_HUB_TOKEN_KEY
   ) {
-    // A Vercel Preview with partial settings runs without Hub sign-in, as in CSK Bookie.
-    if (env.VERCEL_ENV === "preview") return undefined;
     throw new Error(
       "Set KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET, KLOKKYLEN_ORIGIN KLOKKYLEN_COOKIE_SECRET and KLOKKYLEN_HUB_TOKEN_KEY together",
     );

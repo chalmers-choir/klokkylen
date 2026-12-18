@@ -52,23 +52,11 @@ The seed runs in one transaction and requires an empty Klokkylen database. It ge
 
 The [demo catalogue](apps/api/src/db/demo-catalogue.ts) links to the Systembolaget and ICA listings checked on 7 December 2026. It includes image URLs from the alcoholic drinks' Systembolaget detail pages. The seed uses the listed prices as a snapshot across the year, adds SEK 2 to each can's purchase cost, and rounds the selling price up to the next whole krona when needed. ICA lists its prices with pant included. The seed assumes SEK 2 pant per ICA can and subtracts it to get the drink cost. Liquor is tracked by bottle with a purchase cost.
 
-## Vercel deployments
-
-The `klokkylen` Vercel project builds from the repository root. Pushes to `main` deploy to Vercel Production. Feature branches deploy to Preview. Each environment gets its own Neon PostgreSQL database and its own `DATABASE_URL`.
-
-Apply committed migrations to the target database before deploying a change that needs them. From a checkout linked to the Vercel project, run the following for Production or change `production` to `preview` for Preview.
-
-```sh
-vercel env run -e production -- sh -ec 'test -n "$DATABASE_URL_UNPOOLED"; DATABASE_URL="$DATABASE_URL_UNPOOLED" bun run --cwd apps/api db:migrate'
-```
-
-Check `/api/health` on the deployed URL for HTTP `200` and `{"status":"ready"}`.
-
-The stock purchase rename requires a coordinated deployment. Pause traffic, apply the `rename-stock-purchases` migration, and publish the matching API and web build before restoring traffic. The old API build expects the original table names. Before restoring traffic, verify that an existing **Inköp** and its history open in the new build.
-
 ## CSK-managed hosting
 
 `bun run build` produces `apps/api/dist/main.js` and `apps/web/dist/`. Run the API with Bun and serve the web build from the same origin, forwarding `/api/*` to the API. Supply `DATABASE_URL` for the dedicated Klokkylen PostgreSQL database and apply migrations before starting the API. See [ADR 0001](docs/adr/0001-follow-bookie-stack-on-csk-hosting.md).
+
+The stock purchase rename requires a coordinated deployment. Pause traffic, apply the `rename-stock-purchases` migration, and publish the matching API and web build before restoring traffic. The old API build expects the original table names. Before restoring traffic, verify that an existing **Inköp** and its history open in the new build.
 
 ### Release images
 
@@ -77,7 +65,7 @@ The stock purchase rename requires a coordinated deployment. Pause traffic, appl
 | Target | Runs                                                                                                                                            | Port |
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
 | `api`  | `bun src/main.ts`, the Hono API. `bun run db:migrate` in the same image applies migrations and exits. `bun run sessions:prune` prunes sessions. | 3000 |
-| `web`  | Caddy with the SPA, the `vercel.json` security headers and `/api/*` forwarded to `api:3000` ([Caddyfile](deploy/Caddyfile)).                    | 8080 |
+| `web`  | Caddy with the SPA, the security headers and `/api/*` forwarded to `api:3000` ([Caddyfile](deploy/Caddyfile)).                                  | 8080 |
 
 Name the API service `api` in Compose. In the web container, set `TRUSTED_PROXIES` to the HTTPS proxy's network range so rate limits see the client's address. Run migrations as a one-shot job from the `api` image before starting the API.
 
@@ -87,7 +75,7 @@ To release, move the Unreleased entries in [CHANGELOG.md](CHANGELOG.md) into a s
 
 Collect the API's JSON logs from stdout. Each response returns an `X-Request-ID` that matches the log entry with the HTTP status, registered route pattern and duration. Use the same ID to correlate database readiness and Hub sign-in or recheck outcomes. Monitor 5xx responses, latency, `/api/health` returning 503, and repeating Hub failures. Each unexpected 500 also logs an `unexpected-error` event with the same request ID, the error class and, for PostgreSQL errors, the SQLSTATE. Logs exclude request URLs, headers, bodies, exception messages and database parameters.
 
-The API refuses state-changing requests that the browser marks as cross-site (`Sec-Fetch-Site`) or that carry a foreign `Origin`, and request bodies over 1 MiB. Each client, by session or else by address, may send 1200 requests and 240 writes a minute per server instance; past that the API answers 429 with `Retry-After`. If a reverse proxy rewrites `Host`, set `KLOKKYLEN_ORIGIN` to the public origin so older browsers that send only `Origin` are still accepted. Serve the web build with the security headers listed in `vercel.json`.
+The API refuses state-changing requests that the browser marks as cross-site (`Sec-Fetch-Site`) or that carry a foreign `Origin`, and request bodies over 1 MiB. Each client, by session or else by address, may send 1200 requests and 240 writes a minute per server instance; past that the API answers 429 with `Retry-After`. If a reverse proxy rewrites `Host`, set `KLOKKYLEN_ORIGIN` to the public origin so older browsers that send only `Origin` are still accepted. Serve the web build with the security headers in [deploy/Caddyfile](deploy/Caddyfile).
 
 The default PostgreSQL pool allows two connections per API process, with a 5-second connection timeout and 20-second idle timeout. Set `KLOKKYLEN_DB_POOL_MAX`, `KLOKKYLEN_DB_CONNECT_TIMEOUT_SECONDS` and `KLOKKYLEN_DB_IDLE_TIMEOUT_SECONDS` for the deployed process count and the database connection budget. Reserve capacity for migration and backup jobs. On hosts that accept PostgreSQL startup settings, `KLOKKYLEN_DB_STATEMENT_TIMEOUT_MS` also caps each statement. Verify pool limits and long-running queries on the chosen host before release.
 
