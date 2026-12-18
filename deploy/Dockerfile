@@ -1,0 +1,49 @@
+# syntax=docker/dockerfile:1
+#
+# The Klokkylen release images. Build each target from the repository root:
+#   docker build -f deploy/Dockerfile --target api .
+#       api   bun src/main.ts                       (the Hono API on port 3000; the default command)
+#             bun run --cwd apps/api db:migrate     (applies pending migrations and exits)
+#   docker build -f deploy/Dockerfile --target web .
+#       web   Caddy serving the SPA on port 8080, with the API behind it on the same origin.
+
+ARG BUN_VERSION=1.4.5
+
+FROM oven/bun:${BUN_VERSION} AS deps
+WORKDIR /app
+COPY package.json bun.lock bunfig.toml ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY shared/package.json shared/
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
+
+FROM deps AS web-build
+COPY tsconfig.base.json tsconfig.json ./
+COPY shared shared
+COPY apps/web apps/web
+RUN bun run --cwd apps/web build
+
+# Bun runs the TypeScript sources directly. drizzle-kit stays in the image so the same image can
+# apply its own migrations.
+FROM oven/bun:${BUN_VERSION}-slim AS api
+WORKDIR /app
+ENV NODE_ENV=production \
+    API_HOST=0.0.0.0 \
+    API_PORT=3000
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=deps /app/shared/node_modules ./shared/node_modules
+COPY package.json tsconfig.base.json tsconfig.json ./
+COPY shared shared
+COPY apps/api apps/api
+WORKDIR /app/apps/api
+USER bun
+EXPOSE 3000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["bun", "-e", "const r = await fetch('http://127.0.0.1:3000/api/health'); process.exit(r.ok ? 0 : 1)"]
+CMD ["bun", "src/main.ts"]
+
+FROM caddy:2-alpine AS web
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=web-build /app/apps/web/dist /srv
+EXPOSE 8080
