@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.1.3 — 2026-12-19
+
 ### Configuration
 
 - **Vercel is no longer supported.** `vercel.json`, the Vercel function entry, the `vercel-build`
