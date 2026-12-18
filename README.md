@@ -70,6 +70,19 @@ The stock purchase rename requires a coordinated deployment. Pause traffic, appl
 
 `bun run build` produces `apps/api/dist/main.js` and `apps/web/dist/`. Run the API with Bun and serve the web build from the same origin, forwarding `/api/*` to the API. Supply `DATABASE_URL` for the dedicated Klokkylen PostgreSQL database and apply migrations before starting the API. See [ADR 0001](docs/adr/0001-follow-bookie-stack-on-csk-hosting.md).
 
+### Release images
+
+[deploy/Dockerfile](deploy/Dockerfile) builds two images from the repository root:
+
+| Target | Runs | Port |
+| --- | --- | --- |
+| `api` | `bun src/main.ts`, the Hono API. `bun run db:migrate` in the same image applies migrations and exits. `bun run sessions:prune` prunes sessions. | 3000 |
+| `web` | Caddy with the SPA, the `vercel.json` security headers and `/api/*` forwarded to `api:3000` ([Caddyfile](deploy/Caddyfile)). | 8080 |
+
+Name the API service `api` in Compose. In the web container, set `TRUSTED_PROXIES` to the HTTPS proxy's network range so rate limits see the client's address. Run migrations as a one-shot job from the `api` image before starting the API.
+
+To release, move the Unreleased entries in [CHANGELOG.md](CHANGELOG.md) into a section headed `## vX.Y.Z — YYYY-MM-DD` and merge. Then tag that commit with `git tag -a vX.Y.Z -m "Klokkylen vX.Y.Z"` and push the tag. The [release workflow](.github/workflows/release.yml) runs the checks and publishes `ghcr.io/<owner>/klokkylen-api` and `-web`, each tagged with the version and `sha-<commit>`. It also drafts a GitHub pre-release with the changelog section and image digests. Review and publish the draft. Production changes only when `csk-infra` pins the new digests.
+
 ### Request logs and database settings
 
 Collect the API's JSON logs from stdout. Each response returns an `X-Request-ID` that matches the log entry with the HTTP status, registered route pattern and duration. Use the same ID to correlate database readiness and Hub sign-in or recheck outcomes. Monitor 5xx responses, latency, `/api/health` returning 503, and repeating Hub failures. Each unexpected 500 also logs an `unexpected-error` event with the same request ID, the error class and, for PostgreSQL errors, the SQLSTATE. Logs exclude request URLs, headers, bodies, exception messages and database parameters.
