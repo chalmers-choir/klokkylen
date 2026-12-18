@@ -1,7 +1,7 @@
 # The web image's single origin: the SPA's static files, with the API behind it under /api.
 # SITE_ADDRESS is plain http (default :8080) behind a TLS-terminating proxy such as Traefik.
 # TRUSTED_PROXIES names the proxy's addresses so the API's rate limits see the real client;
-# unset, no peer is trusted and the client is whoever connected. The headers match vercel.json.
+# unset, no peer is trusted and the client is whoever connected.
 {
 	admin off
 	servers {

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Configuration
+
+- **Vercel is no longer supported.** `vercel.json`, the Vercel function entry, the `vercel-build`
+  script and the Vercel Preview fallback for partial Hub settings are gone; the release images are
+  the only deployment. Nothing changes for members or administrators.
+
 ## v0.1.2 — 2026-12-19
 
 The first release from the `chalmers-choir` organization. Nothing changes for members or administrators.

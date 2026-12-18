@@ -7,10 +7,8 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
 import type postgres from "postgres";
-import { createAccess } from "./auth";
 import { requireAccess, type ResolveViewer, type ViewerEnv } from "./auth/viewer";
 import { catalogueRoutes } from "./catalogue/routes";
-import { openDatabase } from "./db/connection";
 import { klokkylen } from "./db/schema";
 import { fridgeRoutes } from "./fridge/routes";
 import { historyRoutes } from "./history/routes";
@@ -103,10 +101,3 @@ export function createApp(
 
   return app;
 }
-
-const client = openDatabase(process.env);
-export default createApp(client, {
-  ...createAccess(client, process.env),
-  trustedOrigins: process.env.KLOKKYLEN_ORIGIN ? [new URL(process.env.KLOKKYLEN_ORIGIN).origin] : [],
-  observe: (event) => console.log(JSON.stringify(event)),
-});

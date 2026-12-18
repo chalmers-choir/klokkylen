@@ -15,7 +15,6 @@ test("signs the sign-in cookie with its own key, not the Hub client secret", () 
   expect(readHubConfig({})).toBeUndefined();
   const { KLOKKYLEN_COOKIE_SECRET: _, ...withoutKey } = complete;
   expect(() => readHubConfig(withoutKey)).toThrow("KLOKKYLEN_COOKIE_SECRET");
-  expect(readHubConfig({ ...withoutKey, VERCEL_ENV: "preview" })).toBeUndefined();
   expect(() => readHubConfig({ ...complete, KLOKKYLEN_COOKIE_SECRET: "short" })).toThrow("at least 32");
   const reused = "s".repeat(40);
   expect(() => readHubConfig({ ...complete, KLOKKYLEN_HUB_CLIENT_SECRET: reused, KLOKKYLEN_COOKIE_SECRET: reused })).toThrow(

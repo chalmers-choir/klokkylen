@@ -101,7 +101,7 @@ function forgetEndedWindows(windows: Map<string, { startedAt: number }>, at: num
 function clientKey(headers: Headers) {
   const session = /(?:^|;\s*)(?:__Host-)?klokkylen_session=([^;]+)/.exec(headers.get("cookie") ?? "")?.[1];
   if (session) return `session:${createHash("sha256").update(session).digest("base64url")}`;
-  // Vercel sets the client's address as the first X-Forwarded-For entry.
+  // Caddy in the web image sets the client's address as the first X-Forwarded-For entry.
   const address = headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip");
   return `address:${address ?? "unknown"}`;
 }
