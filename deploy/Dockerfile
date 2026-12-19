@@ -27,9 +27,12 @@ RUN bun run --cwd apps/web build
 # apply its own migrations.
 FROM oven/bun:${BUN_VERSION}-slim AS api
 WORKDIR /app
+# The release's version (the shared release workflow passes it), reported on /api/health.
+ARG APP_VERSION=dev
 ENV NODE_ENV=production \
     API_HOST=0.0.0.0 \
-    API_PORT=3000
+    API_PORT=3000 \
+    APP_VERSION=${APP_VERSION}
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=deps /app/shared/node_modules ./shared/node_modules

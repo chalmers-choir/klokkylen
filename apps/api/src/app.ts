@@ -74,11 +74,14 @@ export function createApp(
   app.route("/valuation", valuationRoutes(db, client));
   app.route("/history", historyRoutes(db, client));
 
+  // The health check every CSK app serves. version is the release the image was built from, so
+  // csk-infra's post-deploy check can wait for a new one.
   app.get("/health", async (c) => {
+    const version = process.env.APP_VERSION ?? "dev";
     c.header("Cache-Control", "no-store");
     if (!db) {
       signal("database-unconfigured");
-      return c.json({ status: "unavailable" }, 503);
+      return c.json({ status: "unavailable", version }, 503);
     }
 
     try {
@@ -89,14 +92,14 @@ export function createApp(
       `);
       if (result[0]?.ready) {
         signal("database-ready");
-        return c.json({ status: "ready" }, 200);
+        return c.json({ status: "ok", version }, 200);
       }
       signal("database-schema-missing");
     } catch {
       signal("database-query-failed");
     }
 
-    return c.json({ status: "unavailable" }, 503);
+    return c.json({ status: "unavailable", version }, 503);
   });
 
   return app;

@@ -62,7 +62,11 @@ test("lets an admin through to every admin area", async () => {
 });
 
 test("keeps the health check public", async () => {
-  expect((await appFor(null).request("/api/health")).status).toBe(503);
+  process.env.APP_VERSION = "1.2.3";
+  const response = await appFor(null).request("/api/health");
+
+  expect(response.status).toBe(503);
+  expect(await response.json()).toEqual({ status: "unavailable", version: "1.2.3" });
 });
 
 test("fails closed for API paths added later", async () => {
