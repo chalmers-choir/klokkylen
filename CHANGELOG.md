@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.2.0 — 2026-12-19
+
+The health check reports `"ok"` and the version, like every CSK app. Nothing changes for members or administrators.
+
 ### Deployment
 
 - **`/api/health` reports `"status":"ok"` and the version.** It answers 200 with
