@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Deployment
+
+- **`/api/health` reports `"status":"ok"` and the version.** It answers 200 with
+  `{"status":"ok","version":…}` (was `"ready"`) once the schema exists, and 503 with
+  `"status":"unavailable"` before, the same shape as every CSK app. Anything that read `"ready"`
+  must read `"ok"`; the stack's healthcheck only looks at the status code.
+
 ## v0.1.3 — 2026-12-19
 
 ### Configuration
