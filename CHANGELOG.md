@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Operators can run `bun cli.ts` in the application container for read-only health and database checks.
+
 ## v0.2.0 — 2026-12-19
 
 The health check reports `"ok"` and the version, like every CSK app. Nothing changes for members or administrators.

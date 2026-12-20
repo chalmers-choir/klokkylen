@@ -86,3 +86,9 @@ Expired sessions are rejected immediately and pruned at sign-in. Schedule `bun r
 Session rows contain a local token digest and the current Hub access token. Use encrypted, access-controlled backups and restrict backup and restore access to the designated CSK operators. Exclude session contents from logical backups with `pg_dump --exclude-table-data=klokkylen.sessions`. After restoring a backup that may include sessions, run `TRUNCATE TABLE klokkylen.sessions` on the restored database before admitting traffic. Keep `klokkylen.accounts` so audit actor references survive. Verify an old cookie receives `401` from `/api/auth/session`, then sign in again and verify the appropriate role.
 
 Sessions from a different issuer are rejected as soon as the API uses the new issuer configuration. During an issuer cutover, clear `klokkylen.sessions` before admitting traffic and verify sign-in with the new Hub configuration.
+
+## Portainer maintenance
+
+Open a console in `api` in its default working directory. Run `bun cli.ts` or `bun cli.ts --simple` for the same numbered, read-only menu. Press Enter or 0 to exit. Verify the target against the stack, since the banner uses `KLOKKYLEN_ORIGIN`.
+
+Use `bun cli.ts health` or `bun cli.ts db check` for individual checks (exit 1 on failure). Table access does not prove all migrations ran. See `bun cli.ts db migration-help` for the separate migration job.
