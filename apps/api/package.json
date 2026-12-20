@@ -13,6 +13,7 @@
     "sessions:prune": "bun src/auth/prune-sessions.ts"
   },
   "dependencies": {
+    "@chalmers-choir/maintenance": "github:chalmers-choir/csk-infra#maintenance-v0.1.0",
     "@klokkylen/contracts": "workspace:*",
     "drizzle-orm": "1.0.0-rc.6",
     "hono": "4.13.19",
