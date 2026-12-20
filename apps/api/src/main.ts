@@ -1,8 +1,10 @@
 import { createApp } from "./app";
 import { createAccess } from "./auth";
+import { hubStatus } from "./auth/hub";
 import { openDatabase } from "./db/connection";
 
 const client = openDatabase(process.env);
+if (!client) throw new Error("DATABASE_URL is required");
 const app = createApp(client, {
   ...createAccess(client, process.env),
   trustedOrigins: process.env.KLOKKYLEN_ORIGIN ? [new URL(process.env.KLOKKYLEN_ORIGIN).origin] : [],
@@ -16,3 +18,5 @@ const server = Bun.serve({
 });
 
 console.log(`API listening on ${server.url}`);
+
+console.log([`Klokkylən ${process.env.APP_VERSION ?? "dev"} — features`, "✓ Database", hubStatus(process.env)].join("\n"));

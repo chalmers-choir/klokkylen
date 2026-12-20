@@ -7,7 +7,7 @@ export const hubCallbackPath = "/api/auth/callback";
 /** Shortest accepted key for signing the sign-in cookie: 32 characters, such as `openssl rand -base64 32`. */
 export const minCookieSecretLength = 32;
 
-/** Reads the CSK Hub Login Client settings. Undefined when none are set. */
+/** Reads the CSK Hub Login Client settings. Undefined when incomplete. */
 export function readHubConfig(env: NodeJS.ProcessEnv) {
   const {
     KLOKKYLEN_HUB_ISSUER,
@@ -17,52 +17,50 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
     KLOKKYLEN_COOKIE_SECRET,
     KLOKKYLEN_HUB_TOKEN_KEY,
   } = env;
-  if (![KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET].some(Boolean)) return undefined;
-  if (
-    !KLOKKYLEN_HUB_ISSUER ||
-    !KLOKKYLEN_HUB_CLIENT_ID ||
-    !KLOKKYLEN_HUB_CLIENT_SECRET ||
-    !KLOKKYLEN_ORIGIN ||
-    !KLOKKYLEN_COOKIE_SECRET ||
-    !KLOKKYLEN_HUB_TOKEN_KEY
-  ) {
-    throw new Error(
-      "Set KLOKKYLEN_HUB_ISSUER, KLOKKYLEN_HUB_CLIENT_ID, KLOKKYLEN_HUB_CLIENT_SECRET, KLOKKYLEN_ORIGIN KLOKKYLEN_COOKIE_SECRET and KLOKKYLEN_HUB_TOKEN_KEY together",
-    );
-  }
   // The cookie key is separate from the Hub client secret so either can be rotated without the other.
-  if (KLOKKYLEN_COOKIE_SECRET.length < minCookieSecretLength || KLOKKYLEN_COOKIE_SECRET === KLOKKYLEN_HUB_CLIENT_SECRET) {
+  if (
+    KLOKKYLEN_COOKIE_SECRET &&
+    (KLOKKYLEN_COOKIE_SECRET.length < minCookieSecretLength || KLOKKYLEN_COOKIE_SECRET === KLOKKYLEN_HUB_CLIENT_SECRET)
+  ) {
     throw new Error(
       `Set KLOKKYLEN_COOKIE_SECRET to a random value of at least ${minCookieSecretLength} characters, not the Hub client secret`,
     );
   }
 
-  const tokenKey = Buffer.from(KLOKKYLEN_HUB_TOKEN_KEY, "base64");
+  const tokenKey = KLOKKYLEN_HUB_TOKEN_KEY ? Buffer.from(KLOKKYLEN_HUB_TOKEN_KEY, "base64") : undefined;
   if (
-    tokenKey.length !== 32 ||
-    tokenKey.toString("base64") !== KLOKKYLEN_HUB_TOKEN_KEY ||
-    [KLOKKYLEN_COOKIE_SECRET, KLOKKYLEN_HUB_CLIENT_SECRET].some(
-      (secret) => secret === KLOKKYLEN_HUB_TOKEN_KEY || tokenKey.toString("base64") === Buffer.from(secret).toString("base64"),
-    )
+    tokenKey &&
+    (tokenKey.length !== 32 ||
+      tokenKey.toString("base64") !== KLOKKYLEN_HUB_TOKEN_KEY ||
+      [KLOKKYLEN_COOKIE_SECRET, KLOKKYLEN_HUB_CLIENT_SECRET].some(
+        (secret) =>
+          secret && (secret === KLOKKYLEN_HUB_TOKEN_KEY || tokenKey.toString("base64") === Buffer.from(secret).toString("base64")),
+      ))
   ) {
     throw new Error("Set KLOKKYLEN_HUB_TOKEN_KEY to a separate random key generated with openssl rand -base64 32");
   }
 
-  const issuer = new URL(KLOKKYLEN_HUB_ISSUER);
-  const origin = new URL(KLOKKYLEN_ORIGIN);
+  const issuer = KLOKKYLEN_HUB_ISSUER ? URL.parse(KLOKKYLEN_HUB_ISSUER) : null;
+  const origin = KLOKKYLEN_ORIGIN ? URL.parse(KLOKKYLEN_ORIGIN) : null;
   const localOrigin =
-    env.NODE_ENV === "development" && origin.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
+    env.NODE_ENV === "development" && origin?.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
   if (
-    issuer.protocol !== "https:" ||
-    issuer.username ||
-    issuer.password ||
-    issuer.search ||
-    issuer.hash ||
-    (origin.protocol !== "https:" && !localOrigin) ||
-    origin.href !== `${origin.origin}/`
-  ) {
-    throw new Error("Use an HTTPS Hub issuer and an HTTPS Klokkylen origin without a path");
-  }
+    KLOKKYLEN_HUB_ISSUER &&
+    (!issuer || issuer.protocol !== "https:" || issuer.username || issuer.password || issuer.search || issuer.hash)
+  )
+    throw new Error("Invalid KLOKKYLEN_HUB_ISSUER");
+  if (KLOKKYLEN_ORIGIN && (!origin || (origin.protocol !== "https:" && !localOrigin) || origin.href !== origin.origin + "/"))
+    throw new Error("Invalid KLOKKYLEN_ORIGIN");
+  if (
+    !issuer ||
+    !origin ||
+    !KLOKKYLEN_HUB_ISSUER ||
+    !KLOKKYLEN_HUB_CLIENT_ID ||
+    !KLOKKYLEN_HUB_CLIENT_SECRET ||
+    !tokenKey ||
+    !KLOKKYLEN_COOKIE_SECRET
+  )
+    return undefined;
   return {
     tokenKey,
     issuer,
@@ -155,3 +153,15 @@ export function createHubSignIn(settings: HubConfig) {
 }
 
 export type HubSignIn = ReturnType<typeof createHubSignIn>;
+
+export function hubStatus(env: NodeJS.ProcessEnv) {
+  const missing = [
+    "KLOKKYLEN_HUB_ISSUER",
+    "KLOKKYLEN_HUB_CLIENT_ID",
+    "KLOKKYLEN_HUB_CLIENT_SECRET",
+    "KLOKKYLEN_ORIGIN",
+    "KLOKKYLEN_COOKIE_SECRET",
+    "KLOKKYLEN_HUB_TOKEN_KEY",
+  ].filter((name) => !env[name]);
+  return missing.length ? "✗ Hub sign-in missing " + missing.join(", ") : "✓ Hub sign-in";
+}
