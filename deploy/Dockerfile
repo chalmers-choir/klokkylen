@@ -49,4 +49,6 @@ CMD ["bun", "src/main.ts"]
 FROM caddy:2-alpine AS web
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=web-build /app/apps/web/dist /srv
+ARG APP_VERSION=dev
+RUN printf '%s\n' "$APP_VERSION" > /srv/build-version.txt
 EXPOSE 8080
