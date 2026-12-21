@@ -20,6 +20,8 @@ RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lock
 FROM deps AS web-build
 COPY tsconfig.base.json tsconfig.json ./
 COPY shared shared
+COPY VERSION ./
+COPY releases releases
 COPY apps/web apps/web
 RUN bun run --cwd apps/web build
 

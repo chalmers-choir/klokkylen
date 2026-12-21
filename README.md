@@ -69,7 +69,9 @@ The stock purchase rename requires a coordinated deployment. Pause traffic, appl
 
 Name the API service `api` in Compose. In the web container, set `TRUSTED_PROXIES` to the HTTPS proxy's network range so rate limits see the client's address. Run migrations as a one-shot job from the `api` image before starting the API.
 
-Change only `VERSION` to declare a release. Review the PR preview before merging.
+To declare a release, update `VERSION` and add `releases/vVERSION.json` with Swedish, English and German notes.
+The [release-notes package](https://github.com/chalmers-choir/csk-shared/tree/main/packages/release-notes) defines the format.
+Use `skip-whats-new` only for a reviewed exemption. Review the PR preview before merging.
 Ordinary PRs need no release edits. See [releasing](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md)
 and [deployment policy](https://github.com/chalmers-choir/csk-infra/blob/main/docs/deployment-policy.md).
 

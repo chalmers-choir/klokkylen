@@ -1,18 +1,18 @@
-type Release = {
+import { getReleaseHistory, isPrerelease, validate } from "@chalmers-choir/release-notes";
+
+export type Release = {
   version: string;
   date: string;
   summary: string;
-  adminSummary?: string;
   members: [string, string][];
   admins: [string, string][];
 };
 
-export const releases: [Release, ...Release[]] = [
+const legacy: Release[] = [
   {
     version: "0.1.0",
     date: "17 december 2026",
     summary: "Välj mörkt läge och bekräfta innan du rapporterar en dryck som slut.",
-    adminSummary: "Se vad som behöver köpas, följ lagervärdet och skanna streckkoder.",
     members: [
       ["Ljust eller mörkt", "Välj själv hur Klokkylen ska se ut eller låt appen följa din enhet."],
       ["När en dryck tar slut", "Du får nu bekräfta din rapport innan den skickas. Det syns också tydligare när en hylla är tom."],
@@ -38,3 +38,26 @@ export const releases: [Release, ...Release[]] = [
   },
   { version: "0.0.1", date: "10 december 2026", summary: "Första betaversionen av Klokkylen.", members: [], admins: [] },
 ];
+
+// Only the running beta is visible alongside stable releases.
+export function releaseHistory(version: string, files: unknown[]): Release[] {
+  const history = getReleaseHistory(
+    files.map((file) => validate(file, ["sv"])),
+    {
+      version,
+      environment: isPrerelease(version) ? "staging" : "production",
+      locale: "sv",
+      defaultLocale: "sv",
+    },
+  );
+  return [
+    ...history.map(({ version, date, summary, changes }): Release => ({
+      version,
+      date: new Date(date + "T12:00:00Z").toLocaleDateString("sv-SE", { dateStyle: "long", timeZone: "UTC" }),
+      summary,
+      members: changes.map(({ title, description }) => [title, description]),
+      admins: [],
+    })),
+    ...legacy,
+  ];
+}

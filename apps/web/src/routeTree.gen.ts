@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as AdminRouteImport } from "./routes/admin";
+import { Route as ChangelogRouteImport } from "./routes/changelog";
 import { Route as AdminHistoryRouteImport } from "./routes/admin.history";
 import { Route as AdminInventoryRouteImport } from "./routes/admin.inventory";
 import { Route as AdminLiquorRouteImport } from "./routes/admin.liquor";
@@ -33,6 +34,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: "/admin",
   path: "/admin",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ChangelogRoute = ChangelogRouteImport.update({
+  id: "/changelog",
+  path: "/changelog",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AdminHistoryRoute = AdminHistoryRouteImport.update({
@@ -104,6 +110,7 @@ const AdminWriteOffsRoute = AdminWriteOffsRouteImport.update({
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/admin": typeof AdminRouteWithChildren;
+  "/changelog": typeof ChangelogRoute;
   "/admin/history": typeof AdminHistoryRoute;
   "/admin/inventory": typeof AdminInventoryRoute;
   "/admin/liquor": typeof AdminLiquorRoute;
@@ -121,6 +128,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/admin": typeof AdminRouteWithChildren;
+  "/changelog": typeof ChangelogRoute;
   "/admin/history": typeof AdminHistoryRoute;
   "/admin/inventory": typeof AdminInventoryRoute;
   "/admin/liquor": typeof AdminLiquorRoute;
@@ -139,6 +147,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/admin": typeof AdminRouteWithChildren;
+  "/changelog": typeof ChangelogRoute;
   "/admin/history": typeof AdminHistoryRoute;
   "/admin/inventory": typeof AdminInventoryRoute;
   "/admin/liquor": typeof AdminLiquorRoute;
@@ -158,6 +167,7 @@ export interface FileRouteTypes {
   fullPaths:
     | "/"
     | "/admin"
+    | "/changelog"
     | "/admin/history"
     | "/admin/inventory"
     | "/admin/liquor"
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
   to:
     | "/"
     | "/admin"
+    | "/changelog"
     | "/admin/history"
     | "/admin/inventory"
     | "/admin/liquor"
@@ -192,6 +203,7 @@ export interface FileRouteTypes {
     | "__root__"
     | "/"
     | "/admin"
+    | "/changelog"
     | "/admin/history"
     | "/admin/inventory"
     | "/admin/liquor"
@@ -210,6 +222,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   AdminRoute: typeof AdminRouteWithChildren;
+  ChangelogRoute: typeof ChangelogRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -226,6 +239,13 @@ declare module "@tanstack/react-router" {
       path: "/admin";
       fullPath: "/admin";
       preLoaderRoute: typeof AdminRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/changelog": {
+      id: "/changelog";
+      path: "/changelog";
+      fullPath: "/changelog";
+      preLoaderRoute: typeof ChangelogRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/admin/history": {
@@ -359,6 +379,7 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren);
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
+  ChangelogRoute: ChangelogRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
