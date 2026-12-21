@@ -1,18 +1,42 @@
+import { Link } from "@tanstack/react-router";
 import { Newspaper, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "~/shared/ui/button";
 import { AppDialog } from "~/shared/ui/dialog";
-import { releases } from "./releases";
+import { latest, history } from "./catalog";
+import type { Release } from "./releases";
 
-const [latest, ...previous] = releases;
-
-export function ReleaseNotes({ release, admin }: { release: typeof latest; admin: boolean }) {
+function HistoryLink() {
   return (
-    <article className="grid gap-4 text-sm leading-relaxed">
-      <p className="font-medium">
+    <Link to="/changelog" className="text-sm font-medium underline underline-offset-4">
+      Alla nyheter
+    </Link>
+  );
+}
+
+export function Changelog({ admin }: { admin: boolean }) {
+  return (
+    <section className="mx-auto max-w-2xl">
+      <Link to="/" className="text-sm underline underline-offset-4">
+        Tillbaka till kylen
+      </Link>
+      <h1 className="mt-4 text-2xl font-semibold tracking-tight">Nytt i Klokkylen</h1>
+      <div className="divide-y">
+        {history.map((release) => (
+          <ReleaseNotes key={release.version} release={release} admin={admin} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function ReleaseNotes({ release, admin }: { release: Release; admin: boolean }) {
+  return (
+    <article className="grid gap-4 py-5 text-sm leading-relaxed">
+      <h2 className="text-lg font-semibold">
         v{release.version} · {release.date}
-      </p>
-      {!release.members.length && <p>{release.summary}</p>}
+      </h2>
+      <p>{release.summary}</p>
       {release.members.map(([title, text]) => (
         <div key={title}>
           <h3 className="font-semibold">{title}</h3>
@@ -35,11 +59,20 @@ export function ReleaseNotes({ release, admin }: { release: typeof latest; admin
 }
 
 export function WhatsNew({ accountId, admin }: { accountId: string; admin: boolean }) {
-  const storageKey = `klokkylen:news:${accountId}:${admin ? "admin" : "member"}`;
+  if (!latest)
+    return (
+      <div className="mb-4 text-right">
+        <HistoryLink />
+      </div>
+    );
+  return <Announcement release={latest} storageKey={`klokkylen:news:${accountId}:${admin ? "admin" : "member"}:${latest.version}`} />;
+}
+
+function Announcement({ release, storageKey }: { release: Release; storageKey: string }) {
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState(() => {
     try {
-      return localStorage.getItem(storageKey) === latest.version;
+      return localStorage.getItem(storageKey) === "seen";
     } catch {
       return false;
     }
@@ -47,7 +80,7 @@ export function WhatsNew({ accountId, admin }: { accountId: string; admin: boole
   function dismiss() {
     setSeen(true);
     try {
-      localStorage.setItem(storageKey, latest.version);
+      localStorage.setItem(storageKey, "seen");
     } catch {
       /* Storage may be disabled. Keep the summary dismissed while mounted. */
     }
@@ -63,14 +96,14 @@ export function WhatsNew({ accountId, admin }: { accountId: string; admin: boole
           )}
           <Button
             variant="link"
-            className="h-10 px-0"
+            className="min-w-0 h-auto min-h-10 shrink px-0 text-left whitespace-normal wrap-anywhere"
             aria-haspopup="dialog"
             onClick={() => {
               dismiss();
               setOpen(true);
             }}
           >
-            <Newspaper aria-hidden="true" /> Nytt i Klokkylen · v{latest.version}
+            <Newspaper aria-hidden="true" /> Nytt i Klokkylen · v{release.version}
           </Button>
           {!seen && (
             <Button variant="ghost" size="icon" className="ml-auto shrink-0" aria-label="Dölj nyheter" onClick={dismiss}>
@@ -78,18 +111,11 @@ export function WhatsNew({ accountId, admin }: { accountId: string; admin: boole
             </Button>
           )}
         </div>
-        {!seen && <p className="text-sm leading-relaxed">{(admin && latest.adminSummary) || latest.summary}</p>}
+        {!seen && <p className="text-sm leading-relaxed">{release.summary}</p>}
       </section>
-      <AppDialog open={open} onClose={() => setOpen(false)} title="Nytt i Klokkylen" description="Beta">
-        <ReleaseNotes release={latest} admin={admin} />
-        {previous.map((release) => (
-          <details className="mt-5 border-t" key={release.version}>
-            <summary className="cursor-pointer py-4 text-sm font-medium">
-              v{release.version} · {release.date}
-            </summary>
-            <ReleaseNotes release={release} admin={admin} />
-          </details>
-        ))}
+      <AppDialog open={open} onClose={() => setOpen(false)} title="Nytt i Klokkylen">
+        <ReleaseNotes release={release} admin={false} />
+        <HistoryLink />
       </AppDialog>
     </>
   );

@@ -16,7 +16,7 @@ export default defineConfig({
       env: { DATABASE_URL: database, NODE_ENV: "development", KLOKKYLEN_LOCAL_SIGN_IN: "true", API_PORT: "3411" },
     },
     {
-      command: "bun run --cwd apps/web vite preview --host 127.0.0.1 --port 4173 --strictPort",
+      command: "bun --bun run --cwd apps/web vite preview --host 127.0.0.1 --port 4173 --strictPort",
       url: baseURL,
       env: { VITE_API_PROXY_TARGET: api },
     },
