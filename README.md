@@ -69,7 +69,9 @@ The stock purchase rename requires a coordinated deployment. Pause traffic, appl
 
 Name the API service `api` in Compose. In the web container, set `TRUSTED_PROXIES` to the HTTPS proxy's network range so rate limits see the client's address. Run migrations as a one-shot job from the `api` image before starting the API.
 
-To release, move the Unreleased entries in [CHANGELOG.md](CHANGELOG.md) into a section headed `## vX.Y.Z — YYYY-MM-DD` and merge. Then tag that commit with `git tag -a vX.Y.Z -m "Klokkylen vX.Y.Z"` and push the tag. The [release workflow](.github/workflows/release.yml) runs the checks and publishes `ghcr.io/<owner>/klokkylen-api` and `-web`, each tagged with the version and `sha-<commit>`. It also drafts a GitHub pre-release with the changelog section and image digests. Review and publish the draft. Production changes only when `csk-infra` pins the new digests.
+Change only `VERSION` to declare a release. Review the PR preview before merging.
+Ordinary PRs need no release edits. See [releasing](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md)
+and [deployment policy](https://github.com/chalmers-choir/csk-infra/blob/main/docs/deployment-policy.md).
 
 ### Request logs and database settings
 
@@ -92,3 +94,5 @@ Sessions from a different issuer are rejected as soon as the API uses the new is
 Open a console in `api` in its default working directory. Run `bun cli.ts` for the interactive menu or `bun cli.ts --simple` for numbered choices. Choose Back or Exit to leave. Verify the target against the stack, since the banner uses `KLOKKYLEN_ORIGIN`.
 
 Use `bun cli.ts health` or `bun cli.ts db check` for individual checks (exit 1 on failure). Table access does not prove all migrations ran. See `bun cli.ts db migration-help` for the separate migration job.
+
+[Archived technical history](docs/release-history.md)
