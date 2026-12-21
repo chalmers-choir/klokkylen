@@ -16,6 +16,8 @@ This repo uses a single-context layout. Read `docs/agents/domain.md` before expl
 
 For stock rules, HTTP contracts, routes or migrations, use the [change map](docs/agents/domain.md#change-map) for edit locations and verification commands.
 
-### Changelog
+## Releases
 
-For user-visible changes, add a short English entry under Unreleased in [CHANGELOG.md](CHANGELOG.md). Identify admin-only changes and flag any deployment or migration steps. At release time, move those entries into a dated version and prepend Swedish member and admin notes to [releases.ts](apps/web/src/changelog/releases.ts). The first entry drives the in-app announcement, so keep unpublished changes out of it.
+Change only `VERSION` to declare a release. Review the PR preview before merging.
+Ordinary PRs need no release edits. See [releasing](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md)
+and [deployment policy](https://github.com/chalmers-choir/csk-infra/blob/main/docs/deployment-policy.md).
