@@ -55,3 +55,14 @@ jobs:
       - run: bun run --cwd apps/api db:migrate
       - run: bun run test:db
       - run: bun run --cwd apps/api build
+
+  required:
+    needs: [web, api]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require every dependency to succeed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'length > 0 and all(.[]; . == "success")' <<< "$RESULTS"
