@@ -1,11 +1,28 @@
+import { drizzle } from "drizzle-orm/postgres-js";
 import { createApp } from "./app";
 import { createAccess } from "./auth";
 import { hubStatus } from "./auth/hub";
 import { openDatabase } from "./db/connection";
+import { receiptStorage, cleanReceipts } from "./stock-purchases/receipt-storage";
+import { reportError } from "./telemetry";
 
 const client = openDatabase(process.env);
 if (!client) throw new Error("DATABASE_URL is required");
+const storage = receiptStorage(process.env);
+if (storage) {
+  const db = drizzle({ client });
+  async function sweep() {
+    try {
+      await cleanReceipts(db, storage!);
+    } catch (error) {
+      reportError(error);
+    }
+    setTimeout(sweep, 60000).unref();
+  }
+  void sweep();
+}
 const app = createApp(client, {
+  receiptStorage: storage,
   ...createAccess(client, process.env),
   trustedOrigins: process.env.KLOKKYLEN_ORIGIN ? [new URL(process.env.KLOKKYLEN_ORIGIN).origin] : [],
   observe: (event) => console.log(JSON.stringify(event)),

@@ -492,3 +492,21 @@ export const priceRecords = klokkylen.table(
     check("price_records_nonnegative_amount", sql`${table.amountMinor} >= 0`),
   ],
 );
+
+// One row per upload attempt. Retain finalized versions for the replacement audit trail.
+export const receiptImages = klokkylen.table("receipt_images", {
+  id: uuid().defaultRandom().primaryKey(),
+  purchaseId: uuid("purchase_id").references(() => purchaseReceipts.recordId, { onDelete: "set null" }),
+  objectKey: text("object_key").notNull().unique(),
+  contentType: text("content_type").notNull(),
+  size: integer().notNull(),
+  position: integer(),
+  replaces: uuid(),
+  uploadedBy: uuid("uploaded_by")
+    .notNull()
+    .references(() => accounts.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  uploadedAt: timestamp("uploaded_at", { withTimezone: true }),
+  stagingDeleted: boolean("staging_deleted").notNull().default(false),
+  objectDeleted: boolean("object_deleted").notNull().default(false),
+});

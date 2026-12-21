@@ -109,3 +109,19 @@ bun run playwright test
 ```
 
 Playwright starts the API on port 3411 and serves the build on port 4173. Open a failure trace with `bun run playwright show-trace test-results/*/trace.zip`. CI keeps the `browser-traces` artifact for seven days.
+
+## Receipt storage
+
+Follow the [CSK storage setup](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md). Each Garage environment has a private `klokkylen` bucket and a separate read/write key scoped to it. Set the API's `S3_BUCKET=klokkylen`, `S3_REGION=garage`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and `S3_ENDPOINT`. Local development without credentials still supports inventory work.
+
+| Environment | S3_ENDPOINT                           | Allowed Klokkylen origin                     |
+| ----------- | ------------------------------------- | -------------------------------------------- |
+| Production  | https://s3.chalmerssangkor.se         | https://klokkylen.chalmerssangkor.se         |
+| Staging     | https://staging-s3.chalmerssangkor.se | https://staging-klokkylen.chalmerssangkor.se |
+| Dev         | https://dev-s3.chalmerssangkor.se     | https://dev-klokkylen.chalmerssangkor.se     |
+
+Point each S3 host at its environment's HTTPS ingress. Preserve the signed host and path through Traefik. Path-style requests use `/klokkylen/` on the shared host. For dev, extend the public Garage route to this prefix and use the public endpoint in the API. An internal Compose hostname will fail in browsers.
+
+Append the matching web origin to the storage stack's `STORAGE_BUCKETS` entry as `klokkylen,<key-id>,<secret>,<origin>`. Update provisioning defaults too. Redeploy storage to apply GET, HEAD and PUT CORS including Content-Type. Check OPTIONS and a real upload from each web origin. For previews use an isolated bucket and explicitly allow the preview origin. Keep credentials server-side. If a different S3 host is used, update Caddy's connect-src.
+
+The API caps finalized images at 150,000 bytes. To also cap bytes arriving at staging, enforce the same PUT body limit at ingress for this bucket. Keep signed query strings out of access logs. Test a replacement and removal, then check cleanup and recovery as described in [ADR 0004](docs/adr/0004-private-receipts-in-garage.md).
