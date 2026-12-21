@@ -109,3 +109,17 @@ bun run playwright test
 ```
 
 Playwright starts the API on port 3411 and serves the build on port 4173. Open a failure trace with `bun run playwright show-trace test-results/*/trace.zip`. CI keeps the `browser-traces` artifact for seven days.
+
+## Receipt storage
+
+Follow the [CSK storage setup](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md). Each Garage environment has a private `klokkylen` bucket and a separate read/write key scoped to it. Set the API's `S3_BUCKET=klokkylen`, `S3_REGION=garage`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and `S3_ENDPOINT`. Local development without credentials still supports inventory work.
+
+| Environment | S3_ENDPOINT                           | Allowed Klokkylen origin                     |
+| ----------- | ------------------------------------- | -------------------------------------------- |
+| Production  | https://s3.chalmerssangkor.se         | https://klokkylen.chalmerssangkor.se         |
+| Staging     | https://staging-s3.chalmerssangkor.se | https://staging-klokkylen.chalmerssangkor.se |
+| Dev         | https://dev-s3.chalmerssangkor.se     | https://dev-klokkylen.chalmerssangkor.se     |
+
+Use the shared public S3 hostname for both the API and the browser. Path-style requests use `/klokkylen/` on that host. CSK infrastructure derives the bucket's CORS origin from Klokkylen's `PUBLIC_HOST`. Check OPTIONS and a signed upload from each web origin after rollout. Keep credentials server-side. For previews use an isolated bucket and explicitly allow the preview origin. If the S3 hostname differs, update Caddy's connect-src.
+
+The shared ingress allows up to 100 MB per upload request. Klokkylen compresses receipts in the browser and checks the actual upload against its own 150,000-byte limit before publication. Oversized temporary uploads expire through cleanup. Keep signed query strings out of access logs. Test a replacement and removal, then check cleanup and recovery as described in [ADR 0004](docs/adr/0004-private-receipts-in-garage.md).

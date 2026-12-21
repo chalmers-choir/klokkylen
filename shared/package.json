@@ -17,6 +17,7 @@
     "./suppliers": "./suppliers.ts",
     "./write-offs": "./write-offs.ts",
     "./write-off-wire": "./write-off-wire.ts",
+    "./receipt-images": "./receipt-images.ts",
     "./stock-purchases": "./stock-purchases.ts",
     "./stock-purchase-wire": "./stock-purchase-wire.ts",
     "./stock-counts": "./stock-counts.ts",

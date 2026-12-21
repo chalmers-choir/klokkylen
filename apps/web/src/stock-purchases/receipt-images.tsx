@@ -1,0 +1,170 @@
+import { formats, imagesSchema, receiptPath, ticketSchema } from "@klokkylen/contracts/receipt-images";
+import { stockPurchasePaths } from "@klokkylen/contracts/stock-purchases";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowUp, ArrowDown } from "lucide-react";
+import { useRef, useState } from "react";
+import { SectionHeading } from "~/records/detail-ui";
+import { apiRequest, checkedRequest, jsonRequest } from "~/shared/api";
+import { Button } from "~/shared/ui/button";
+import { compressReceipt, receiptHint as hint, tooLong } from "./compress-receipt";
+const failure = "Det gick inte att hantera kvittobilden. Försök igen.";
+
+function FileButton({ label, onFile }: { label: string; onFile: (file: File) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        hidden
+        type="file"
+        ref={input}
+        accept={formats.join(",")}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) onFile(file);
+        }}
+      />
+      <Button type="button" variant="outline" onClick={() => input.current?.click()}>
+        {label}
+      </Button>
+    </>
+  );
+}
+
+function Preview({ path, label }: { path: string; label: string }) {
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const ticket = useQuery({
+    queryKey: ["receipt-preview", path],
+    queryFn: ({ signal }) => checkedRequest(ticketSchema, path, failure, { signal }),
+    enabled: open,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  return (
+    <>
+      <Button
+        type="button"
+        variant="link"
+        aria-expanded={open}
+        onClick={() => {
+          setFailed(false);
+          setOpen(!open);
+        }}
+      >
+        {open ? "Dölj" : "Visa"} {label}
+      </Button>
+      {open && (
+        <div className="order-last w-full">
+          {ticket.isError || failed ? (
+            <p role="alert">{failure}</p>
+          ) : ticket.isFetching || !ticket.data ? (
+            <p role="status">Hämtar bild…</p>
+          ) : (
+            <a href={ticket.data.url} target="_blank" rel="noreferrer">
+              <img
+                className="mx-auto max-h-96 rounded-lg object-contain"
+                referrerPolicy="no-referrer"
+                src={ticket.data.url}
+                onError={() => setFailed(true)}
+                alt={label}
+              />
+            </a>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+type Change = { file: File; replaces?: string } | { id: string; action: "up" | "down" | "remove" };
+
+export function ReceiptImages({ id, editable }: { id: string; editable: boolean }) {
+  const path = stockPurchasePaths.base + receiptPath.replace(":id", encodeURIComponent(id));
+  const queryKey = ["receipt-images", id];
+  const client = useQueryClient();
+  const list = useQuery({ queryKey, queryFn: ({ signal }) => checkedRequest(imagesSchema, path, failure, { signal }) });
+  const change = useMutation({
+    mutationFn: async (input: Change) => {
+      if ("file" in input) {
+        const { replaces } = input;
+        const file = await compressReceipt(input.file);
+        const ticket = await checkedRequest(
+          ticketSchema,
+          path + "/upload",
+          failure,
+          jsonRequest("POST", { contentType: file.type, size: file.size, replaces }),
+        );
+        const put = await fetch(ticket.url, {
+          method: "PUT",
+          body: file,
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+          redirect: "error",
+        });
+        if (!put.ok) throw new Error(failure);
+        await apiRequest(path, failure, jsonRequest("POST", { action: "finish", id: ticket.id }));
+      } else await apiRequest(path, failure, jsonRequest("POST", input));
+    },
+    onSettled: () => client.invalidateQueries({ queryKey }),
+  });
+  return (
+    <fieldset disabled={change.isPending} className="grid min-w-0 gap-2">
+      <SectionHeading aside={editable ? <FileButton label="Lägg till bild" onFile={(file) => change.mutate({ file })} /> : undefined}>
+        Kvittobilder
+      </SectionHeading>
+      {editable && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {list.isError && (
+        <Button variant="link" onClick={() => void list.refetch()}>
+          Hämta kvittobilder igen
+        </Button>
+      )}
+      {list.data?.map(({ id, size }, index, rows) => {
+        const label = "bild " + (index + 1);
+        return (
+          <div key={id} className="flex flex-wrap items-center gap-1 rounded-xl border p-2">
+            <Preview path={path + "/" + id} label={label} />
+            <span className="mr-auto text-xs tabular-nums text-muted-foreground">{Math.ceil(size / 1024)} KiB</span>
+            {editable && (
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={"Flytta upp " + label}
+                  disabled={!index}
+                  onClick={() => change.mutate({ action: "up", id })}
+                >
+                  <ArrowUp />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={"Flytta ned " + label}
+                  disabled={index === rows.length - 1}
+                  onClick={() => change.mutate({ action: "down", id })}
+                >
+                  <ArrowDown />
+                </Button>
+                <FileButton label="Ersätt" onFile={(file) => change.mutate({ file, replaces: id })} />
+                <Button
+                  variant="destructive"
+                  onClick={() => {
+                    if (window.confirm("Ta bort " + label + " från inköpet?")) change.mutate({ action: "remove", id });
+                  }}
+                >
+                  Ta bort
+                </Button>
+              </>
+            )}
+          </div>
+        );
+      })}
+      {change.isPending && <p role="status">Sparar…</p>}
+      {change.isError && (
+        <p role="alert" className="text-destructive">
+          {[hint, tooLong].includes(change.error.message) ? change.error.message : failure}
+        </p>
+      )}
+    </fieldset>
+  );
+}

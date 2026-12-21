@@ -7,13 +7,15 @@ import { readJson, readListPage, recordId } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { readStockPurchaseBody } from "./input";
 import { listStockPurchases, stockPurchaseDetails } from "./queries";
+import { mountReceiptRoutes } from "./receipt-routes";
+import type { Storage } from "./receipt-storage";
 import { saveStockPurchase } from "./save";
 
 function failure(code: StockPurchaseErrorCode, error: string): StockPurchaseErrorBody {
   return { code, error };
 }
 
-export function stockPurchaseRoutes(db: PostgresJsDatabase | undefined) {
+export function stockPurchaseRoutes(db: PostgresJsDatabase | undefined, storage?: Storage) {
   const routes = new Hono<ViewerEnv>();
   routes.use("*", async (c, next) => {
     c.header("Cache-Control", "no-store");
@@ -49,5 +51,6 @@ export function stockPurchaseRoutes(db: PostgresJsDatabase | undefined) {
     return c.json(saved, 201);
   });
 
+  mountReceiptRoutes(routes, db, storage);
   return routes;
 }

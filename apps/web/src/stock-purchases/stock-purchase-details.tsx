@@ -30,6 +30,7 @@ import { Textarea } from "~/shared/ui/textarea";
 import { stockPurchaseQuery } from "./api";
 import { voidStockPurchaseOptions } from "./mutations";
 import { keepStockPurchaseDraft, localDeviceStorage, stockPurchaseDraftFrom } from "./purchase-draft";
+import { ReceiptImages } from "./receipt-images";
 
 function ProductLink({ href, productName }: { href: string; productName: string }) {
   const url = URL.parse(href);
@@ -252,6 +253,7 @@ export function StockPurchaseDetails({
         ]}
       />
       <Receipt receipt={stockPurchase} catalogue={catalogue} voided={voided} />
+      <ReceiptImages id={id} editable={!!onRedo && !voided} />
       {movements.length > 0 && (
         <MovementsDisclosure count={movements.length}>
           <MovementList movements={movements} voided={voided} />

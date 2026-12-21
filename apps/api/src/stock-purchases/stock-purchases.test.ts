@@ -1,10 +1,12 @@
 import { afterAll, expect, test } from "bun:test";
 import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
 import type { StockPurchase, StockPurchaseSummary } from "@klokkylen/contracts/stock-purchases";
+import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { createApp } from "../app";
 import { memberTestApp } from "../auth/member-test-app";
 import { signedInAsAdmin } from "../auth/test-access";
+import { cleanReceipts, receiptStorage } from "./receipt-storage";
 
 const url = process.env.CATALOGUE_TEST_DATABASE_URL;
 const client = url ? postgres(url) : undefined;
@@ -256,4 +258,99 @@ integrationTest("purchase details keep one snapshot when the purchase is voided 
   expect(await before.json()).toMatchObject({ status: "saved", movements: [{ quantity: 3, balanceAfter: 3 }] });
   const after = await request(`/stock-purchases/${saved.id}`);
   expect(await after.json()).toMatchObject({ status: "void", movements: [] });
+});
+
+integrationTest("receipt uploads verify bytes, isolate PUT replays, order versions and retry cleanup", async () => {
+  const beer = await register();
+  const purchase = await request("/stock-purchases", "POST", {
+    effectiveAt: minutesAgo(1),
+    lines: [{ productId: beer.id, quantity: 1, netAmountMinor: 1000 }],
+  });
+  const { id } = (await purchase.json()) as StockPurchase;
+  const [account] =
+    await client!`insert into klokkylen.accounts(issuer,subject) values ('receipt-test',${crypto.randomUUID()}) returning id`;
+  const objects = new Map<string, Blob>();
+  let rejectDeletes = true;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(req) {
+      const key = new URL(req.url).pathname;
+      if (req.method === "PUT") {
+        objects.set(key, new Blob([await req.arrayBuffer()], { type: req.headers.get("content-type")! }));
+        return new Response(null);
+      }
+      if (req.method === "DELETE") {
+        if (rejectDeletes) return new Response(null, { status: 403 });
+        objects.delete(key);
+        return new Response(null, { status: 204 });
+      }
+      const data = objects.get(key);
+      return data ? new Response(data) : new Response(null, { status: 404 });
+    },
+  });
+  try {
+    const storage = receiptStorage({
+      S3_ENDPOINT: server.url.origin,
+      S3_REGION: "garage",
+      S3_BUCKET: "klokkylen",
+      S3_ACCESS_KEY_ID: "test",
+      S3_SECRET_ACCESS_KEY: "test",
+    })!;
+    const api = createApp(client, {
+      receiptStorage: storage,
+      resolveViewer: async () => ({ accountId: account!.id, name: "Test", adminAccess: async () => "granted" }),
+    });
+    const path = "/api/stock-purchases/" + id + "/images";
+    const post = (body: unknown, suffix = "") => api.request(path + suffix, { method: "POST", body: JSON.stringify(body) });
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+    const upload = (size: number, contentType = "image/png", replaces?: string) => post({ contentType, size, replaces }, "/upload");
+    expect((await upload(150001)).status).toBe(400);
+    expect((await upload(100, "image/svg+xml")).status).toBe(400);
+    async function add(replaces?: string) {
+      const response = await upload(png.length, "image/png", replaces);
+      expect(response.status).toBe(201);
+      const ticket = (await response.json()) as { url: string; id: string };
+      expect(ticket.url).toContain("/klokkylen/pending/");
+      const put = (body: Buffer) =>
+        fetch(ticket.url, { method: "PUT", body: new Uint8Array(body), headers: { "Content-Type": "image/png" } });
+      const finish = () => post({ action: "finish", id: ticket.id });
+      await put(Buffer.alloc(150001));
+      expect((await finish()).status).toBe(400);
+      await put(Buffer.alloc(png.length));
+      expect((await finish()).status).toBe(400);
+      await put(png);
+      expect((await finish()).status).toBe(200);
+      await put(Buffer.alloc(1));
+      expect((await finish()).status).toBe(404);
+      return ticket.id;
+    }
+    const first = await add();
+    const second = await add();
+    await post({ id: second, action: "up" });
+    const replacement = await add(second);
+    const rows = (await (await api.request(path)).json()) as { id: string }[];
+    expect(rows.map((row) => row.id)).toEqual([replacement, first]);
+    expect((await api.request(path + "/" + second)).status).toBe(404);
+    const download = (await (await api.request(path + "/" + replacement)).json()) as { url: string };
+    expect(Buffer.from(await (await fetch(download.url)).bytes())).toEqual(png);
+    await post({ action: "remove", id: first });
+    const db = drizzle({ client: client! });
+    await cleanReceipts(db, storage);
+    expect(objects.size).toBe(6);
+    rejectDeletes = false;
+    const abandoned = (await (await upload(123)).json()) as { url: string };
+    await fetch(abandoned.url, { method: "PUT", body: "abandoned" });
+    await client!`update klokkylen.receipt_images set created_at=now()-interval '1 hour' where purchase_id=${id}`;
+    await cleanReceipts(db, storage);
+    expect([...objects.keys()]).toEqual([new URL(download.url).pathname]);
+    const [audit] = await client!`select * from klokkylen.receipt_images where id=${replacement}`;
+    expect(audit).toMatchObject({ replaces: second, uploaded_by: account!.id, uploaded_at: expect.any(Date) });
+    await client!`delete from klokkylen.purchase_receipts where record_id=${id}`;
+    await cleanReceipts(db, storage);
+    expect(objects.size).toBe(0);
+    await client!`insert into klokkylen.purchase_receipts(record_id) values (${id})`;
+  } finally {
+    await server.stop(true);
+  }
 });

@@ -4,7 +4,7 @@ Date: 2026-12-06
 
 ## Status
 
-Accepted
+Superseded by [ADR 0004](0004-private-receipts-in-garage.md).
 
 ## Context
 

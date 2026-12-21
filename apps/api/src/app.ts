@@ -26,6 +26,7 @@ import { wishRoutes } from "./wishes/routes";
 import { writeOffRoutes } from "./write-offs/routes";
 
 export type AppOptions = {
+  receiptStorage?: import("./stock-purchases/receipt-storage").Storage;
   resolveViewer: ResolveViewer;
   /** Public origins that may send state-changing requests besides the request URL's own, such as `KLOKKYLEN_ORIGIN`. */
   trustedOrigins?: readonly string[];
@@ -38,7 +39,7 @@ export type AppOptions = {
 
 export function createApp(
   client: ReturnType<typeof postgres> | undefined,
-  { resolveViewer, authRoutes, observe, trustedOrigins, rateLimits }: AppOptions,
+  { resolveViewer, authRoutes, observe, trustedOrigins, rateLimits, receiptStorage }: AppOptions,
 ) {
   const db = client ? drizzle({ client }) : undefined;
   const app = new Hono<ViewerEnv>().basePath("/api");
@@ -65,7 +66,7 @@ export function createApp(
   app.route("/reports", reportRoutes(db));
   app.route("/wishes", wishRoutes(db));
   app.route("/shopping-list", shoppingListRoutes(db));
-  app.route(stockPurchasePaths.base, stockPurchaseRoutes(db));
+  app.route(stockPurchasePaths.base, stockPurchaseRoutes(db, receiptStorage));
   app.route(recordPaths.base, recordRoutes(db, client));
   app.route(writeOffPaths.waste, writeOffRoutes(db, "waste"));
   app.route(writeOffPaths.representation, writeOffRoutes(db, "representation"));

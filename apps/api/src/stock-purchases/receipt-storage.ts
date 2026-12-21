@@ -1,0 +1,96 @@
+import { and, isNotNull, isNull, lt, or, eq } from "drizzle-orm";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { receiptImages as images } from "../db/schema";
+import { RequestError } from "../http-input";
+import { reportError } from "../telemetry";
+
+export function receiptStorage(env: NodeJS.ProcessEnv) {
+  const {
+    S3_ENDPOINT: endpoint,
+    S3_BUCKET: bucket,
+    S3_REGION: region,
+    S3_ACCESS_KEY_ID: accessKeyId,
+    S3_SECRET_ACCESS_KEY: secretAccessKey,
+  } = env;
+  if (!endpoint || !bucket || !region || !accessKeyId || !secretAccessKey) return undefined;
+  return new Bun.S3Client({ endpoint, bucket, region, accessKeyId, secretAccessKey, virtualHostedStyle: false });
+}
+
+export type Storage = Pick<Bun.S3Client, "presign" | "delete">;
+type ImageRow = typeof images.$inferSelect;
+export const stagingKey = (id: string) => "pending/" + id;
+
+// Never publish the PUT target. Even a replay before expiry cannot change the verified image.
+export async function verifyUpload(storage: Storage, image: ImageRow) {
+  const invalid = new RequestError("Ogiltig kvittobild.");
+  const response = await fetch(storage.presign(stagingKey(image.id), { expiresIn: 60 }), {
+    signal: AbortSignal.timeout(15000),
+    redirect: "error",
+  });
+  if (
+    !response.ok ||
+    Number(response.headers.get("content-length")) !== image.size ||
+    response.headers.get("content-type") !== image.contentType ||
+    response.headers.has("content-encoding")
+  ) {
+    await response.body?.cancel();
+    throw invalid;
+  }
+  const bytes = await response.bytes();
+  if (bytes.length !== image.size) throw invalid;
+  try {
+    const decoded = new Bun.Image(bytes, { maxPixels: 32000000 });
+    if ("image/" + (await decoded.metadata()).format !== image.contentType) throw invalid;
+    await decoded.resize(1, 1).png().bytes();
+  } catch {
+    throw invalid;
+  }
+  return bytes;
+}
+
+export async function storeVerified(storage: Storage, image: ImageRow, bytes: Uint8Array<ArrayBuffer>) {
+  const response = await fetch(storage.presign(image.objectKey, { method: "PUT", expiresIn: 60 }), {
+    method: "PUT",
+    headers: { "Content-Type": image.contentType, "Cache-Control": "private, no-store" },
+    body: bytes,
+    signal: AbortSignal.timeout(15000),
+    redirect: "error",
+  });
+  if (!response.ok) throw new Error("Receipt storage failed");
+}
+
+// A row is committed before signing. Failed deletes leave the corresponding flag clear for retry.
+// Allow time for in-flight PUTs after the five-minute signature has expired.
+export async function cleanReceipts(db: PostgresJsDatabase, storage: Storage) {
+  const cutoff = new Date(Date.now() - 30 * 60000);
+  const due = await db
+    .select()
+    .from(images)
+    .where(
+      or(
+        and(eq(images.stagingDeleted, false), lt(images.createdAt, cutoff)),
+        and(
+          eq(images.objectDeleted, false),
+          or(
+            isNull(images.purchaseId),
+            and(isNull(images.position), lt(images.createdAt, cutoff)),
+            and(isNull(images.position), isNotNull(images.uploadedAt)),
+          ),
+        ),
+      ),
+    );
+  for (const row of due) {
+    try {
+      if (!row.objectDeleted && (!row.purchaseId || row.position === null)) {
+        await storage.delete(row.objectKey);
+        await db.update(images).set({ objectDeleted: true }).where(eq(images.id, row.id));
+      }
+      if (!row.stagingDeleted && row.createdAt < cutoff) {
+        await storage.delete(stagingKey(row.id));
+        await db.update(images).set({ stagingDeleted: true }).where(eq(images.id, row.id));
+      }
+    } catch (error) {
+      reportError(error);
+    }
+  }
+}
