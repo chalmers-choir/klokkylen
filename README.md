@@ -96,3 +96,16 @@ Open a console in `api` in its default working directory. Run `bun cli.ts` for t
 Use `bun cli.ts health` or `bun cli.ts db check` for individual checks (exit 1 on failure). Table access does not prove all migrations ran. See `bun cli.ts db migration-help` for the separate migration job.
 
 [Archived technical history](docs/release-history.md)
+
+### Browser tests
+
+Use a disposable PostgreSQL instance on loopback with user and database `klokkylen` for local sign-in. The test creates inventory records. Set `BROWSER_DATABASE_URL` to its connection URL and run from the repository root.
+
+```sh
+bun run playwright install --only-shell chromium
+DATABASE_URL="$BROWSER_DATABASE_URL" bun run --cwd apps/api db:migrate
+bun run --cwd apps/web build
+bun run playwright test
+```
+
+Playwright starts the API on port 3411 and serves the build on port 4173. Open a failure trace with `bun run playwright show-trace test-results/*/trace.zip`. CI keeps the `browser-traces` artifact for seven days.
