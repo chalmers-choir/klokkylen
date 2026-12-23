@@ -1,3 +1,4 @@
+import { requestLogger } from "@chalmers-choir/logging/hono";
 import { healthSchema } from "@klokkylen/contracts/public-wire";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -10,6 +11,7 @@ import { fridgeRoutes } from "./fridge/routes";
 import { historyRoutes } from "./history/routes";
 import { apiSecurityHeaders, limitRequestBodies, limitRequestRates, rejectCrossSiteWrites, type RateLimits } from "./http-security";
 import { liquorRoutes } from "./liquor/routes";
+import { log } from "./log";
 import { operation } from "./openapi";
 import { recordRoutes } from "./records/routes";
 import { reportRoutes } from "./reports/routes";
@@ -18,7 +20,7 @@ import { shoppingListRoutes } from "./shopping-list/routes";
 import { stockCountRoutes } from "./stock-counts/routes";
 import { stockPurchaseRoutes } from "./stock-purchases/routes";
 import { supplierRoutes } from "./suppliers/routes";
-import { observeRequests, reportError, signal, type Observe } from "./telemetry";
+import { reportError, signal } from "./telemetry";
 import { valuationRoutes } from "./valuation/routes";
 import { wishRoutes } from "./wishes/routes";
 import { writeOffRoutes } from "./write-offs/routes";
@@ -32,18 +34,17 @@ export type AppOptions = {
   trustedOrigins?: readonly string[];
   /** Sign-in, renewal, session and sign-out routes. They don't require a session. */
   authRoutes?: Hono;
-  observe?: Observe;
   /** Per-client request limits; generous by default. */
   rateLimits?: RateLimits;
 };
 
 export function createApp(
   client: ReturnType<typeof postgres> | undefined,
-  { resolveViewer, authRoutes, observe, trustedOrigins, rateLimits, receiptStorage, release = { version: "dev" } }: AppOptions,
+  { resolveViewer, authRoutes, trustedOrigins, rateLimits, receiptStorage, release = { version: "dev" } }: AppOptions,
 ) {
   const db = client ? drizzle({ client }) : undefined;
   const app = new Hono<ViewerEnv>().basePath("/api");
-  if (observe) app.use("*", observeRequests(observe));
+  app.use("*", requestLogger(log));
   app.use("*", apiSecurityHeaders(), limitRequestRates(rateLimits), rejectCrossSiteWrites(trustedOrigins), limitRequestBodies());
   app.onError((error, c) => {
     reportError(error);
@@ -98,7 +99,6 @@ export function createApp(
         ) as ready
       `);
         if (result[0]?.ready) {
-          signal("database-ready");
           return c.json({ status: "ok", ...release }, 200);
         }
         signal("database-schema-missing");

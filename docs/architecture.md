@@ -69,4 +69,4 @@ Reviewed in December 2026 against Hub, Bookie and the organization's [runtime co
 - **`shared/` holds the contracts package**, imported as `@klokkylen/contracts`. Generated contracts are in `contracts/`, as in Bookie.
 - **Feature folders sit directly in `src/`**, and tests sit beside the code, as in Hub.
 
-Some code looks like code in Hub or Bookie. The steps for signing in with Hub are nearly the same in Bookie and could become a shared package. Sessions, admin checks, local sign-in and log events depend on each app's rules and stay here.
+Some code looks like code in Hub or Bookie. The steps for signing in with Hub are nearly the same in Bookie and could become a shared package. Sessions, admin checks, local sign-in and which events are logged depend on each app's rules and stay here.

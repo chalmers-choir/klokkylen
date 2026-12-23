@@ -1,7 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
+import { log } from "./log";
 import { readPort, readRelease } from "./runtime";
 import { receiptStatus, receiptStorage } from "./stock-purchases/receipt-storage";
-import { observeWork, reportError } from "./telemetry";
+import { reportError } from "./telemetry";
 
 test("reports the image's version and the deployment's environment", () => {
   expect(readRelease({ APP_VERSION: "1.2.3", ENVIRONMENT: "staging" })).toEqual({ version: "1.2.3", environment: "staging" });
@@ -16,11 +17,12 @@ test("refuses configuration that is set but invalid", () => {
   expect(receiptStatus(s3)).toBe("✗ Receipt images missing S3_ENDPOINT");
 });
 
-test("reports errors from scheduled work, without their messages", async () => {
-  const events: unknown[] = [];
-  await observeWork(
-    (event) => events.push(event),
-    () => Promise.reject(new TypeError("private")).catch(reportError),
-  );
-  expect(events).toEqual([{ event: "unexpected-error", requestId: expect.any(String), errorName: "TypeError" }]);
+test("reports errors without their messages", () => {
+  const error = spyOn(log, "error").mockImplementation(() => {});
+  try {
+    reportError(new Error("wrapper", { cause: Object.assign(new TypeError("private"), { code: "22P02" }) }));
+    expect(error.mock.calls).toEqual([["unexpected-error", { errorName: "TypeError", sqlState: "22P02" }]]);
+  } finally {
+    error.mockRestore();
+  }
 });
