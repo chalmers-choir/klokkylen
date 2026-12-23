@@ -33,7 +33,7 @@ WORKDIR /app
 ARG APP_VERSION=dev
 ENV NODE_ENV=production \
     API_HOST=0.0.0.0 \
-    API_PORT=3000 \
+    PORT=3000 \
     APP_VERSION=${APP_VERSION}
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules

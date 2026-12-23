@@ -30,13 +30,26 @@ export type AppOptions = {
   release?: Release;
   receiptStorage?: import("./stock-purchases/receipt-storage").Storage;
   resolveViewer: ResolveViewer;
-  /** Public origins that may send state-changing requests besides the request URL's own, such as `KLOKKYLEN_ORIGIN`. */
+  /** Public origins that may send state-changing requests besides the request URL's own, such as `APP_ORIGIN`. */
   trustedOrigins?: readonly string[];
   /** Sign-in, renewal, session and sign-out routes. They don't require a session. */
   authRoutes?: Hono;
   /** Per-client request limits; generous by default. */
   rateLimits?: RateLimits;
 };
+
+/** Fails when the database hangs, so that the health check answers in time. */
+async function withTimeout<T>(work: PromiseLike<T>, ms = 3000) {
+  let timer: Timer | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`No answer within ${ms} ms`)), ms);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export function createApp(
   client: ReturnType<typeof postgres> | undefined,
@@ -93,11 +106,13 @@ export function createApp(
       }
 
       try {
-        const result = await db.execute<{ ready: boolean }>(sql`
+        const result = await withTimeout(
+          db.execute<{ ready: boolean }>(sql`
         select exists (
           select 1 from information_schema.schemata where schema_name = ${klokkylen.schemaName}
         ) as ready
-      `);
+      `),
+        );
         if (result[0]?.ready) {
           return c.json({ status: "ok", ...release }, 200);
         }
