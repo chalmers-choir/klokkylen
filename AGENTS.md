@@ -6,7 +6,6 @@ Read the same documentation as everyone else, starting from the [README](README.
 
 Only for agents:
 
-- [Issue tracker](docs/agents/issue-tracker.md): how to fetch and publish tickets.
-- [Triage labels](docs/agents/triage-labels.md): what the labels mean.
+- [Issue tracker](https://github.com/chalmers-choir/.github/blob/main/docs/issue-tracker.md): how to fetch and publish tickets, and what the triage labels mean.
 
 Ordinary pull requests need no release edits. To declare a release or write its notes, follow [releases](docs/development.md#releases).
