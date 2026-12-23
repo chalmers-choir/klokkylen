@@ -1,4 +1,4 @@
-import { withLogContext } from "@chalmers-choir/logging";
+import { logCrashes, withLogContext } from "@chalmers-choir/logging";
 import { reportChecks } from "@chalmers-choir/maintenance/checks";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { createApp } from "./app";
@@ -12,6 +12,8 @@ import { cleanReceipts, receiptStatus, receiptStorage } from "./stock-purchases/
 
 // Docker kills a container 10 seconds after asking it to stop.
 const shutdownLimitMs = 8000;
+
+logCrashes(log);
 
 const { env } = process;
 
