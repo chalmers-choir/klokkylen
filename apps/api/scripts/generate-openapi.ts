@@ -46,7 +46,7 @@ function schemaOf(schema: WireSchema, io: "input" | "output") {
   return own;
 }
 
-function describe(path: string, { id, summary, query, body, idempotent, response, status = 200 }: Operation) {
+function describe(path: string, { id, summary, query, body, idempotent, response, status = 200, failures = {} }: Operation) {
   const parameters = [
     ...[...path.matchAll(/:(\w+)/g)].map(([, name]) => ({ name, in: "path", required: true, schema: { type: "string" } })),
     ...Object.entries<WireSchema>(query?.shape ?? {}).map(([name, schema]) => ({
@@ -68,6 +68,12 @@ function describe(path: string, { id, summary, query, body, idempotent, response
     ...(body && { requestBody: { required: true, content: { "application/json": { schema: schemaOf(body, "input") } } } }),
     responses: {
       [status]: { description: summary, ...(content && { content }) },
+      ...Object.fromEntries(
+        Object.entries(failures).map(([code, failure]) => [
+          code,
+          { description: failure.description, content: { "application/json": { schema: schemaOf(failure.response, "output") } } },
+        ]),
+      ),
       default: {
         description: "The request was refused or failed.",
         content: { "application/json": { schema: schemaOf(z.array(errorBodySchema), "output").items } },

@@ -2371,6 +2371,14 @@ export type GetHealthData = {
 
 export type GetHealthErrors = {
     /**
+     * The database does not answer
+     */
+    503: {
+        status: 'unavailable';
+        version: string;
+        environment?: 'development' | 'test' | 'preview' | 'staging' | 'production';
+    };
+    /**
      * The request was refused or failed.
      */
     default: ErrorBody;

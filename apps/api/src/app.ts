@@ -1,5 +1,5 @@
 import { requestLogger } from "@chalmers-choir/logging/hono";
-import { healthSchema } from "@klokkylen/contracts/public-wire";
+import { healthSchema, unavailableSchema } from "@klokkylen/contracts/public-wire";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
@@ -97,6 +97,7 @@ export function createApp(
       id: "getHealth",
       summary: "Whether the API can use its database, and its version and environment",
       response: healthSchema,
+      failures: { 503: { description: "The database does not answer", response: unavailableSchema } },
     }),
     async (c) => {
       c.header("Cache-Control", "no-store");
