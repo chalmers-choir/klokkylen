@@ -3,8 +3,8 @@ import { sessionSchema, signInMethodsSchema, signInRoleSchema } from "@klokkylen
 import { Hono, type Context } from "hono";
 import { deleteCookie, getSignedCookie, setCookie, setSignedCookie } from "hono/cookie";
 import * as z from "zod";
+import { log } from "../log";
 import { operation as describe } from "../openapi";
-import { signal } from "../telemetry";
 import type { HubSignIn } from "./hub";
 import type { Sessions } from "./sessions";
 import { signInRequired } from "./viewer";
@@ -63,7 +63,7 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
     const viewer = await sessions?.resolveViewer(c.req.raw.headers);
     if (!viewer) return c.json(signInRequired, 401);
     const access = await viewer.adminAccess();
-    if (access === "renewal-required") signal("hub-renewal-required");
+    if (access === "renewal-required") log.info("auth.renewal_required", { actorId: viewer.accountId });
     return c.json({
       accountId: viewer.accountId,
       name: viewer.name,
@@ -125,8 +125,8 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
           { ...cookie, maxAge: transactionAgeSeconds },
         );
         return c.redirect(authorization.href, 303);
-      } catch {
-        signal("hub-start-failed");
+      } catch (error) {
+        log.error("auth.sign_in_failed", { method: "hub", reason: "start_failed", err: error });
         return hubFailed(c, returnTo);
       }
     },
@@ -141,14 +141,19 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
       // The PKCE values are base64url, so only the trailing return path can contain dots.
       const [verifier, state, nonce, expires, ...returnPath] = signed ? signed.split(".") : [];
       if (!verifier || !state || !nonce || !(Number(expires) > Date.now())) {
-        signal("hub-callback-failed");
+        log.warn("auth.sign_in_failed", { method: "hub", reason: "expired" });
         return hubFailed(c);
       }
 
       const returnTo = localPath(decodeURIComponent(returnPath.join(".")));
       const query = z.object({ state: z.string(), code: z.string().min(1), error: z.never().optional() }).safeParse(c.req.query());
       if (!query.success || query.data.state !== state) {
-        signal("hub-callback-failed");
+        const hubError = c.req.query("state") === state ? c.req.query("error") : undefined;
+        log.warn("auth.sign_in_failed", {
+          method: "hub",
+          reason: hubError ? "refused_by_hub" : "state_mismatch",
+          hubError: hubError?.slice(0, 50),
+        });
         return hubFailed(c, returnTo);
       }
 
@@ -156,11 +161,12 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
         const member = await hub.finish(new URL(c.req.url).search, { verifier, state, nonce });
         // Renewal replaces the session it renews.
         await sessions.end(c.req.raw.headers);
-        startSession(c, await sessions.issue(member));
-        signal("hub-sign-in-completed");
+        const session = await sessions.issue(member);
+        startSession(c, session);
+        log.audit("auth.signed_in", { method: "hub", actorId: session.accountId, admin: member.admin });
         return c.redirect(returnTo, 303);
-      } catch {
-        signal("hub-callback-failed");
+      } catch (error) {
+        log.error("auth.sign_in_failed", { method: "hub", reason: "exchange_failed", err: error });
         return hubFailed(c, returnTo);
       }
     },

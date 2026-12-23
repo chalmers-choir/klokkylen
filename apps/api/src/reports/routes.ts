@@ -11,6 +11,7 @@ import { emptyReports, products } from "../db/schema";
 import { routeErrors } from "../http-errors";
 import { readBody, recordId } from "../http-input";
 import { InventoryOperationConflict, inventoryOperation, withInventoryOperation } from "../inventory/operations";
+import { log } from "../log";
 import { operation as describe } from "../openapi";
 import { pendingReport } from "./reports";
 import { resolveEmptyReport } from "./resolve";
@@ -76,6 +77,7 @@ export function reportRoutes(db: PostgresJsDatabase | undefined) {
       const input = { id, decision: resolution.decision, quantity: resolution.decision === "confirmed" ? 0 : resolution.quantity };
       const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, "empty-report-resolution", input);
       const count = await withInventoryOperation(db, operation, (tx) => resolveEmptyReport(tx, { ...input, accountId }));
+      log.info("empty_report.resolved", { reportId: id, decision: resolution.decision, actorId: accountId });
       return c.json(count, 201);
     },
   );

@@ -6,6 +6,7 @@ import type { ViewerEnv } from "../auth/viewer";
 import { routeErrors } from "../http-errors";
 import { readJson, readListPage, recordId, pageQuerySchema } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
+import { log } from "../log";
 import { operation as describe } from "../openapi";
 import { readStockPurchaseBody } from "./input";
 import { listStockPurchases, stockPurchaseDetails } from "./queries";
@@ -69,6 +70,7 @@ export function stockPurchaseRoutes(db: PostgresJsDatabase | undefined, storage?
       const saved = await withInventoryOperation(db, operation, async (tx) =>
         stockPurchaseDetails(tx, await saveStockPurchase(tx, input, accountId)),
       );
+      log.info("stock_purchase.saved", { recordId: saved.id, actorId: accountId });
       return c.json(saved, 201);
     },
   );

@@ -9,6 +9,7 @@ import { signInRequired, type ViewerEnv } from "../auth/viewer";
 import { setDrinkHeart } from "../hearts/hearts";
 import { routeErrors } from "../http-errors";
 import { readBody, readQuery, recordId } from "../http-input";
+import { log } from "../log";
 import { operation as describe } from "../openapi";
 import { addEmptyReport } from "../reports/reports";
 import { readFridgeDrinks } from "./drinks";
@@ -48,6 +49,7 @@ export function fridgeRoutes(db: PostgresJsDatabase | undefined) {
       const accountId = c.get("viewer").accountId;
       if (!accountId) return c.json(signInRequired, 401);
       const report = await addEmptyReport(db, recordId(c.req.param("id")), accountId);
+      log.info("empty_report.created", { reportId: report.id, actorId: accountId });
       return c.json({ id: report.id }, 201);
     },
   );

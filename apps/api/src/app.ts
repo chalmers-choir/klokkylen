@@ -20,7 +20,6 @@ import { shoppingListRoutes } from "./shopping-list/routes";
 import { stockCountRoutes } from "./stock-counts/routes";
 import { stockPurchaseRoutes } from "./stock-purchases/routes";
 import { supplierRoutes } from "./suppliers/routes";
-import { reportError, signal } from "./telemetry";
 import { valuationRoutes } from "./valuation/routes";
 import { wishRoutes } from "./wishes/routes";
 import { writeOffRoutes } from "./write-offs/routes";
@@ -60,7 +59,7 @@ export function createApp(
   app.use("*", requestLogger(log));
   app.use("*", apiSecurityHeaders(), limitRequestRates(rateLimits), rejectCrossSiteWrites(trustedOrigins), limitRequestBodies());
   app.onError((error, c) => {
-    reportError(error);
+    log.error("request.failed", { err: error });
     return c.json({ error: "The request could not be completed." }, 500);
   });
   if (authRoutes) app.route("/auth", authRoutes);
@@ -101,7 +100,7 @@ export function createApp(
     async (c) => {
       c.header("Cache-Control", "no-store");
       if (!db) {
-        signal("database-unconfigured");
+        log.error("health.failed", { reason: "database_not_configured" });
         return c.json({ status: "unavailable", ...release }, 503);
       }
 
@@ -116,9 +115,9 @@ export function createApp(
         if (result[0]?.ready) {
           return c.json({ status: "ok", ...release }, 200);
         }
-        signal("database-schema-missing");
-      } catch {
-        signal("database-query-failed");
+        log.error("health.failed", { reason: "schema_missing" });
+      } catch (error) {
+        log.error("health.failed", { reason: "query_failed", err: error });
       }
 
       return c.json({ status: "unavailable", ...release }, 503);

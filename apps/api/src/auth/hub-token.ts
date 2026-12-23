@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { log } from "../log";
 
 export function sealHubToken(key: Buffer, token: string, sessionDigest: string) {
   const nonce = Uint8Array.from(randomBytes(12));
@@ -16,8 +17,9 @@ export function openHubToken(key: Buffer, sealed: string, sessionDigest: string)
     decipher.setAAD(new TextEncoder().encode(sessionDigest));
     decipher.setAuthTag(bytes.subarray(12, 28));
     return Buffer.concat([Uint8Array.from(decipher.update(bytes.subarray(28))), Uint8Array.from(decipher.final())]).toString("utf8");
-  } catch {
+  } catch (error) {
     // A rotated key or unreadable token ends the session.
+    log.warn("auth.hub_token_unreadable", { err: error });
     return undefined;
   }
 }

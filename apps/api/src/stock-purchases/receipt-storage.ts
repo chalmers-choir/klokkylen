@@ -2,7 +2,7 @@ import { and, isNotNull, isNull, lt, or, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { receiptImages as images } from "../db/schema";
 import { RequestError } from "../http-input";
-import { reportError } from "../telemetry";
+import { log } from "../log";
 
 export function receiptStorage(env: NodeJS.ProcessEnv) {
   const {
@@ -33,6 +33,11 @@ export async function verifyUpload(storage: Storage, image: ImageRow) {
     signal: AbortSignal.timeout(15000),
     redirect: "error",
   });
+  // The object is missing when the member never uploaded it. Any other error is the storage's.
+  if (!response.ok && response.status !== 404) {
+    await response.body?.cancel();
+    throw new Error(`Receipt storage answered ${response.status}`);
+  }
   if (
     !response.ok ||
     Number(response.headers.get("content-length")) !== image.size ||
@@ -62,7 +67,7 @@ export async function storeVerified(storage: Storage, image: ImageRow, bytes: Ui
     signal: AbortSignal.timeout(15000),
     redirect: "error",
   });
-  if (!response.ok) throw new Error("Receipt storage failed");
+  if (!response.ok) throw new Error(`Receipt storage answered ${response.status}`);
 }
 
 // A row is committed before signing. Failed deletes leave the corresponding flag clear for retry.
@@ -85,6 +90,9 @@ export async function cleanReceipts(db: PostgresJsDatabase, storage: Storage) {
         ),
       ),
     );
+  if (!due.length) return;
+  const started = performance.now();
+  let failures = 0;
   for (const row of due) {
     try {
       if (!row.objectDeleted && (!row.purchaseId || row.position === null)) {
@@ -96,7 +104,10 @@ export async function cleanReceipts(db: PostgresJsDatabase, storage: Storage) {
         await db.update(images).set({ stagingDeleted: true }).where(eq(images.id, row.id));
       }
     } catch (error) {
-      reportError(error);
+      failures++;
+      log.error("receipt.cleanup_failed", { imageId: row.id, err: error });
     }
   }
+  const durationMs = Math.round(performance.now() - started);
+  log.info("job.completed", { job: "receipt_cleanup", durationMs, images: due.length - failures, failures });
 }

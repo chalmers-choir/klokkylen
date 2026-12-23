@@ -29,6 +29,7 @@ import { routeErrors } from "../http-errors";
 import { RequestError, readInput, readJson, readListPage, recordId, pageQuerySchema } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { LedgerError, voidRecord } from "../ledger";
+import { log } from "../log";
 import { operation as describe } from "../openapi";
 
 /** HTTP status of each ledger error, shared by every record write. */
@@ -206,6 +207,7 @@ export function recordRoutes(db: PostgresJsDatabase | undefined, client?: postgr
     describe({ id: "exportRecords", summary: "Saved records, as CSV", query: recordFiltersSchema, response: "csv" }),
     (c) => {
       if (!client) return c.json(failure("RECORDS_UNAVAILABLE", "Stock database is unavailable."), 503);
+      log.info("export.downloaded", { file: "handelser", actorId: c.get("viewer").accountId });
       return csvDownload<RecordExportRow>(
         client,
         recordsQuery(c, true),
@@ -300,6 +302,7 @@ export function recordRoutes(db: PostgresJsDatabase | undefined, client?: postgr
           voidedAt: row.voidedAt.toISOString(),
         };
       });
+      log.info("record.voided", { recordId: id, actorId: accountId });
       return c.json(voided);
     },
   );

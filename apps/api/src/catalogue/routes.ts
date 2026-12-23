@@ -22,6 +22,7 @@ import { ConflictError, RequestError, readBody, readInput, readQuery, readText, 
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { withInventoryTransaction } from "../inventory/transaction";
 import { currentBalance, savePrice } from "../ledger";
+import { log } from "../log";
 import { operation as describe } from "../openapi";
 import { logCatalogueChange } from "./changes";
 import { readProduct } from "./input";
@@ -67,7 +68,8 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
       const { barcode } = readInput(z.object({ barcode: z.string().regex(/^\d{8,14}$/) }), c.req.param());
       try {
         return c.json({ product: await lookupBarcode(barcode) });
-      } catch {
+      } catch (error) {
+        log.warn("barcode_lookup.failed", { err: error });
         return c.json({ error: "Open Food Facts svarar inte just nu." }, 502);
       }
     },
@@ -172,6 +174,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
         await logCatalogueChange(tx, product.id, "register", accountId);
         return { id: product.id };
       });
+      log.info("product.created", { productId: product.id, actorId: accountId });
       return c.json(product, 201);
     },
   );
@@ -204,6 +207,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
         }
         await logCatalogueChange(tx, id, "edit", c.get("viewer").accountId, product);
       });
+      log.info("product.updated", { productId: id, actorId: c.get("viewer").accountId });
       return c.json({ id });
     },
   );
@@ -226,6 +230,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
         await tx.update(products).set({ active }).where(eq(products.id, id));
         await logCatalogueChange(tx, id, active ? "activate" : "deactivate", c.get("viewer").accountId, product);
       });
+      log.info(active ? "product.activated" : "product.deactivated", { productId: id, actorId: c.get("viewer").accountId });
       return c.json({ id, active });
     },
   );
@@ -249,6 +254,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
       await tx.delete(productBarcodes).where(eq(productBarcodes.productId, id));
       await logCatalogueChange(tx, id, "remove", c.get("viewer").accountId, before);
     });
+    log.info("product.removed", { productId: id, actorId: c.get("viewer").accountId });
     return c.json({ id });
   });
 
@@ -332,6 +338,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
         if (!product) throw new RequestError("Produkten finns inte.", 404);
         return savePrice(tx, { productId, ...price, accountId });
       });
+      log.info("product.price_saved", { productId, actorId: accountId });
       return c.json({ id: saved.id }, 201);
     },
   );

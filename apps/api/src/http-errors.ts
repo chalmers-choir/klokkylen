@@ -4,7 +4,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ConflictError, RequestError } from "./http-input";
 import { InventoryOperationConflict } from "./inventory/operations";
 import { LedgerError } from "./ledger";
-import { reportError } from "./telemetry";
+import { log } from "./log";
 
 /** The JSON body of an error reply. Inventory routes always send a code; the older catalogue-style routes only some. */
 export type ErrorBody = { code?: string; error: string };
@@ -17,7 +17,7 @@ export const ledgerErrorStatus: Record<LedgerErrorCode, 400 | 409> = {
 };
 
 type RouteErrorOptions = {
-  /** The reply when the request fails unexpectedly. The error itself is reported, never sent. */
+  /** The reply when the request fails unexpectedly. The error itself is logged, never sent. */
   failure: ErrorBody;
   /** Give invalid input the code `INVALID_INPUT`, or `NOT_FOUND` for 404, as the inventory route contracts promise. */
   codeRequestErrors?: boolean;
@@ -25,12 +25,12 @@ type RouteErrorOptions = {
   expected?: (error: Error) => ErrorReply | undefined;
 };
 
-/** One error handler for every feature route: expected errors become their replies, anything else a reported 500. */
+/** One error handler for every feature route: expected errors become their replies, anything else a logged 500. */
 export function routeErrors({ failure, codeRequestErrors = false, expected }: RouteErrorOptions): ErrorHandler {
   return (error, c) => {
     const reply = expected?.(error) ?? expectedReply(error, codeRequestErrors);
     if (reply) return c.json(reply.body, reply.status);
-    reportError(error);
+    log.error("request.failed", { err: error });
     return c.json(failure, 500);
   };
 }

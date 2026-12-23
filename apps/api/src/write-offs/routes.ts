@@ -7,6 +7,7 @@ import type { ViewerEnv } from "../auth/viewer";
 import { routeErrors } from "../http-errors";
 import { RequestError, readJson, readListPage, recordId, pageQuerySchema } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
+import { log } from "../log";
 import { operation as describe } from "../openapi";
 import { listWriteOffs, writeOffDetails } from "./queries";
 import { saveWriteOff } from "./save";
@@ -66,6 +67,7 @@ export function writeOffRoutes(db: PostgresJsDatabase | undefined, kind: WriteOf
       const saved = await withInventoryOperation(db, operation, async (tx) =>
         writeOffDetails(tx, kind, await saveWriteOff(tx, kind, input, accountId)),
       );
+      log.info("write_off.saved", { recordId: saved.id, kind, actorId: accountId });
       return c.json(saved, 201);
     },
   );

@@ -14,6 +14,7 @@ import { ConflictError, RequestError, readJson, recordId } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import type { InventoryTransaction } from "../inventory/transaction";
 import { bottleRemainingAt, post, recordTimes } from "../ledger";
+import { log } from "../log";
 import { operation as describe } from "../openapi";
 import { bottleProduct, isLiquorProduct, listLiquor, liquorBottle, productLiquorBottles } from "./queries";
 
@@ -118,6 +119,7 @@ export function liquorRoutes(db: PostgresJsDatabase | undefined) {
         const { accountId } = c.get("viewer");
         const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, kind, { bottleId, ...parsed.value });
         const result = await withInventoryOperation(db, operation, (tx) => saveBottleAction(tx, kind, bottleId, parsed.value, accountId));
+        log.info(kind === "bottle-opening" ? "bottle.opened" : "bottle.emptied", { bottleId, actorId: accountId });
         return c.json(result, 201);
       },
     );

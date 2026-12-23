@@ -3,7 +3,7 @@ import { and, eq, gt, lt, lte, sql, type SQL } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { parse } from "hono/utils/cookie";
 import { accounts, sessions } from "../db/schema";
-import { signal } from "../telemetry";
+import { log } from "../log";
 import { hasKlokkylAdminRole } from "./hub-roles";
 import { openHubToken, sealHubToken } from "./hub-token";
 import type { AdminAccess, Viewer } from "./viewer";
@@ -140,10 +140,10 @@ export function createSessions(
     let admin: boolean;
     try {
       admin = hasKlokkylAdminRole(await fetchUserInfo(session.hubAccessToken, session.subject));
-      signal("hub-role-recheck-completed");
-    } catch {
+      log.debug("auth.role_checked", { actorId: session.accountId, admin });
+    } catch (error) {
       // A failed check denies admin work now and is retried on the next admin request.
-      signal("hub-role-recheck-failed");
+      log.warn("auth.role_check_failed", { actorId: session.accountId, err: error });
       return "denied";
     }
 
