@@ -63,6 +63,8 @@ After a storage change, upload, replace and remove a receipt from the web app.
 
 `GET /api/health` answers 200 with `status`, `version` and `environment` when the database responds and has Klokkylen's schema, and 503 otherwise.
 
+Every 5 minutes, a deployed Klokkylen also checks its public address, Hub sign-in and the receipt storage and logs each result as `feature.checked`, with a `reason` when it failed. The [health page in Grafana](https://github.com/chalmers-choir/csk-infra/blob/main/docs/observability.md#dashboards) shows them for every app. These checks never affect `/api/health`.
+
 The API logs one JSON object per line to stdout, in the [format all CSK apps share](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md). Each request is logged as `request.completed` with its route pattern, status and duration, except successful health checks. Every response has an `X-Request-ID` that matches the `requestId` of its log lines, including those about the database, Hub sign-in and unexpected errors. Errors are logged by class and PostgreSQL error code only. Addresses, headers, bodies and error messages are left out because they can hold personal data.
 
 Look out for 5xx responses, health answering 503 and repeated `hub-…-failed` events.
