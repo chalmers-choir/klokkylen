@@ -17,7 +17,7 @@
     "@chalmers-choir/maintenance": "0.1.0",
     "@klokkylen/contracts": "workspace:*",
     "drizzle-orm": "1.0.0-rc.6",
-    "hono": "4.13.19",
+    "hono": "4.13.28",
     "openid-client": "6.8.9",
     "postgres": "3.4.7",
     "zod": "4.6.7"
