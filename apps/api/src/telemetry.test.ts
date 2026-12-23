@@ -1,12 +1,18 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { createApp } from "./app";
 import type { HubSignIn } from "./auth/hub";
 import { authRoutes } from "./auth/routes";
 import type { Sessions } from "./auth/sessions";
-import type { Observe } from "./telemetry";
+import { log } from "./log";
 
-test("correlates request, database, and Hub outcomes using registered route patterns", async () => {
-  const events: Parameters<Observe>[0][] = [];
+const info = spyOn(log, "info").mockImplementation(() => {});
+const error = spyOn(log, "error").mockImplementation(() => {});
+afterEach(() => {
+  info.mockRestore();
+  error.mockRestore();
+});
+
+test("logs request, database, and Hub outcomes without request data", async () => {
   const secret = "sensitive-example";
   const hub: HubSignIn = {
     issuer: "https://hub.test",
@@ -25,32 +31,25 @@ test("correlates request, database, and Hub outcomes using registered route patt
       throw new Error(secret);
     },
     authRoutes: authRoutes({ hub, sessions: {} as Sessions, localSignIn: false }),
-    observe: (event) => events.push(event),
   });
 
   const [health, signIn, failed] = await Promise.all([
     app.request(`/api/health?token=${secret}`),
-    app.request(`/api/auth/sign-in?token=${secret}`, { headers: { "X-Request-ID": secret } }),
+    app.request(`/api/auth/sign-in?token=${secret}`, { headers: { "X-Request-ID": `${secret} ` + "!" } }),
     app.request(`/api/products/${secret}`, { method: "PUT", body: secret }),
   ]);
   const ids = [health, signIn, failed].map((response) => response.headers.get("X-Request-ID"));
   expect(ids.every(Boolean)).toBe(true);
   expect(new Set(ids).size).toBe(3);
-  expect(events).toEqual(
-    expect.arrayContaining([
-      { event: "database-unconfigured", requestId: ids[0] },
-      { event: "hub-start-failed", requestId: ids[1] },
-      expect.objectContaining({ event: "request", requestId: ids[1], status: 303, route: "/api/auth/sign-in" }),
-      expect.objectContaining({
-        event: "request",
-        requestId: ids[2],
-        status: 500,
-        route: "/api/products/*",
-        durationMs: expect.any(Number),
-      }),
-      { event: "unexpected-error", requestId: ids[2], errorName: "Error" },
-    ]),
+  expect(error).toHaveBeenCalledWith("database-unconfigured");
+  expect(error).toHaveBeenCalledWith("hub-start-failed");
+  expect(error).toHaveBeenCalledWith("unexpected-error", { errorName: "Error" });
+  expect(info).toHaveBeenCalledWith("request.completed", expect.objectContaining({ status: 503, route: "/api/health" }));
+  expect(info).toHaveBeenCalledWith("request.completed", expect.objectContaining({ status: 303, route: "/api/auth/sign-in" }));
+  expect(info).toHaveBeenCalledWith(
+    "request.completed",
+    expect.objectContaining({ status: 500, route: "/api/products/*", durationMs: expect.any(Number) }),
   );
-  expect(JSON.stringify(events)).not.toContain(secret);
+  expect(JSON.stringify([...info.mock.calls, ...error.mock.calls])).not.toContain(secret);
   expect(await failed.text()).not.toContain(secret);
 });
