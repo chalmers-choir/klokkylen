@@ -1,8 +1,8 @@
 import { afterAll, expect, spyOn, test } from "bun:test";
 import type { WriteOff } from "@klokkylen/contracts/write-offs";
 import { QueryClient } from "@tanstack/react-query";
+import { jsonRequest } from "~/api/request";
 import { saveCatalogueProduct } from "~/catalogue/api";
-import { jsonRequest } from "~/shared/api";
 import { signedInAsAdmin } from "../../../api/src/auth/test-access";
 import { createDatabaseTestApp } from "../../../api/src/auth/test-app";
 import { saveWriteOff, writeOffQuery, writeOffsQuery } from "./api";

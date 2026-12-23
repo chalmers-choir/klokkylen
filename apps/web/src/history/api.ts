@@ -1,8 +1,8 @@
 import type { HistoryRange } from "@klokkylen/contracts/history";
 import { historySchema } from "@klokkylen/contracts/public-wire";
 import { queryOptions } from "@tanstack/react-query";
-import { checkedRequest } from "~/shared/api";
-import { pageQueryRefresh } from "~/shared/page-query";
+import { pageQueryRefresh } from "~/api/page-query";
+import { checkedRequest } from "~/api/request";
 
 export const historyQueryKey = ["history"] as const;
 

@@ -2,7 +2,7 @@ import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
 import { heartSchema } from "@klokkylen/contracts/public-wire";
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { Heart } from "lucide-react";
-import { jsonRequest } from "~/shared/api";
+import { jsonRequest } from "~/api/request";
 import { Button } from "~/shared/ui/button";
 import { cn } from "~/shared/utils";
 import { fridgeRequest, fridgeQuery } from "./api";

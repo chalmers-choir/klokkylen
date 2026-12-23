@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { preparePageQuery } from "~/api/page-query";
 import { productsQuery } from "~/catalogue/api";
 import { recordsQuery } from "~/records/api";
 import { RecordsPage } from "~/records/records-page";
 import { filtersOf, readStockRecordsSearch } from "~/records/search";
-import { preparePageQuery } from "~/shared/page-query";
 
 export const Route = createFileRoute("/admin/records")({
   validateSearch: readStockRecordsSearch,

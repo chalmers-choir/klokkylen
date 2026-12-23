@@ -9,6 +9,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
+import { ApiError } from "~/api/request";
 import { formatPrice } from "~/catalogue/format";
 import {
   Facts,
@@ -21,7 +22,6 @@ import {
   VoidedNotice,
   type MovementView,
 } from "~/records/detail-ui";
-import { ApiError } from "~/shared/api";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { AppDialog } from "~/shared/ui/dialog";

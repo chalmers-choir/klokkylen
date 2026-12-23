@@ -1,8 +1,8 @@
 import { liquorPaths, type BottleActionBody, type BottleActionKind, type LiquorErrorCode } from "@klokkylen/contracts/liquor";
 import { isBottleActionResult, isLiquorProductDetail, isLiquorProductList } from "@klokkylen/contracts/liquor-wire";
 import { queryOptions } from "@tanstack/react-query";
-import { ApiError, apiRequest } from "~/shared/api";
-import { submitInventoryOperation } from "~/shared/inventory-operation";
+import { ApiError, apiRequest } from "~/api/request";
+import { submitInventoryOperation } from "~/inventory/operation";
 
 const fallback = "Det gick inte att nå spritlagret. Försök igen.";
 

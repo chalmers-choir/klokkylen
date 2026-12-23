@@ -1,8 +1,8 @@
 import { fridgeListSchema } from "@klokkylen/contracts/catalogue-wire";
 import type { WireSchema } from "@klokkylen/contracts/http-values";
 import { queryOptions } from "@tanstack/react-query";
-import { checkedRequest } from "~/shared/api";
-import { pageQueryRefresh } from "~/shared/page-query";
+import { pageQueryRefresh } from "~/api/page-query";
+import { checkedRequest } from "~/api/request";
 
 export function fridgeRequest<S extends WireSchema>(schema: S, path: string, init?: RequestInit) {
   return checkedRequest(schema, "/products/fridge" + path, "Det gick inte att nå kylen. Försök igen.", init);

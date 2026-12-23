@@ -1,9 +1,9 @@
 import { isWriteOff, isWriteOffList } from "@klokkylen/contracts/write-off-wire";
 import { writeOffPaths, type SaveWriteOffBody, type WriteOffErrorCode, type WriteOffKind } from "@klokkylen/contracts/write-offs";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
-import { ApiError, apiRequest } from "~/shared/api";
-import { submitInventoryOperation } from "~/shared/inventory-operation";
-import { listPagePath, listPaging, pageQueryRefresh } from "~/shared/page-query";
+import { listPagePath, listPaging, pageQueryRefresh } from "~/api/page-query";
+import { ApiError, apiRequest } from "~/api/request";
+import { submitInventoryOperation } from "~/inventory/operation";
 
 const fallback = "Det gick inte att nå svinn och representation. Försök igen.";
 

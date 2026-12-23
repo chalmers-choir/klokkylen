@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { submitInventoryOperation } from "./inventory-operation";
+import { submitInventoryOperation } from "./operation";
 
 test("an interrupted write reuses its key until success, then allows an intentional repeat", async () => {
   const scope = `/stock-purchases/${crypto.randomUUID()}`;

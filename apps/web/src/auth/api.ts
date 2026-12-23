@@ -1,8 +1,8 @@
 import { sessionSchema, signInMethodsSchema } from "@klokkylen/contracts/public-wire";
 import { isCancelledError, queryOptions, type QueryClient } from "@tanstack/react-query";
 import type { InferOutput } from "valibot";
-import { ApiError, checkedData, cancelPrivateRequests, subscribeToAccessRefusals } from "~/shared/api";
-import { claimDeviceData, forgetDeviceData } from "~/shared/device-data";
+import { ApiError, checkedData, cancelPrivateRequests, subscribeToAccessRefusals } from "~/api/request";
+import { claimDeviceData, forgetDeviceData } from "./device-data";
 
 export type Session = InferOutput<typeof sessionSchema>;
 export type SignInMethods = InferOutput<typeof signInMethodsSchema>;

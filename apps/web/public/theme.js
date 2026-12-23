@@ -1,5 +1,5 @@
 // Applies the saved colour theme before the page paints, so dark mode never flashes light. A same-origin file rather than
-// an inline script, as the Content-Security-Policy allows only those. src/shared/theme.ts applies later changes.
+// an inline script, as the Content-Security-Policy allows only those. src/theme/theme.ts applies later changes.
 (function () {
   var media = window.matchMedia("(prefers-color-scheme: dark)");
   function apply() {

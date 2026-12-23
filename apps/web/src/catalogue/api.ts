@@ -7,10 +7,10 @@ import {
 import { savedIdSchema, type WireSchema } from "@klokkylen/contracts/http-values";
 import { priceEntryListSchema } from "@klokkylen/contracts/price-wire";
 import { queryOptions } from "@tanstack/react-query";
-import { checkedRequest } from "~/shared/api";
-import { pageQueryRefresh } from "~/shared/page-query";
+import { pageQueryRefresh } from "~/api/page-query";
+import { checkedRequest } from "~/api/request";
 
-export { jsonRequest } from "~/shared/api";
+export { jsonRequest } from "~/api/request";
 
 export function catalogueRequest<S extends WireSchema>(schema: S, path: string, init?: RequestInit) {
   return checkedRequest(schema, "/products" + path, "Det gick inte att nå produktkatalogen. Försök igen.", init);

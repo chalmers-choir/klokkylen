@@ -3,7 +3,7 @@ import { maxWishUrlLength, parseSystembolagetProduct } from "@klokkylen/contract
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { jsonRequest } from "~/shared/api";
+import { jsonRequest } from "~/api/request";
 import { Button } from "~/shared/ui/button";
 import { AppDialog } from "~/shared/ui/dialog";
 import { Form } from "~/shared/ui/form";

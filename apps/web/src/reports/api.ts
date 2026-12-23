@@ -1,9 +1,9 @@
 import { savedIdSchema } from "@klokkylen/contracts/http-values";
 import { pendingReportsSchema } from "@klokkylen/contracts/public-wire";
 import { queryOptions } from "@tanstack/react-query";
-import { checkedRequest } from "~/shared/api";
-import { submitInventoryOperation } from "~/shared/inventory-operation";
-import { pageQueryRefresh } from "~/shared/page-query";
+import { pageQueryRefresh } from "~/api/page-query";
+import { checkedRequest } from "~/api/request";
+import { submitInventoryOperation } from "~/inventory/operation";
 
 export const pendingReportsQuery = queryOptions({
   ...pageQueryRefresh,
