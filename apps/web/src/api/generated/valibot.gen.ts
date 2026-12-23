@@ -1000,9 +1000,16 @@ export const vGetHistoryResponse = v.object({
 export const vExportHistoryResponse = v.string();
 
 /**
- * Whether the API can use its database, and its version
+ * Whether the API can use its database, and its version and environment
  */
 export const vGetHealthResponse = v.object({
     status: v.literal('ok'),
-    version: v.string()
+    version: v.string(),
+    environment: v.optional(v.picklist([
+        'development',
+        'test',
+        'preview',
+        'staging',
+        'production'
+    ]))
 });

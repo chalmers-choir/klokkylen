@@ -1,10 +1,9 @@
 import { maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
+import { readPort } from "./src/runtime";
 
 async function health() {
-  const port = Number(process.env.API_PORT ?? 3000);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error();
-  const response = await fetch(`http://127.0.0.1:${port}/api/health`, {
+  const response = await fetch(`http://127.0.0.1:${readPort(process.env)}/api/health`, {
     signal: AbortSignal.timeout(5000),
     redirect: "error",
   });

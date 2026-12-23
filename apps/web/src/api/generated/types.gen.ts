@@ -2380,11 +2380,12 @@ export type GetHealthError = GetHealthErrors[keyof GetHealthErrors];
 
 export type GetHealthResponses = {
     /**
-     * Whether the API can use its database, and its version
+     * Whether the API can use its database, and its version and environment
      */
     200: {
         status: 'ok';
         version: string;
+        environment?: 'development' | 'test' | 'preview' | 'staging' | 'production';
     };
 };
 
