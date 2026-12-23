@@ -11,7 +11,7 @@ export function readRelease(env: NodeJS.ProcessEnv): Release {
 }
 
 export function readPort(env: NodeJS.ProcessEnv) {
-  const port = Number(env.API_PORT || 3000);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("API_PORT must be a port number");
+  const port = Number(env.PORT || 3000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("PORT must be a port number");
   return port;
 }

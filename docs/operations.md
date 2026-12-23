@@ -19,31 +19,33 @@ On SIGTERM the API finishes open requests and closes the database before exiting
 
 The API checks its settings at startup and stops if one is set but invalid. The startup log lists which features are on and what is missing.
 
+The names follow the [application contract](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md#configuration). The former ones, such as `KLOKKYLEN_ORIGIN`, still work until every deployed stack is updated.
+
 | Setting                                                                     | Purpose                                                                                                                                |
 | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`                                                              | Required. Klokkylen's own PostgreSQL database.                                                                                         |
 | `ENVIRONMENT`                                                               | `development`, `test`, `preview`, `staging` or `production`, reported by `/api/health`. Betas are announced outside `production` only. |
-| `KLOKKYLEN_ORIGIN`                                                          | The public address, such as `https://klokkylen.chalmerssangkor.se`.                                                                    |
-| `KLOKKYLEN_HUB_*`, `KLOKKYLEN_COOKIE_SECRET`                                | [Hub sign-in](#hub-sign-in).                                                                                                           |
+| `APP_ORIGIN`                                                                | The public address, such as `https://klokkylen.chalmerssangkor.se`.                                                                    |
+| `OIDC_*`, `HUB_TOKEN_KEY`, `COOKIE_SECRET`                                  | [Hub sign-in](#hub-sign-in).                                                                                                           |
 | `S3_*`                                                                      | [Receipt images](#receipt-images). Without them receipts are off and the rest works.                                                   |
 | `KLOKKYLEN_DB_POOL_MAX`                                                     | Connections per API process, 2 by default.                                                                                             |
 | `KLOKKYLEN_DB_CONNECT_TIMEOUT_SECONDS`, `KLOKKYLEN_DB_IDLE_TIMEOUT_SECONDS` | 5 and 20 by default.                                                                                                                   |
 | `KLOKKYLEN_DB_STATEMENT_TIMEOUT_MS`                                         | Optional limit for each statement.                                                                                                     |
-| `API_HOST`, `API_PORT`                                                      | Set by the image.                                                                                                                      |
+| `API_HOST`, `PORT`                                                          | Set by the image.                                                                                                                      |
 | `TRUSTED_PROXIES` (web)                                                     | The HTTPS proxy's network, so rate limits see the visitor's address.                                                                   |
 
 The image sets `APP_VERSION`; a value from Compose is ignored.
 
 ## Hub sign-in
 
-Register a Login Client in Hub with the redirect URI `<KLOKKYLEN_ORIGIN>/api/auth/callback`, the scopes `openid profile` and the `klokkylen-access` claim group. Then set these together. While any is missing, Hub sign-in is off.
+Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/callback`, the scopes `openid profile` and the `klokkylen-access` claim group. Then set these together. While any is missing, Hub sign-in is off.
 
-| Setting                                                  | Value                                                                                                           |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `KLOKKYLEN_HUB_ISSUER`                                   | Hub's issuer address                                                                                            |
-| `KLOKKYLEN_HUB_CLIENT_ID`, `KLOKKYLEN_HUB_CLIENT_SECRET` | From the Login Client                                                                                           |
-| `KLOKKYLEN_COOKIE_SECRET`                                | `openssl rand -base64 32`. Signs the short-lived sign-in cookie. Changing it only cancels sign-ins in progress. |
-| `KLOKKYLEN_HUB_TOKEN_KEY`                                | Another `openssl rand -base64 32`. Encrypts stored Hub tokens. Changing it signs Hub members out.               |
+| Setting                                | Value                                                                                                           |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `OIDC_ISSUER`                          | Hub's issuer address                                                                                            |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | From the Login Client                                                                                           |
+| `COOKIE_SECRET`                        | `openssl rand -base64 32`. Signs the short-lived sign-in cookie. Changing it only cancels sign-ins in progress. |
+| `HUB_TOKEN_KEY`                        | Another `openssl rand -base64 32`. Encrypts stored Hub tokens. Changing it signs Hub members out.               |
 
 [Who may do what](architecture.md#sign-in-and-access) is described in the architecture guide. When switching to another Hub issuer, empty `klokkylen.sessions` before letting people in.
 
@@ -65,7 +67,7 @@ The API logs one JSON object per line to stdout, in the [format all CSK apps sha
 
 Look out for 5xx responses, health answering 503 and repeated `hub-…-failed` events.
 
-A visitor may send 1,200 requests and 240 changes a minute to each API process, and gets 429 after that. Request bodies may be at most 1 MiB. Changes sent from another website are refused; if a proxy rewrites `Host`, `KLOKKYLEN_ORIGIN` must be set for older browsers to get through.
+A visitor may send 1,200 requests and 240 changes a minute to each API process, and gets 429 after that. Request bodies may be at most 1 MiB. Changes sent from another website are refused; if a proxy rewrites `Host`, `APP_ORIGIN` must be set for older browsers to get through.
 
 ## Maintenance menu
 

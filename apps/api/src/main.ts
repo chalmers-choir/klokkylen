@@ -4,6 +4,7 @@ import { createApp } from "./app";
 import { createAccess } from "./auth";
 import { hubStatus } from "./auth/hub";
 import { openDatabase } from "./db/connection";
+import { readEnv } from "./env";
 import { log } from "./log";
 import { readPort, readRelease } from "./runtime";
 import { cleanReceipts, receiptStatus, receiptStorage } from "./stock-purchases/receipt-storage";
@@ -12,20 +13,22 @@ import { reportError } from "./telemetry";
 // Docker kills a container 10 seconds after asking it to stop.
 const shutdownLimitMs = 8000;
 
+const env = readEnv(process.env);
+
 // Invalid configuration stops the API here, before it listens.
-const release = readRelease(process.env);
-const port = readPort(process.env);
-const client = openDatabase(process.env);
+const release = readRelease(env);
+const port = readPort(env);
+const client = openDatabase(env);
 if (!client) throw new Error("DATABASE_URL is required");
-const storage = receiptStorage(process.env);
+const storage = receiptStorage(env);
 const app = createApp(client, {
   release,
   receiptStorage: storage,
-  ...createAccess(client, process.env),
-  trustedOrigins: process.env.KLOKKYLEN_ORIGIN ? [new URL(process.env.KLOKKYLEN_ORIGIN).origin] : [],
+  ...createAccess(client, env),
+  trustedOrigins: env.APP_ORIGIN ? [new URL(env.APP_ORIGIN).origin] : [],
 });
 
-const server = Bun.serve({ hostname: process.env.API_HOST ?? "127.0.0.1", port, fetch: app.fetch });
+const server = Bun.serve({ hostname: env.API_HOST ?? "127.0.0.1", port, fetch: app.fetch });
 
 let stopping = false;
 let nextSweep: Timer | undefined;
@@ -55,5 +58,5 @@ process.on("SIGINT", shutdown);
 
 log.info("api-started", {
   url: server.url.href,
-  features: ["✓ Database", hubStatus(process.env), receiptStatus(process.env)],
+  features: ["✓ Database", hubStatus(env), receiptStatus(env)],
 });

@@ -8,7 +8,7 @@ test("serves health and finishes open requests when asked to stop", async () => 
     env: {
       PATH: process.env.PATH,
       DATABASE_URL: process.env.TEST_DATABASE_URL,
-      API_PORT: String(port),
+      PORT: String(port),
       APP_VERSION: "1.2.3",
       ENVIRONMENT: "test",
     },

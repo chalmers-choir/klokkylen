@@ -1,9 +1,12 @@
 import { type Command, maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
+import { readEnv } from "./src/env";
 import { readPort } from "./src/runtime";
 
+const env = readEnv(process.env);
+
 async function health() {
-  const response = await fetch(`http://127.0.0.1:${readPort(process.env)}/api/health`, {
+  const response = await fetch(`http://127.0.0.1:${readPort(env)}/api/health`, {
     signal: AbortSignal.timeout(5000),
     redirect: "error",
   });
@@ -12,7 +15,7 @@ async function health() {
 }
 
 async function database() {
-  const url = process.env.DATABASE_URL;
+  const url = env.DATABASE_URL;
   if (!url) throw new Error();
   const db = new SQL(url, { max: 1, connectionTimeout: 5 });
   try {
@@ -37,5 +40,5 @@ const commands: Command[] = [
   { group: "Database", id: "db migration-help", label: "Show migration instructions", effect: "read", run: migrations },
 ];
 
-const target = targetLabel(process.env.KLOKKYLEN_ORIGIN, ["klokkylen.chalmerssangkor.se"], "staging-klokkylen.chalmerssangkor.se");
+const target = targetLabel(env.APP_ORIGIN, ["klokkylen.chalmerssangkor.se"], "staging-klokkylen.chalmerssangkor.se");
 process.exitCode = await maintenance("Klokkylen", target, commands);
