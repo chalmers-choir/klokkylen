@@ -19,12 +19,12 @@ import { hubSignInHref, sameSessionScope, sessionQuery, signOut } from "~/auth/a
 import { SignInPage } from "~/auth/sign-in-page";
 import { WhatsNew } from "~/changelog/whats-new";
 import { pendingReportsQuery } from "~/reports/api";
-import { ThemePicker } from "~/shared/theme-picker";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Badge } from "~/shared/ui/badge";
 import { Button } from "~/shared/ui/button";
 import { cn } from "~/shared/utils";
 import { shoppingListQuery } from "~/shopping-list/api";
+import { ThemePicker } from "./theme/theme-picker";
 
 const rootRoute = getRouteApi("__root__");
 

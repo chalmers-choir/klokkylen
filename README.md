@@ -26,7 +26,7 @@ To sign in with CSK Hub, register a Login Client in Hub with the redirect URI `<
 
 A session lasts four hours. During admin use, the API rechecks the claim through UserInfo at most every five minutes. Once the Hub token expires, the fridge stays available and admin work asks the member to renew their Hub sign-in.
 
-The web app uses shadcn/ui with the Base UI Luma style. To add a component, run `bunx shadcn@latest add <component> --cwd apps/web`. Shared components live in `apps/web/src/shared/ui`.
+The web app uses shadcn/ui with the Base UI Luma style. To add a component, run `bunx shadcn@latest add <component> --cwd apps/web`. Shared components live in `apps/web/src/shared/ui`. The rest of `shared/` is feature-neutral helpers; request handling lives in `apps/web/src/api`, and anything a feature owns stays in that feature.
 
 Update `apps/api/src/db/schema.ts` and run `bun run db:generate --name=<migration-name>` to generate a migration. Check it with `bun run db:check` and apply it with `bun run db:migrate`. Migrations use `DATABASE_URL` from the environment or the local `.env` file.
 

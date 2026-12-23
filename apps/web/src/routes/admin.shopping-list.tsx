@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { preparePageQuery } from "~/shared/page-query";
+import { preparePageQuery } from "~/api/page-query";
 import { shoppingListQuery } from "~/shopping-list/api";
 import { ShoppingListPage } from "~/shopping-list/shopping-list-page";
 

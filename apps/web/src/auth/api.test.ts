@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
-import { apiRequest } from "~/shared/api";
+import { apiRequest } from "~/api/request";
 import { sessionQuery, signInMethodsQuery, signOut, watchSessionAccess, type Session } from "./api";
 
 const admin: Session = { accountId: "7c19149e-80a2-448c-8bec-d9b714f07cb6", name: "Alice", admin: true, renewalRequired: false };

@@ -1,10 +1,10 @@
 import { afterAll, expect, spyOn, test } from "bun:test";
 import type { StockPurchase } from "@klokkylen/contracts/stock-purchases";
 import { QueryClient } from "@tanstack/react-query";
+import { jsonRequest } from "~/api/request";
 import { saveCatalogueProduct } from "~/catalogue/api";
 import { fridgeQuery } from "~/fridge/api";
 import { voidRecord } from "~/records/api";
-import { jsonRequest } from "~/shared/api";
 import { signedInAsAdmin } from "../../../api/src/auth/test-access";
 import { createDatabaseTestApp } from "../../../api/src/auth/test-app";
 import { saveStockPurchase, stockPurchaseQuery, stockPurchasesQuery } from "./api";

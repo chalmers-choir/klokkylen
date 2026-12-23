@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { preparePageQuery } from "~/api/page-query";
 import { productsQuery } from "~/catalogue/api";
 import { liquorProductsQuery } from "~/liquor/api";
-import { preparePageQuery } from "~/shared/page-query";
 import { StockPage } from "~/stock/stock-page";
 
 export const Route = createFileRoute("/admin/stock")({

@@ -7,9 +7,9 @@ import {
 } from "@klokkylen/contracts/stock-count-wire";
 import { stockCountPaths, type SaveStockCountBody, type StockCountErrorCode } from "@klokkylen/contracts/stock-counts";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
-import { ApiError, apiRequest } from "~/shared/api";
-import { submitInventoryOperation } from "~/shared/inventory-operation";
-import { listPagePath, listPaging, pageQueryRefresh } from "~/shared/page-query";
+import { listPagePath, listPaging, pageQueryRefresh } from "~/api/page-query";
+import { ApiError, apiRequest } from "~/api/request";
+import { submitInventoryOperation } from "~/inventory/operation";
 
 const fallback = "Det gick inte att nå inventeringarna. Försök igen.";
 

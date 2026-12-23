@@ -1,7 +1,7 @@
 import { supplierSchema, suppliersPath } from "@klokkylen/contracts/suppliers";
 import { queryOptions } from "@tanstack/react-query";
 import * as v from "valibot";
-import { checkedRequest } from "~/shared/api";
+import { checkedRequest } from "~/api/request";
 
 const fallback = "Det gick inte att läsa in leverantörerna. Försök igen.";
 

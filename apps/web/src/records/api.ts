@@ -1,9 +1,9 @@
 import { recordPaths, type RecordErrorCode, type VoidRecordBody } from "@klokkylen/contracts/ledger";
 import { isRecordActorList, isRecordDetail, isRecordList, isVoidedRecord } from "@klokkylen/contracts/ledger-wire";
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
-import { ApiError, apiRequest } from "~/shared/api";
-import { submitInventoryOperation } from "~/shared/inventory-operation";
-import { listPagePath, listPaging, pageQueryRefresh } from "~/shared/page-query";
+import { listPagePath, listPaging, pageQueryRefresh } from "~/api/page-query";
+import { ApiError, apiRequest } from "~/api/request";
+import { submitInventoryOperation } from "~/inventory/operation";
 import type { RecordLogFilters } from "./search";
 
 const fallback = "Det gick inte att makulera. Försök igen.";

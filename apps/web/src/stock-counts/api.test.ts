@@ -1,8 +1,8 @@
 import { afterAll, expect, spyOn, test } from "bun:test";
 import type { StockCount } from "@klokkylen/contracts/stock-counts";
 import { QueryClient } from "@tanstack/react-query";
+import { ApiError, jsonRequest } from "~/api/request";
 import { saveCatalogueProduct } from "~/catalogue/api";
-import { ApiError, jsonRequest } from "~/shared/api";
 import { createDatabaseTestApp } from "../../../api/src/auth/test-app";
 import type { AdminAccess } from "../../../api/src/auth/viewer";
 import { expectedStockQuery, saveStockCount, stockCountQuery, stockCountsQuery } from "./api";

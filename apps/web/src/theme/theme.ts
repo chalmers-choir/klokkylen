@@ -2,7 +2,7 @@
 export type ThemeChoice = "system" | "light" | "dark";
 
 /**
- * Kept outside the `klokkylen:` prefix on purpose: device-data.ts clears that prefix when another account signs in, and
+ * Kept outside the `klokkylen:` prefix on purpose: auth/device-data.ts clears that prefix when another account signs in, and
  * the theme belongs to the device rather than to an account. public/theme.js reads the same key before the page paints.
  */
 export const themeStorageKey = "klokkylen-theme";

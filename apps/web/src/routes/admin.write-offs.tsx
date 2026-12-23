@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { preparePageQuery } from "~/api/page-query";
 import { productsQuery } from "~/catalogue/api";
-import { preparePageQuery } from "~/shared/page-query";
 import { writeOffQuery, writeOffsQuery } from "~/write-offs/api";
 import { readWriteOffsSearch } from "~/write-offs/search";
 import { WriteOffsPage } from "~/write-offs/write-offs-page";

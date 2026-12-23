@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { readThemeChoice, themeStorageKey } from "~/theme/theme";
 import { claimDeviceData, forgetDeviceData } from "./device-data";
-import { readThemeChoice, themeStorageKey } from "./theme";
 
 class MemoryStorage implements Storage {
   #items = new Map<string, string>();
