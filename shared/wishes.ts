@@ -1,8 +1,8 @@
-import type { InferOutput } from "valibot";
+import type * as z from "zod";
 import type { wishGroupSchema } from "./public-wire";
 export const maxWishUrlLength = 4096;
 
-export type WishGroup = InferOutput<typeof wishGroupSchema>;
+export type WishGroup = z.output<typeof wishGroupSchema>;
 
 export function parseSystembolagetProduct(value: unknown) {
   if (typeof value !== "string" || value.length > maxWishUrlLength) return null;

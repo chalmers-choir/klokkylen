@@ -1,19 +1,19 @@
-import * as v from "valibot";
+import * as z from "zod";
 import { calendarDateSchema, matches, parseInput, recordIdSchema, statusSchema, timestampSchema, wholeNumberSchema } from "./http-values";
 
 export const maxPriceMinor = 2147483647;
-export const priceSchema = v.object({ amountMinor: wholeNumberSchema(0, maxPriceMinor), effectiveDate: calendarDateSchema });
+export const priceSchema = z.object({ amountMinor: wholeNumberSchema(0, maxPriceMinor), effectiveDate: calendarDateSchema });
 export const parsePriceBody = (body: unknown) => parseInput(priceSchema, body);
 
-export const priceEntrySchema = v.object({
-  ...priceSchema.entries,
+export const priceEntrySchema = z.object({
+  ...priceSchema.shape,
   id: recordIdSchema,
   status: statusSchema,
   savedAt: timestampSchema,
-  savedBy: v.nullable(v.string()),
-  voidedAt: v.nullable(timestampSchema),
-  voidedBy: v.nullable(v.string()),
-  voidReason: v.nullable(v.string()),
+  savedBy: z.string().nullable(),
+  voidedAt: timestampSchema.nullable(),
+  voidedBy: z.string().nullable(),
+  voidReason: z.string().nullable(),
 });
-export const priceEntryListSchema = v.array(priceEntrySchema);
+export const priceEntryListSchema = z.array(priceEntrySchema);
 export const isPriceEntry = matches(priceEntrySchema);

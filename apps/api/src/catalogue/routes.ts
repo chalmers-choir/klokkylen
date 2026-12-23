@@ -13,7 +13,7 @@ import { priceEntryListSchema, priceSchema } from "@klokkylen/contracts/price-wi
 import { and, asc, desc, eq, getColumns, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
-import * as v from "valibot";
+import * as z from "zod";
 import { auditActorName } from "../auth/audit-actor-name";
 import type { ViewerEnv } from "../auth/viewer";
 import { catalogueChanges, products, productBarcodes, productTags, tags, priceRecords, records, recordLines } from "../db/schema";
@@ -35,7 +35,7 @@ async function assignTags(db: PostgresJsDatabase, productId: string, entries: (t
   await db.insert(productTags).values(entries.map(({ key }) => ({ productId, tagKey: key })));
 }
 
-const searchQuerySchema = v.object({ q: v.optional(v.pipe(v.string(), v.trim())) });
+const searchQuerySchema = z.object({ q: z.string().trim().optional() });
 
 export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
   const routes = new Hono<ViewerEnv>();
@@ -64,7 +64,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
     "/barcode-lookup/:barcode",
     describe({ id: "lookupBarcode", summary: "Product fields Open Food Facts suggests for a barcode", response: barcodeResultSchema }),
     async (c) => {
-      const { barcode } = readInput(v.object({ barcode: v.pipe(v.string(), v.regex(/^\d{8,14}$/)) }), c.req.param());
+      const { barcode } = readInput(z.object({ barcode: z.string().regex(/^\d{8,14}$/) }), c.req.param());
       try {
         return c.json({ product: await lookupBarcode(barcode) });
       } catch {

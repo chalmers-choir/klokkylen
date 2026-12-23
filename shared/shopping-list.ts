@@ -1,8 +1,8 @@
-import type { InferOutput } from "valibot";
+import type * as z from "zod";
 import type { belowMinimumDrinkSchema, wishGroupSchema, shoppingListSchema } from "./public-wire";
 
-export type BelowMinimumDrink = InferOutput<typeof belowMinimumDrinkSchema>;
+export type BelowMinimumDrink = z.output<typeof belowMinimumDrinkSchema>;
 
-export type WishedProduct = InferOutput<typeof wishGroupSchema>;
+export type WishedProduct = z.output<typeof wishGroupSchema>;
 
-export type ShoppingList = InferOutput<typeof shoppingListSchema>;
+export type ShoppingList = z.output<typeof shoppingListSchema>;

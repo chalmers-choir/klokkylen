@@ -1,41 +1,41 @@
-import * as v from "valibot";
+import * as z from "zod";
 import { costSchema, integerSchema, matches, optionalTimeSchema, parseInput, recordIdSchema, timestampSchema } from "./http-values";
 import { quantitySchema, reasonSchema } from "./ledger-wire";
 
-export const bottleActionBodySchema = v.object({ effectiveAt: optionalTimeSchema, backdatingReason: reasonSchema });
-export type BottleActionInput = v.InferOutput<typeof bottleActionBodySchema>;
+export const bottleActionBodySchema = z.object({ effectiveAt: optionalTimeSchema, backdatingReason: reasonSchema });
+export type BottleActionInput = z.output<typeof bottleActionBodySchema>;
 export const parseBottleActionBody = (body: unknown) => parseInput(bottleActionBodySchema, body);
 
-export const liquorProductSchema = v.object({
+export const liquorProductSchema = z.object({
   id: recordIdSchema,
-  name: v.string(),
-  imageUrl: v.nullable(v.string()),
-  tags: v.array(v.string()),
-  volumeMl: v.nullable(quantitySchema),
+  name: z.string(),
+  imageUrl: z.string().nullable(),
+  tags: z.array(z.string()),
+  volumeMl: quantitySchema.nullable(),
   remainingMl: integerSchema,
   opened: quantitySchema,
   unopened: quantitySchema,
-  hasPastStock: v.boolean(),
+  hasPastStock: z.boolean(),
 });
-export const liquorProductListSchema = v.array(liquorProductSchema);
-export const bottleStatusSchema = v.picklist(["unopened", "opened", "empty"]);
-export const liquorBottleSchema = v.object({
+export const liquorProductListSchema = z.array(liquorProductSchema);
+export const bottleStatusSchema = z.enum(["unopened", "opened", "empty"]);
+export const liquorBottleSchema = z.object({
   id: recordIdSchema,
-  stockPurchaseId: v.nullable(recordIdSchema),
-  stockCountId: v.optional(recordIdSchema),
+  stockPurchaseId: recordIdSchema.nullable(),
+  stockCountId: recordIdSchema.optional(),
   arrivedAt: timestampSchema,
   volumeMl: quantitySchema,
   remainingMl: integerSchema,
   costMinor: costSchema,
   status: bottleStatusSchema,
-  openedAt: v.nullable(timestampSchema),
-  openingId: v.nullable(recordIdSchema),
-  emptyingId: v.nullable(recordIdSchema),
+  openedAt: timestampSchema.nullable(),
+  openingId: recordIdSchema.nullable(),
+  emptyingId: recordIdSchema.nullable(),
 });
-export const liquorProductDetailSchema = v.object({ bottles: v.array(liquorBottleSchema) });
-export const bottleActionResultSchema = v.object({
+export const liquorProductDetailSchema = z.object({ bottles: z.array(liquorBottleSchema) });
+export const bottleActionResultSchema = z.object({
   id: recordIdSchema,
-  kind: v.picklist(["bottle-opening", "bottle-emptying"]),
+  kind: z.enum(["bottle-opening", "bottle-emptying"]),
   bottle: liquorBottleSchema,
 });
 export const isLiquorProductList = matches(liquorProductListSchema);

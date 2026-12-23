@@ -1,14 +1,13 @@
-import * as v from "valibot";
-import type { InferOutput } from "valibot";
+import * as z from "zod";
 import { calendarDateSchema } from "./http-values";
 import type { historyTotalsSchema, historyPointSchema, historySchema, topSellerSchema, estimatedProfitSchema } from "./public-wire";
 
 export const historyRanges = ["24h", "7", "30", "90", "365", "all"] as const;
-export const historyRangeSchema = v.picklist(historyRanges);
-export type HistoryRange = InferOutput<typeof historyRangeSchema>;
+export const historyRangeSchema = z.enum(historyRanges);
+export type HistoryRange = z.output<typeof historyRangeSchema>;
 
 export function readHistoryRange(value: unknown) {
-  if (v.is(historyRangeSchema, value)) return value;
+  return historyRangeSchema.safeParse(value).data;
 }
 
 export const historyRangeLabels: Record<HistoryRange, string> = {
@@ -21,15 +20,15 @@ export const historyRangeLabels: Record<HistoryRange, string> = {
 };
 
 export function readHistoryDate(value: unknown) {
-  if (v.is(calendarDateSchema, value)) return value;
+  return calendarDateSchema.safeParse(value).data;
 }
 
-export type HistoryTotals = InferOutput<typeof historyTotalsSchema>;
+export type HistoryTotals = z.output<typeof historyTotalsSchema>;
 
-export type HistoryPoint = InferOutput<typeof historyPointSchema>;
+export type HistoryPoint = z.output<typeof historyPointSchema>;
 
-export type InventoryHistory = InferOutput<typeof historySchema>;
+export type InventoryHistory = z.output<typeof historySchema>;
 
-export type TopSeller = InferOutput<typeof topSellerSchema>;
+export type TopSeller = z.output<typeof topSellerSchema>;
 
-export type EstimatedProfit = InferOutput<typeof estimatedProfitSchema>;
+export type EstimatedProfit = z.output<typeof estimatedProfitSchema>;

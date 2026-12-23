@@ -10,7 +10,7 @@ import {
 import { type StockCountErrorBody, type StockCountErrorCode } from "@klokkylen/contracts/stock-counts";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
-import * as v from "valibot";
+import * as z from "zod";
 import type { ViewerEnv } from "../auth/viewer";
 import { routeErrors } from "../http-errors";
 import { readJson, readQuery, readListPage, recordId, pageQuerySchema } from "../http-input";
@@ -25,10 +25,10 @@ function failure(code: StockCountErrorCode, error: string): StockCountErrorBody 
   return { code, error };
 }
 
-const atQuerySchema = v.object({ at: v.optional(eventTimeSchema) });
-const bottlesQuerySchema = v.object({
-  ...atQuerySchema.entries,
-  view: v.optional(v.picklist(["write-off", "count-review"]), "count-review"),
+const atQuerySchema = z.object({ at: eventTimeSchema.optional() });
+const bottlesQuerySchema = z.object({
+  ...atQuerySchema.shape,
+  view: z.enum(["write-off", "count-review"]).default("count-review"),
 });
 
 export function stockCountRoutes(db: PostgresJsDatabase | undefined) {

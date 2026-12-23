@@ -4,7 +4,7 @@ import { pendingReportsSchema } from "@klokkylen/contracts/public-wire";
 import { asc, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
-import * as v from "valibot";
+import * as z from "zod";
 import { auditActorName } from "../auth/audit-actor-name";
 import { signInRequired, type ViewerEnv } from "../auth/viewer";
 import { emptyReports, products } from "../db/schema";
@@ -15,9 +15,9 @@ import { operation as describe } from "../openapi";
 import { pendingReport } from "./reports";
 import { resolveEmptyReport } from "./resolve";
 
-const resolutionSchema = v.variant("decision", [
-  v.object({ decision: v.literal("confirmed") }),
-  v.object({ decision: v.literal("denied"), quantity: quantitySchema }),
+const resolutionSchema = z.discriminatedUnion("decision", [
+  z.object({ decision: z.literal("confirmed") }),
+  z.object({ decision: z.literal("denied"), quantity: quantitySchema }),
 ]);
 
 export function reportRoutes(db: PostgresJsDatabase | undefined) {

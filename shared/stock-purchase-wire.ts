@@ -1,4 +1,4 @@
-import * as v from "valibot";
+import * as z from "zod";
 import {
   eventTimeSchema,
   inputIdSchema,
@@ -14,72 +14,65 @@ import { stockPurchaseUnits } from "./stock-purchases";
 import { maxSupplierNameLength, supplierSchema } from "./suppliers";
 
 const receiptTotalSchema = wholeNumberSchema(-maxStockQuantity - 1, maxStockQuantity);
-export const supplierChoiceSchema = v.union([
-  v.object({ id: inputIdSchema, name: v.optional(v.never()) }),
-  v.object({ name: textSchema(maxSupplierNameLength), id: v.optional(v.never()) }),
+export const supplierChoiceSchema = z.union([
+  z.object({ id: inputIdSchema, name: z.never().optional() }),
+  z.object({ name: textSchema(maxSupplierNameLength), id: z.never().optional() }),
 ]);
-export const stockPurchaseLineInputSchema = v.pipe(
-  v.object({
+export const stockPurchaseLineInputSchema = z
+  .object({
     productId: inputIdSchema,
     quantity: positiveQuantitySchema,
-    unitsPerPack: v.nullish(positiveQuantitySchema, null),
+    unitsPerPack: positiveQuantitySchema.nullable().default(null),
     netAmountMinor: quantitySchema,
-    purchasePriceMinor: v.nullish(quantitySchema, null),
-    pantPerCanMinor: v.nullish(quantitySchema, null),
+    purchasePriceMinor: quantitySchema.nullable().default(null),
+    pantPerCanMinor: quantitySchema.nullable().default(null),
     note: optionalTextSchema(1000),
-  }),
-  v.forward(
-    v.check((line) => stockPurchaseUnits(line) <= maxStockQuantity, "Ange ett mindre antal enheter per rad."),
-    ["quantity"],
-  ),
-  v.forward(
-    v.check(
-      (line) => line.purchasePriceMinor === null || line.purchasePriceMinor * stockPurchaseUnits(line) === line.netAmountMinor,
-      "Ange ett radbelopp som stämmer med antal enheter och inköpspris.",
-    ),
-    ["netAmountMinor"],
-  ),
-);
-export type StockPurchaseLineInput = v.InferOutput<typeof stockPurchaseLineInputSchema>;
+  })
+  .refine((line) => stockPurchaseUnits(line) <= maxStockQuantity, { error: "Ange ett mindre antal enheter per rad.", path: ["quantity"] })
+  .refine((line) => line.purchasePriceMinor === null || line.purchasePriceMinor * stockPurchaseUnits(line) === line.netAmountMinor, {
+    error: "Ange ett radbelopp som stämmer med antal enheter och inköpspris.",
+    path: ["netAmountMinor"],
+  });
+export type StockPurchaseLineInput = z.output<typeof stockPurchaseLineInputSchema>;
 
-export const stockPurchaseBodySchema = v.object({
+export const stockPurchaseBodySchema = z.object({
   effectiveAt: eventTimeSchema,
-  supplier: v.nullish(supplierChoiceSchema, null),
-  lines: v.pipe(v.array(stockPurchaseLineInputSchema), v.minLength(1), v.maxLength(100)),
-  receiptTotalMinor: v.nullish(receiptTotalSchema, null),
-  pantMinor: v.nullish(quantitySchema, null),
-  returnedPantMinor: v.pipe(
-    v.nullish(quantitySchema, 0),
-    v.transform((value) => value ?? 0),
-  ),
+  supplier: supplierChoiceSchema.nullable().default(null),
+  lines: z.array(stockPurchaseLineInputSchema).min(1).max(100),
+  receiptTotalMinor: receiptTotalSchema.nullable().default(null),
+  pantMinor: quantitySchema.nullable().default(null),
+  returnedPantMinor: quantitySchema
+    .nullable()
+    .default(0)
+    .transform((value) => value ?? 0),
   note: optionalTextSchema(1000),
   backdatingReason: reasonSchema,
 });
-export type StockPurchaseInput = v.InferOutput<typeof stockPurchaseBodySchema>;
+export type StockPurchaseInput = z.output<typeof stockPurchaseBodySchema>;
 export const parseStockPurchaseBody = (body: unknown) => parseInput(stockPurchaseBodySchema, body);
 
-export const stockPurchaseSummarySchema = v.object({ ...recordHeader, supplier: v.nullable(supplierSchema) });
-export const stockPurchaseLineSchema = v.object({
+export const stockPurchaseSummarySchema = z.object({ ...recordHeader, supplier: supplierSchema.nullable() });
+export const stockPurchaseLineSchema = z.object({
   productId: recordIdSchema,
   quantity: quantitySchema,
-  unitsPerPack: v.nullable(quantitySchema),
+  unitsPerPack: quantitySchema.nullable(),
   netAmountMinor: quantitySchema,
-  pantMinor: v.nullable(quantitySchema),
-  note: v.nullable(v.string()),
+  pantMinor: quantitySchema.nullable(),
+  note: z.string().nullable(),
 });
-export const stockPurchaseReceiptSchema = v.object({
-  receiptTotalMinor: v.nullable(receiptTotalSchema),
-  pantMinor: v.nullable(quantitySchema),
+export const stockPurchaseReceiptSchema = z.object({
+  receiptTotalMinor: receiptTotalSchema.nullable(),
+  pantMinor: quantitySchema.nullable(),
   returnedPantMinor: quantitySchema,
-  note: v.nullable(v.string()),
-  lines: v.array(stockPurchaseLineSchema),
+  note: z.string().nullable(),
+  lines: z.array(stockPurchaseLineSchema),
 });
-export const stockPurchaseSchema = v.object({
-  ...stockPurchaseSummarySchema.entries,
-  ...stockPurchaseReceiptSchema.entries,
+export const stockPurchaseSchema = z.object({
+  ...stockPurchaseSummarySchema.shape,
+  ...stockPurchaseReceiptSchema.shape,
   ...auditFields,
-  accountId: v.nullable(recordIdSchema),
-  lines: v.array(v.object({ ...stockPurchaseLineSchema.entries, id: recordIdSchema })),
-  movements: v.array(movementSchema),
+  accountId: recordIdSchema.nullable(),
+  lines: z.array(z.object({ ...stockPurchaseLineSchema.shape, id: recordIdSchema })),
+  movements: z.array(movementSchema),
 });
-export const stockPurchaseListSchema = v.array(stockPurchaseSummarySchema);
+export const stockPurchaseListSchema = z.array(stockPurchaseSummarySchema);

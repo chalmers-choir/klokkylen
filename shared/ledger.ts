@@ -1,4 +1,4 @@
-import type { InferOutput, InferInput } from "valibot";
+import type * as z from "zod";
 import type {
   voidRecordSchema,
   movementSchema,
@@ -39,7 +39,7 @@ export const maxReasonLength = 500;
  * One drink's change in stock caused by a saved record. A negative balance is allowed and flagged where it is shown.
  * Liquor moves in ml, one bottle per movement, at the bottle's cost per ml.
  */
-export type StockMovement = InferOutput<typeof movementSchema>;
+export type StockMovement = z.output<typeof movementSchema>;
 
 /** Who saved a record, and who voided it, when and why. */
 export type RecordAudit = {
@@ -51,9 +51,9 @@ export type RecordAudit = {
   voidReason: string | null;
 };
 
-export type VoidRecordBody = InferInput<typeof voidRecordSchema>;
+export type VoidRecordBody = z.input<typeof voidRecordSchema>;
 
-export type VoidedRecord = InferOutput<typeof voidedRecordSchema>;
+export type VoidedRecord = z.output<typeof voidedRecordSchema>;
 
 export type RecordErrorCode =
   | "OPERATION_KEY_CONFLICT"
@@ -88,7 +88,7 @@ export const recordKindLabels: Record<RecordKind, string> = {
 };
 
 /** A person who saved records, as a filter choice. The value is an account ID, or `name:` and a name for older records. */
-export type RecordActorOption = InferOutput<typeof recordActorSchema>;
+export type RecordActorOption = z.output<typeof recordActorSchema>;
 
-export type RecordSummary = InferOutput<typeof recordSummarySchema>;
-export type RecordDetail = InferOutput<typeof recordDetailSchema>;
+export type RecordSummary = z.output<typeof recordSummarySchema>;
+export type RecordDetail = z.output<typeof recordDetailSchema>;

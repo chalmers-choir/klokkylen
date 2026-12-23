@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [
     "@hey-api/typescript",
     "@hey-api/client-fetch",
-    { name: "@hey-api/sdk", validator: { response: "valibot" } },
-    { name: "valibot", requests: false },
+    { name: "@hey-api/sdk", validator: { response: "zod" } },
+    { name: "zod", requests: false },
   ],
 });

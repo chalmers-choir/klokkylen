@@ -1,4 +1,4 @@
-import * as v from "valibot";
+import * as z from "zod";
 import {
   costSchema,
   integerSchema,
@@ -15,39 +15,39 @@ import { maxReasonLength, recordKinds } from "./ledger";
 import { maxStockQuantity } from "./stock-counts";
 
 export const reasonSchema = optionalTextSchema(maxReasonLength);
-export const voidRecordSchema = v.object({ reason: textSchema(maxReasonLength) });
+export const voidRecordSchema = z.object({ reason: textSchema(maxReasonLength) });
 export function parseVoidRecordBody(body: unknown) {
   const parsed = parseInput(voidRecordSchema, body);
   if ("value" in parsed) return parsed;
-  const reason = v.safeParse(v.object({ reason: reasonSchema }), body);
-  const code = reason.success && reason.output.reason === null ? "REASON_REQUIRED" : "INVALID_INPUT";
+  const reason = z.object({ reason: reasonSchema }).safeParse(body);
+  const code = reason.success && reason.data.reason === null ? "REASON_REQUIRED" : "INVALID_INPUT";
   return { error: code === "REASON_REQUIRED" ? "Ange en anledning till makuleringen." : parsed.error, code } as const;
 }
 
-export const recordKindSchema = v.picklist(recordKinds);
+export const recordKindSchema = z.enum(recordKinds);
 export const quantitySchema = wholeNumberSchema(0, maxStockQuantity);
 export const positiveQuantitySchema = wholeNumberSchema(1, maxStockQuantity);
 export const signedQuantitySchema = wholeNumberSchema(-maxStockQuantity - 1, maxStockQuantity);
 export const recordHeader = { id: recordIdSchema, status: statusSchema, effectiveAt: timestampSchema, recordedAt: timestampSchema };
 export const auditFields = {
-  savedBy: v.nullable(v.string()),
-  backdatingReason: v.nullable(v.string()),
-  voidedAt: v.nullable(timestampSchema),
-  voidedBy: v.nullable(v.string()),
-  voidReason: v.nullable(v.string()),
+  savedBy: z.string().nullable(),
+  backdatingReason: z.string().nullable(),
+  voidedAt: timestampSchema.nullable(),
+  voidedBy: z.string().nullable(),
+  voidReason: z.string().nullable(),
 };
-export const voidedRecordSchema = v.object({
+export const voidedRecordSchema = z.object({
   ...recordHeader,
   kind: recordKindSchema,
-  status: v.literal("void"),
+  status: z.literal("void"),
   voidedAt: timestampSchema,
-  voidedBy: v.nullable(v.string()),
-  voidReason: v.string(),
+  voidedBy: z.string().nullable(),
+  voidReason: z.string(),
 });
 
-export const movementSchema = v.object({
+export const movementSchema = z.object({
   productId: recordIdSchema,
-  bottleId: v.nullable(recordIdSchema),
+  bottleId: recordIdSchema.nullable(),
   quantity: signedQuantitySchema,
   unitCostMinor: costSchema,
   balanceBefore: signedQuantitySchema,
@@ -57,30 +57,30 @@ export const movementSchema = v.object({
 
 const recordFields = {
   ...recordHeader,
-  ...v.omit(v.object(auditFields), ["backdatingReason"]).entries,
+  ...z.object(auditFields).omit({ backdatingReason: true }).shape,
   kind: recordKindSchema,
-  fromReport: v.boolean(),
-  supplierName: v.nullable(v.string()),
+  fromReport: z.boolean(),
+  supplierName: z.string().nullable(),
 };
-export const recordSummarySchema = v.object({
+export const recordSummarySchema = z.object({
   ...recordFields,
-  productNames: v.array(v.string()),
-  priceMinor: v.nullable(integerSchema),
+  productNames: z.array(z.string()),
+  priceMinor: integerSchema.nullable(),
 });
-export const recordListSchema = v.array(recordSummarySchema);
-export const recordActorSchema = v.object({ value: v.string(), label: v.string() });
-export const recordActorListSchema = v.array(recordActorSchema);
-export const recordDetailSchema = v.object({
+export const recordListSchema = z.array(recordSummarySchema);
+export const recordActorSchema = z.object({ value: z.string(), label: z.string() });
+export const recordActorListSchema = z.array(recordActorSchema);
+export const recordDetailSchema = z.object({
   ...recordFields,
-  note: v.nullable(v.string()),
+  note: z.string().nullable(),
   backdatingReason: auditFields.backdatingReason,
-  price: v.nullable(v.object({ productId: recordIdSchema, amountMinor: integerSchema, effectiveDate: v.string() })),
-  bottleAction: v.nullable(v.object({ productId: recordIdSchema, bottleId: recordIdSchema })),
-  movements: v.array(
-    v.object({
+  price: z.object({ productId: recordIdSchema, amountMinor: integerSchema, effectiveDate: z.string() }).nullable(),
+  bottleAction: z.object({ productId: recordIdSchema, bottleId: recordIdSchema }).nullable(),
+  movements: z.array(
+    z.object({
       productId: recordIdSchema,
-      productName: v.string(),
-      bottleId: v.nullable(recordIdSchema),
+      productName: z.string(),
+      bottleId: recordIdSchema.nullable(),
       quantity: integerSchema,
       balanceBefore: integerSchema,
       balanceAfter: integerSchema,

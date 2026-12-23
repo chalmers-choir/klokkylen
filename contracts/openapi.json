@@ -62,13 +62,9 @@
                       "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                     },
                     "name": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "admin": {
@@ -134,11 +130,11 @@
                 "type": "object",
                 "properties": {
                   "role": {
+                    "type": "string",
                     "enum": [
                       "admin",
                       "member"
-                    ],
-                    "type": "string"
+                    ]
                   }
                 },
                 "required": [
@@ -157,11 +153,11 @@
                   "type": "object",
                   "properties": {
                     "role": {
+                      "type": "string",
                       "enum": [
                         "admin",
                         "member"
-                      ],
-                      "type": "string"
+                      ]
                     }
                   },
                   "required": [
@@ -247,8 +243,8 @@
             "required": false,
             "schema": {
               "type": "string",
-              "maxLength": 128,
-              "minLength": 1
+              "minLength": 1,
+              "maxLength": 128
             }
           }
         ],
@@ -270,63 +266,39 @@
                         "type": "string"
                       },
                       "description": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "productUrl": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "currentPriceMinor": {
-                        "anyOf": [
-                          {
-                            "type": "integer"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "integer",
+                          "null"
                         ]
                       },
                       "volumeMl": {
-                        "anyOf": [
-                          {
-                            "type": "integer"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "integer",
+                          "null"
                         ]
                       },
                       "alcoholByVolume": {
-                        "anyOf": [
-                          {
-                            "type": "number"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "number",
+                          "null"
                         ]
                       },
                       "imageUrl": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "tags": {
@@ -347,28 +319,28 @@
                         "type": "boolean"
                       },
                       "availability": {
+                        "type": "string",
                         "enum": [
                           "In stock",
                           "Low stock",
                           "Sold out"
-                        ],
-                        "type": "string"
+                        ]
                       },
                       "shelf": {
+                        "type": "string",
                         "enum": [
                           "beer",
                           "cider-seltzer",
                           "alcohol-free",
                           "other"
-                        ],
-                        "type": "string"
+                        ]
                       },
                       "container": {
+                        "type": "string",
                         "enum": [
                           "can",
                           "bottle"
-                        ],
-                        "type": "string"
+                        ]
                       }
                     },
                     "required": [
@@ -545,43 +517,31 @@
                           "type": "object",
                           "properties": {
                             "volumeMl": {
-                              "anyOf": [
-                                {
-                                  "type": "integer"
-                                },
-                                {
-                                  "type": "null"
-                                }
+                              "type": [
+                                "integer",
+                                "null"
                               ]
                             },
                             "alcoholByVolume": {
-                              "anyOf": [
-                                {
-                                  "type": "number"
-                                },
-                                {
-                                  "type": "null"
-                                }
+                              "type": [
+                                "number",
+                                "null"
                               ]
                             },
                             "imageUrl": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
+                              "type": [
+                                "string",
+                                "null"
                               ]
                             },
                             "container": {
                               "anyOf": [
                                 {
+                                  "type": "string",
                                   "enum": [
                                     "can",
                                     "bottle"
-                                  ],
-                                  "type": "string"
+                                  ]
                                 },
                                 {
                                   "type": "null"
@@ -591,13 +551,13 @@
                             "shelf": {
                               "anyOf": [
                                 {
+                                  "type": "string",
                                   "enum": [
                                     "beer",
                                     "cider-seltzer",
                                     "alcohol-free",
                                     "other"
-                                  ],
-                                  "type": "string"
+                                  ]
                                 },
                                 {
                                   "type": "null"
@@ -605,13 +565,9 @@
                               ]
                             },
                             "name": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
+                              "type": [
+                                "string",
+                                "null"
                               ]
                             }
                           },
@@ -755,15 +711,15 @@
                 "properties": {
                   "name": {
                     "type": "string",
-                    "maxLength": 160,
-                    "minLength": 1
+                    "minLength": 1,
+                    "maxLength": 160
                   },
                   "description": {
                     "anyOf": [
                       {
                         "type": "string",
-                        "maxLength": 500,
-                        "minLength": 1
+                        "minLength": 1,
+                        "maxLength": 500
                       },
                       {
                         "type": "null"
@@ -771,20 +727,20 @@
                     ]
                   },
                   "kind": {
+                    "type": "string",
                     "enum": [
                       "unit",
                       "liquor"
-                    ],
-                    "type": "string"
+                    ]
                   },
                   "container": {
                     "anyOf": [
                       {
+                        "type": "string",
                         "enum": [
                           "can",
                           "bottle"
-                        ],
-                        "type": "string"
+                        ]
                       },
                       {
                         "type": "null"
@@ -794,13 +750,13 @@
                   "shelf": {
                     "anyOf": [
                       {
+                        "type": "string",
                         "enum": [
                           "beer",
                           "cider-seltzer",
                           "alcohol-free",
                           "other"
-                        ],
-                        "type": "string"
+                        ]
                       },
                       {
                         "type": "null"
@@ -808,6 +764,7 @@
                     ]
                   },
                   "volumeMl": {
+                    "default": null,
                     "anyOf": [
                       {
                         "type": "integer",
@@ -817,36 +774,27 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": null
+                    ]
                   },
                   "alcoholByVolume": {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
+                    "default": null,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
                   },
                   "imageUrl": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
+                    "type": [
+                      "string",
+                      "null"
                     ]
                   },
                   "productUrl": {
                     "anyOf": [
                       {
                         "type": "string",
-                        "maxLength": 4096,
-                        "minLength": 1
+                        "minLength": 1,
+                        "maxLength": 4096
                       },
                       {
                         "type": "null"
@@ -859,6 +807,7 @@
                     "maximum": 2147483647
                   },
                   "minLevel": {
+                    "default": null,
                     "anyOf": [
                       {
                         "type": "integer",
@@ -868,10 +817,10 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": null
+                    ]
                   },
                   "parLevel": {
+                    "default": null,
                     "anyOf": [
                       {
                         "type": "integer",
@@ -881,8 +830,7 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": null
+                    ]
                   },
                   "pourMl": {
                     "anyOf": [
@@ -897,24 +845,25 @@
                     ]
                   },
                   "barcodes": {
+                    "maxItems": 100,
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "maxLength": 128,
-                      "minLength": 1
-                    },
-                    "maxItems": 100
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
                   },
                   "tags": {
+                    "maxItems": 100,
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "maxLength": 80,
-                      "minLength": 1
-                    },
-                    "maxItems": 100
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
                   },
                   "initialPrice": {
+                    "default": null,
                     "anyOf": [
                       {
                         "type": "object",
@@ -937,12 +886,11 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": null
+                    ]
                   },
                   "confirmDuplicateName": {
-                    "type": "boolean",
-                    "default": false
+                    "default": false,
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -1010,15 +958,15 @@
                 "properties": {
                   "name": {
                     "type": "string",
-                    "maxLength": 160,
-                    "minLength": 1
+                    "minLength": 1,
+                    "maxLength": 160
                   },
                   "description": {
                     "anyOf": [
                       {
                         "type": "string",
-                        "maxLength": 500,
-                        "minLength": 1
+                        "minLength": 1,
+                        "maxLength": 500
                       },
                       {
                         "type": "null"
@@ -1026,20 +974,20 @@
                     ]
                   },
                   "kind": {
+                    "type": "string",
                     "enum": [
                       "unit",
                       "liquor"
-                    ],
-                    "type": "string"
+                    ]
                   },
                   "container": {
                     "anyOf": [
                       {
+                        "type": "string",
                         "enum": [
                           "can",
                           "bottle"
-                        ],
-                        "type": "string"
+                        ]
                       },
                       {
                         "type": "null"
@@ -1049,13 +997,13 @@
                   "shelf": {
                     "anyOf": [
                       {
+                        "type": "string",
                         "enum": [
                           "beer",
                           "cider-seltzer",
                           "alcohol-free",
                           "other"
-                        ],
-                        "type": "string"
+                        ]
                       },
                       {
                         "type": "null"
@@ -1063,6 +1011,7 @@
                     ]
                   },
                   "volumeMl": {
+                    "default": null,
                     "anyOf": [
                       {
                         "type": "integer",
@@ -1072,36 +1021,27 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": null
+                    ]
                   },
                   "alcoholByVolume": {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
+                    "default": null,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
                   },
                   "imageUrl": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
+                    "type": [
+                      "string",
+                      "null"
                     ]
                   },
                   "productUrl": {
                     "anyOf": [
                       {
                         "type": "string",
-                        "maxLength": 4096,
-                        "minLength": 1
+                        "minLength": 1,
+                        "maxLength": 4096
                       },
                       {
                         "type": "null"
@@ -1114,6 +1054,7 @@
                     "maximum": 2147483647
                   },
                   "minLevel": {
+                    "default": null,
                     "anyOf": [
                       {
                         "type": "integer",
@@ -1123,10 +1064,10 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": null
+                    ]
                   },
                   "parLevel": {
+                    "default": null,
                     "anyOf": [
                       {
                         "type": "integer",
@@ -1136,8 +1077,7 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": null
+                    ]
                   },
                   "pourMl": {
                     "anyOf": [
@@ -1152,24 +1092,25 @@
                     ]
                   },
                   "barcodes": {
+                    "maxItems": 100,
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "maxLength": 128,
-                      "minLength": 1
-                    },
-                    "maxItems": 100
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
                   },
                   "tags": {
+                    "maxItems": 100,
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "maxLength": 80,
-                      "minLength": 1
-                    },
-                    "maxItems": 100
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
                   },
                   "initialPrice": {
+                    "default": null,
                     "anyOf": [
                       {
                         "type": "object",
@@ -1192,12 +1133,11 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": null
+                    ]
                   },
                   "confirmDuplicateName": {
-                    "type": "boolean",
-                    "default": false
+                    "default": false,
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -1385,6 +1325,7 @@
                         "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                       },
                       "action": {
+                        "type": "string",
                         "enum": [
                           "register",
                           "edit",
@@ -1392,20 +1333,15 @@
                           "deactivate",
                           "purchase-price",
                           "remove"
-                        ],
-                        "type": "string"
+                        ]
                       },
                       "recordedAt": {
                         "type": "string"
                       },
                       "recordedBy": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "fields": {
@@ -1413,6 +1349,7 @@
                           {
                             "type": "object",
                             "propertyNames": {
+                              "type": "string",
                               "enum": [
                                 "name",
                                 "description",
@@ -1431,8 +1368,7 @@
                                 "tags",
                                 "active",
                                 "removedAt"
-                              ],
-                              "type": "string"
+                              ]
                             },
                             "additionalProperties": {
                               "type": "object",
@@ -1564,24 +1500,20 @@
                         "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                       },
                       "status": {
+                        "type": "string",
                         "enum": [
                           "saved",
                           "void"
-                        ],
-                        "type": "string"
+                        ]
                       },
                       "savedAt": {
                         "type": "string",
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                       },
                       "savedBy": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "voidedAt": {
@@ -1596,23 +1528,15 @@
                         ]
                       },
                       "voidedBy": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "voidReason": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       }
                     },
@@ -1761,11 +1685,11 @@
                         "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                       },
                       "status": {
+                        "type": "string",
                         "enum": [
                           "saved",
                           "void"
-                        ],
-                        "type": "string"
+                        ]
                       },
                       "effectiveAt": {
                         "type": "string",
@@ -1836,8 +1760,7 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": null
+                    ]
                   },
                   "partial": {
                     "type": "boolean"
@@ -1853,21 +1776,18 @@
                           "maximum": 2147483647
                         },
                         "note": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "default": null
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "productId": {
                           "type": "string",
                           "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                         },
                         "openingUnitCostMinor": {
+                          "default": null,
                           "anyOf": [
                             {
                               "type": "integer",
@@ -1877,8 +1797,7 @@
                             {
                               "type": "null"
                             }
-                          ],
-                          "default": null
+                          ]
                         }
                       },
                       "required": [
@@ -1930,26 +1849,18 @@
                     }
                   },
                   "note": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "backdatingReason": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -1973,11 +1884,11 @@
                       "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                     },
                     "status": {
+                      "type": "string",
                       "enum": [
                         "saved",
                         "void"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "effectiveAt": {
                       "type": "string",
@@ -1994,23 +1905,15 @@
                       "type": "boolean"
                     },
                     "savedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "backdatingReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidedAt": {
@@ -2025,23 +1928,15 @@
                       ]
                     },
                     "voidedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "accountId": {
@@ -2056,13 +1951,9 @@
                       ]
                     },
                     "note": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "report": {
@@ -2083,21 +1974,17 @@
                               "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                             },
                             "reportedBy": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
+                              "type": [
+                                "string",
+                                "null"
                               ]
                             },
                             "decision": {
+                              "type": "string",
                               "enum": [
                                 "confirmed",
                                 "denied"
-                              ],
-                              "type": "string"
+                              ]
                             },
                             "resolvedQuantity": {
                               "type": "integer",
@@ -2137,13 +2024,9 @@
                             "maximum": 2147483647
                           },
                           "note": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "expectedQuantity": {
@@ -2185,13 +2068,9 @@
                             ]
                           },
                           "fallbackCostMinor": {
-                            "anyOf": [
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "number",
+                              "null"
                             ]
                           },
                           "unknownCost": {
@@ -2414,12 +2293,12 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": "count-review",
+              "type": "string",
               "enum": [
                 "write-off",
                 "count-review"
-              ],
-              "type": "string",
-              "default": "count-review"
+              ]
             }
           }
         ],
@@ -2498,12 +2377,12 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": "count-review",
+              "type": "string",
               "enum": [
                 "write-off",
                 "count-review"
-              ],
-              "type": "string",
-              "default": "count-review"
+              ]
             }
           }
         ],
@@ -2596,11 +2475,11 @@
                       "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                     },
                     "status": {
+                      "type": "string",
                       "enum": [
                         "saved",
                         "void"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "effectiveAt": {
                       "type": "string",
@@ -2617,23 +2496,15 @@
                       "type": "boolean"
                     },
                     "savedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "backdatingReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidedAt": {
@@ -2648,23 +2519,15 @@
                       ]
                     },
                     "voidedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "accountId": {
@@ -2679,13 +2542,9 @@
                       ]
                     },
                     "note": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "report": {
@@ -2706,21 +2565,17 @@
                               "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                             },
                             "reportedBy": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
+                              "type": [
+                                "string",
+                                "null"
                               ]
                             },
                             "decision": {
+                              "type": "string",
                               "enum": [
                                 "confirmed",
                                 "denied"
-                              ],
-                              "type": "string"
+                              ]
                             },
                             "resolvedQuantity": {
                               "type": "integer",
@@ -2760,13 +2615,9 @@
                             "maximum": 2147483647
                           },
                           "note": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "expectedQuantity": {
@@ -2808,13 +2659,9 @@
                             ]
                           },
                           "fallbackCostMinor": {
-                            "anyOf": [
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "number",
+                              "null"
                             ]
                           },
                           "unknownCost": {
@@ -2970,13 +2817,9 @@
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                       },
                       "reportedBy": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "productName": {
@@ -3040,6 +2883,7 @@
                     "type": "object",
                     "properties": {
                       "decision": {
+                        "type": "string",
                         "const": "confirmed"
                       }
                     },
@@ -3051,6 +2895,7 @@
                     "type": "object",
                     "properties": {
                       "decision": {
+                        "type": "string",
                         "const": "denied"
                       },
                       "quantity": {
@@ -3133,6 +2978,7 @@
                   "type": "object",
                   "properties": {
                     "saved": {
+                      "type": "boolean",
                       "const": true
                     }
                   },
@@ -3280,11 +3126,11 @@
                             "type": "string"
                           },
                           "kind": {
+                            "type": "string",
                             "enum": [
                               "unit",
                               "liquor"
-                            ],
-                            "type": "string"
+                            ]
                           },
                           "balance": {
                             "type": "integer"
@@ -3293,23 +3139,15 @@
                             "type": "integer"
                           },
                           "parLevel": {
-                            "anyOf": [
-                              {
-                                "type": "integer"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "integer",
+                              "null"
                             ]
                           },
                           "suggestedQuantity": {
-                            "anyOf": [
-                              {
-                                "type": "integer"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "integer",
+                              "null"
                             ]
                           }
                         },
@@ -3411,11 +3249,11 @@
                         "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                       },
                       "status": {
+                        "type": "string",
                         "enum": [
                           "saved",
                           "void"
-                        ],
-                        "type": "string"
+                        ]
                       },
                       "effectiveAt": {
                         "type": "string",
@@ -3498,6 +3336,7 @@
                     "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                   },
                   "supplier": {
+                    "default": null,
                     "anyOf": [
                       {
                         "anyOf": [
@@ -3521,8 +3360,8 @@
                             "properties": {
                               "name": {
                                 "type": "string",
-                                "maxLength": 80,
-                                "minLength": 1
+                                "minLength": 1,
+                                "maxLength": 80
                               },
                               "id": {
                                 "not": {}
@@ -3537,10 +3376,11 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": null
+                    ]
                   },
                   "lines": {
+                    "minItems": 1,
+                    "maxItems": 100,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -3555,6 +3395,7 @@
                           "maximum": 2147483647
                         },
                         "unitsPerPack": {
+                          "default": null,
                           "anyOf": [
                             {
                               "type": "integer",
@@ -3564,8 +3405,7 @@
                             {
                               "type": "null"
                             }
-                          ],
-                          "default": null
+                          ]
                         },
                         "netAmountMinor": {
                           "type": "integer",
@@ -3573,6 +3413,7 @@
                           "maximum": 2147483647
                         },
                         "purchasePriceMinor": {
+                          "default": null,
                           "anyOf": [
                             {
                               "type": "integer",
@@ -3582,10 +3423,10 @@
                             {
                               "type": "null"
                             }
-                          ],
-                          "default": null
+                          ]
                         },
                         "pantPerCanMinor": {
+                          "default": null,
                           "anyOf": [
                             {
                               "type": "integer",
@@ -3595,19 +3436,14 @@
                             {
                               "type": "null"
                             }
-                          ],
-                          "default": null
+                          ]
                         },
                         "note": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "default": null
+                          "default": null,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -3615,11 +3451,10 @@
                         "quantity",
                         "netAmountMinor"
                       ]
-                    },
-                    "minItems": 1,
-                    "maxItems": 100
+                    }
                   },
                   "receiptTotalMinor": {
+                    "default": null,
                     "anyOf": [
                       {
                         "type": "integer",
@@ -3629,10 +3464,10 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": null
+                    ]
                   },
                   "pantMinor": {
+                    "default": null,
                     "anyOf": [
                       {
                         "type": "integer",
@@ -3642,10 +3477,10 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": null
+                    ]
                   },
                   "returnedPantMinor": {
+                    "default": 0,
                     "anyOf": [
                       {
                         "type": "integer",
@@ -3655,30 +3490,21 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": 0
+                    ]
                   },
                   "note": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "backdatingReason": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -3702,11 +3528,11 @@
                       "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                     },
                     "status": {
+                      "type": "string",
                       "enum": [
                         "saved",
                         "void"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "effectiveAt": {
                       "type": "string",
@@ -3769,13 +3595,9 @@
                       "maximum": 2147483647
                     },
                     "note": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "lines": {
@@ -3822,13 +3644,9 @@
                             ]
                           },
                           "note": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "id": {
@@ -3848,23 +3666,15 @@
                       }
                     },
                     "savedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "backdatingReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidedAt": {
@@ -3879,23 +3689,15 @@
                       ]
                     },
                     "voidedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "accountId": {
@@ -3979,11 +3781,11 @@
                       "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                     },
                     "status": {
+                      "type": "string",
                       "enum": [
                         "saved",
                         "void"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "effectiveAt": {
                       "type": "string",
@@ -4046,13 +3848,9 @@
                       "maximum": 2147483647
                     },
                     "note": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "lines": {
@@ -4099,13 +3897,9 @@
                             ]
                           },
                           "note": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "id": {
@@ -4125,23 +3919,15 @@
                       }
                     },
                     "savedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "backdatingReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidedAt": {
@@ -4156,23 +3942,15 @@
                       ]
                     },
                     "voidedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "accountId": {
@@ -4261,12 +4039,12 @@
                         "type": "number"
                       },
                       "contentType": {
+                        "type": "string",
                         "enum": [
                           "image/jpeg",
                           "image/png",
                           "image/webp"
-                        ],
-                        "type": "string"
+                        ]
                       }
                     },
                     "required": [
@@ -4316,13 +4094,13 @@
                     "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                   },
                   "action": {
+                    "type": "string",
                     "enum": [
                       "finish",
                       "up",
                       "down",
                       "remove"
-                    ],
-                    "type": "string"
+                    ]
                   }
                 },
                 "required": [
@@ -4342,6 +4120,7 @@
                   "type": "object",
                   "properties": {
                     "ok": {
+                      "type": "boolean",
                       "const": true
                     }
                   },
@@ -4447,12 +4226,12 @@
                 "type": "object",
                 "properties": {
                   "contentType": {
+                    "type": "string",
                     "enum": [
                       "image/jpeg",
                       "image/png",
                       "image/webp"
-                    ],
-                    "type": "string"
+                    ]
                   },
                   "size": {
                     "type": "integer",
@@ -4563,8 +4342,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": [],
               "type": "array",
               "items": {
+                "type": "string",
                 "enum": [
                   "stock-purchase",
                   "stock-count",
@@ -4574,10 +4355,8 @@
                   "bottle-emptying",
                   "price",
                   "sale"
-                ],
-                "type": "string"
-              },
-              "default": []
+                ]
+              }
             }
           },
           {
@@ -4585,12 +4364,12 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": [],
               "type": "array",
               "items": {
                 "type": "string",
                 "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-              },
-              "default": []
+              }
             }
           },
           {
@@ -4598,12 +4377,12 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": [],
               "type": "array",
               "items": {
                 "type": "string",
                 "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-              },
-              "default": []
+              }
             }
           },
           {
@@ -4611,13 +4390,13 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": [],
               "type": "array",
               "items": {
                 "type": "string",
-                "maxLength": 80,
-                "minLength": 1
-              },
-              "default": []
+                "minLength": 1,
+                "maxLength": 80
+              }
             }
           },
           {
@@ -4625,6 +4404,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": [],
               "type": "array",
               "items": {
                 "anyOf": [
@@ -4634,13 +4414,12 @@
                   },
                   {
                     "type": "string",
-                    "maxLength": 200,
                     "minLength": 1,
-                    "pattern": "^name:"
+                    "maxLength": 200,
+                    "pattern": "^name:.*"
                   }
                 ]
-              },
-              "default": []
+              }
             }
           },
           {
@@ -4656,11 +4435,11 @@
             "in": "query",
             "required": false,
             "schema": {
+              "type": "string",
               "enum": [
                 "saved",
                 "void"
-              ],
-              "type": "string"
+              ]
             }
           },
           {
@@ -4668,16 +4447,16 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": "all",
+              "type": "string",
               "enum": [
-                "24h",
                 "7",
                 "30",
                 "90",
                 "365",
+                "24h",
                 "all"
-              ],
-              "type": "string",
-              "default": "all"
+              ]
             }
           },
           {
@@ -4703,11 +4482,11 @@
             "in": "query",
             "required": false,
             "schema": {
+              "type": "string",
               "enum": [
                 "0",
                 "1"
-              ],
-              "type": "string"
+              ]
             }
           },
           {
@@ -4765,8 +4544,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": [],
               "type": "array",
               "items": {
+                "type": "string",
                 "enum": [
                   "stock-purchase",
                   "stock-count",
@@ -4776,10 +4557,8 @@
                   "bottle-emptying",
                   "price",
                   "sale"
-                ],
-                "type": "string"
-              },
-              "default": []
+                ]
+              }
             }
           },
           {
@@ -4787,12 +4566,12 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": [],
               "type": "array",
               "items": {
                 "type": "string",
                 "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-              },
-              "default": []
+              }
             }
           },
           {
@@ -4800,12 +4579,12 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": [],
               "type": "array",
               "items": {
                 "type": "string",
                 "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-              },
-              "default": []
+              }
             }
           },
           {
@@ -4813,13 +4592,13 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": [],
               "type": "array",
               "items": {
                 "type": "string",
-                "maxLength": 80,
-                "minLength": 1
-              },
-              "default": []
+                "minLength": 1,
+                "maxLength": 80
+              }
             }
           },
           {
@@ -4827,6 +4606,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": [],
               "type": "array",
               "items": {
                 "anyOf": [
@@ -4836,13 +4616,12 @@
                   },
                   {
                     "type": "string",
-                    "maxLength": 200,
                     "minLength": 1,
-                    "pattern": "^name:"
+                    "maxLength": 200,
+                    "pattern": "^name:.*"
                   }
                 ]
-              },
-              "default": []
+              }
             }
           },
           {
@@ -4858,11 +4637,11 @@
             "in": "query",
             "required": false,
             "schema": {
+              "type": "string",
               "enum": [
                 "saved",
                 "void"
-              ],
-              "type": "string"
+              ]
             }
           },
           {
@@ -4870,16 +4649,16 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": "all",
+              "type": "string",
               "enum": [
-                "24h",
                 "7",
                 "30",
                 "90",
                 "365",
+                "24h",
                 "all"
-              ],
-              "type": "string",
-              "default": "all"
+              ]
             }
           },
           {
@@ -4905,11 +4684,11 @@
             "in": "query",
             "required": false,
             "schema": {
+              "type": "string",
               "enum": [
                 "0",
                 "1"
-              ],
-              "type": "string"
+              ]
             }
           }
         ],
@@ -4964,11 +4743,11 @@
                       "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                     },
                     "status": {
+                      "type": "string",
                       "enum": [
                         "saved",
                         "void"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "effectiveAt": {
                       "type": "string",
@@ -4979,13 +4758,9 @@
                       "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                     },
                     "savedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidedAt": {
@@ -5000,26 +4775,19 @@
                       ]
                     },
                     "voidedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "kind": {
+                      "type": "string",
                       "enum": [
                         "stock-purchase",
                         "stock-count",
@@ -5029,40 +4797,27 @@
                         "bottle-emptying",
                         "price",
                         "sale"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "fromReport": {
                       "type": "boolean"
                     },
                     "supplierName": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "note": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "backdatingReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "price": {
@@ -5226,8 +4981,8 @@
                 "properties": {
                   "reason": {
                     "type": "string",
-                    "maxLength": 500,
-                    "minLength": 1
+                    "minLength": 1,
+                    "maxLength": 500
                   }
                 },
                 "required": [
@@ -5250,6 +5005,7 @@
                       "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                     },
                     "status": {
+                      "type": "string",
                       "const": "void"
                     },
                     "effectiveAt": {
@@ -5261,6 +5017,7 @@
                       "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                     },
                     "kind": {
+                      "type": "string",
                       "enum": [
                         "stock-purchase",
                         "stock-count",
@@ -5270,21 +5027,16 @@
                         "bottle-emptying",
                         "price",
                         "sale"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "voidedAt": {
                       "type": "string",
                       "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                     },
                     "voidedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidReason": {
@@ -5356,11 +5108,11 @@
                         "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                       },
                       "status": {
+                        "type": "string",
                         "enum": [
                           "saved",
                           "void"
-                        ],
-                        "type": "string"
+                        ]
                       },
                       "effectiveAt": {
                         "type": "string",
@@ -5371,21 +5123,21 @@
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                       },
                       "kind": {
+                        "type": "string",
                         "enum": [
                           "waste",
                           "representation"
-                        ],
-                        "type": "string"
+                        ]
                       },
                       "reason": {
                         "anyOf": [
                           {
+                            "type": "string",
                             "enum": [
                               "broken",
                               "expired",
                               "spilt"
-                            ],
-                            "type": "string"
+                            ]
                           },
                           {
                             "type": "null"
@@ -5443,6 +5195,8 @@
                     "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                   },
                   "lines": {
+                    "minItems": 1,
+                    "maxItems": 100,
                     "type": "array",
                     "items": {
                       "anyOf": [
@@ -5454,15 +5208,11 @@
                               "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                             },
                             "note": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "default": null
+                              "default": null,
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "quantity": {
                               "type": "integer",
@@ -5489,15 +5239,11 @@
                               "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                             },
                             "note": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "default": null
+                              "default": null,
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "bottleId": {
                               "type": "string",
@@ -5517,39 +5263,29 @@
                           ]
                         }
                       ]
-                    },
-                    "minItems": 1,
-                    "maxItems": 100
+                    }
                   },
                   "note": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "backdatingReason": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "reason": {
+                    "type": "string",
                     "enum": [
                       "broken",
                       "expired",
                       "spilt"
-                    ],
-                    "type": "string"
+                    ]
                   }
                 },
                 "required": [
@@ -5574,11 +5310,11 @@
                       "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                     },
                     "status": {
+                      "type": "string",
                       "enum": [
                         "saved",
                         "void"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "effectiveAt": {
                       "type": "string",
@@ -5589,21 +5325,21 @@
                       "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                     },
                     "kind": {
+                      "type": "string",
                       "enum": [
                         "waste",
                         "representation"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "reason": {
                       "anyOf": [
                         {
+                          "type": "string",
                           "enum": [
                             "broken",
                             "expired",
                             "spilt"
-                          ],
-                          "type": "string"
+                          ]
                         },
                         {
                           "type": "null"
@@ -5611,23 +5347,15 @@
                       ]
                     },
                     "savedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "backdatingReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidedAt": {
@@ -5642,23 +5370,15 @@
                       ]
                     },
                     "voidedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "accountId": {
@@ -5673,13 +5393,9 @@
                       ]
                     },
                     "note": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "lines": {
@@ -5697,13 +5413,9 @@
                             "maximum": 2147483647
                           },
                           "note": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "bottleId": {
@@ -5791,11 +5503,11 @@
                       "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                     },
                     "status": {
+                      "type": "string",
                       "enum": [
                         "saved",
                         "void"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "effectiveAt": {
                       "type": "string",
@@ -5806,21 +5518,21 @@
                       "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                     },
                     "kind": {
+                      "type": "string",
                       "enum": [
                         "waste",
                         "representation"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "reason": {
                       "anyOf": [
                         {
+                          "type": "string",
                           "enum": [
                             "broken",
                             "expired",
                             "spilt"
-                          ],
-                          "type": "string"
+                          ]
                         },
                         {
                           "type": "null"
@@ -5828,23 +5540,15 @@
                       ]
                     },
                     "savedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "backdatingReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidedAt": {
@@ -5859,23 +5563,15 @@
                       ]
                     },
                     "voidedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "accountId": {
@@ -5890,13 +5586,9 @@
                       ]
                     },
                     "note": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "lines": {
@@ -5914,13 +5606,9 @@
                             "maximum": 2147483647
                           },
                           "note": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "bottleId": {
@@ -6019,11 +5707,11 @@
                         "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                       },
                       "status": {
+                        "type": "string",
                         "enum": [
                           "saved",
                           "void"
-                        ],
-                        "type": "string"
+                        ]
                       },
                       "effectiveAt": {
                         "type": "string",
@@ -6034,21 +5722,21 @@
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                       },
                       "kind": {
+                        "type": "string",
                         "enum": [
                           "waste",
                           "representation"
-                        ],
-                        "type": "string"
+                        ]
                       },
                       "reason": {
                         "anyOf": [
                           {
+                            "type": "string",
                             "enum": [
                               "broken",
                               "expired",
                               "spilt"
-                            ],
-                            "type": "string"
+                            ]
                           },
                           {
                             "type": "null"
@@ -6106,6 +5794,8 @@
                     "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                   },
                   "lines": {
+                    "minItems": 1,
+                    "maxItems": 100,
                     "type": "array",
                     "items": {
                       "anyOf": [
@@ -6117,15 +5807,11 @@
                               "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                             },
                             "note": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "default": null
+                              "default": null,
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "quantity": {
                               "type": "integer",
@@ -6152,15 +5838,11 @@
                               "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                             },
                             "note": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "default": null
+                              "default": null,
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "bottleId": {
                               "type": "string",
@@ -6180,35 +5862,25 @@
                           ]
                         }
                       ]
-                    },
-                    "minItems": 1,
-                    "maxItems": 100
+                    }
                   },
                   "note": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "backdatingReason": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "reason": {
-                    "type": "null",
-                    "default": null
+                    "default": null,
+                    "type": "null"
                   }
                 },
                 "required": [
@@ -6232,11 +5904,11 @@
                       "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                     },
                     "status": {
+                      "type": "string",
                       "enum": [
                         "saved",
                         "void"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "effectiveAt": {
                       "type": "string",
@@ -6247,21 +5919,21 @@
                       "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                     },
                     "kind": {
+                      "type": "string",
                       "enum": [
                         "waste",
                         "representation"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "reason": {
                       "anyOf": [
                         {
+                          "type": "string",
                           "enum": [
                             "broken",
                             "expired",
                             "spilt"
-                          ],
-                          "type": "string"
+                          ]
                         },
                         {
                           "type": "null"
@@ -6269,23 +5941,15 @@
                       ]
                     },
                     "savedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "backdatingReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidedAt": {
@@ -6300,23 +5964,15 @@
                       ]
                     },
                     "voidedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "accountId": {
@@ -6331,13 +5987,9 @@
                       ]
                     },
                     "note": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "lines": {
@@ -6355,13 +6007,9 @@
                             "maximum": 2147483647
                           },
                           "note": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "bottleId": {
@@ -6449,11 +6097,11 @@
                       "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                     },
                     "status": {
+                      "type": "string",
                       "enum": [
                         "saved",
                         "void"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "effectiveAt": {
                       "type": "string",
@@ -6464,21 +6112,21 @@
                       "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
                     },
                     "kind": {
+                      "type": "string",
                       "enum": [
                         "waste",
                         "representation"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "reason": {
                       "anyOf": [
                         {
+                          "type": "string",
                           "enum": [
                             "broken",
                             "expired",
                             "spilt"
-                          ],
-                          "type": "string"
+                          ]
                         },
                         {
                           "type": "null"
@@ -6486,23 +6134,15 @@
                       ]
                     },
                     "savedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "backdatingReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidedAt": {
@@ -6517,23 +6157,15 @@
                       ]
                     },
                     "voidedBy": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "voidReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "accountId": {
@@ -6548,13 +6180,9 @@
                       ]
                     },
                     "note": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "lines": {
@@ -6572,13 +6200,9 @@
                             "maximum": 2147483647
                           },
                           "note": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "bottleId": {
@@ -6705,13 +6329,9 @@
                         "type": "string"
                       },
                       "imageUrl": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "tags": {
@@ -6865,22 +6485,16 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": null
+                    ]
                   },
                   "backdatingReason": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
-                },
-                "required": []
+                }
               }
             }
           }
@@ -6898,11 +6512,11 @@
                       "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                     },
                     "kind": {
+                      "type": "string",
                       "enum": [
                         "bottle-opening",
                         "bottle-emptying"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "bottle": {
                       "$ref": "#/components/schemas/LiquorBottle"
@@ -6968,22 +6582,16 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "default": null
+                    ]
                   },
                   "backdatingReason": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
-                },
-                "required": []
+                }
               }
             }
           }
@@ -7001,11 +6609,11 @@
                       "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
                     },
                     "kind": {
+                      "type": "string",
                       "enum": [
                         "bottle-opening",
                         "bottle-emptying"
-                      ],
-                      "type": "string"
+                      ]
                     },
                     "bottle": {
                       "$ref": "#/components/schemas/LiquorBottle"
@@ -7052,12 +6660,12 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": "drinks",
+              "type": "string",
               "enum": [
                 "drinks",
                 "liquor"
-              ],
-              "type": "string",
-              "default": "drinks"
+              ]
             }
           }
         ],
@@ -7119,11 +6727,11 @@
                             "type": "string"
                           },
                           "kind": {
+                            "type": "string",
                             "enum": [
                               "unit",
                               "liquor"
-                            ],
-                            "type": "string"
+                            ]
                           },
                           "quantity": {
                             "type": "number"
@@ -7221,12 +6829,12 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": "drinks",
+              "type": "string",
               "enum": [
                 "drinks",
                 "liquor"
-              ],
-              "type": "string",
-              "default": "drinks"
+              ]
             }
           }
         ],
@@ -7264,16 +6872,16 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": "30",
+              "type": "string",
               "enum": [
-                "24h",
                 "7",
                 "30",
                 "90",
                 "365",
+                "24h",
                 "all"
-              ],
-              "type": "string",
-              "default": "30"
+              ]
             }
           },
           {
@@ -7281,12 +6889,12 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": "drinks",
+              "type": "string",
               "enum": [
                 "drinks",
                 "liquor"
-              ],
-              "type": "string",
-              "default": "drinks"
+              ]
             }
           }
         ],
@@ -7372,13 +6980,9 @@
                           "type": "object",
                           "properties": {
                             "amountMinor": {
-                              "anyOf": [
-                                {
-                                  "type": "number"
-                                },
-                                {
-                                  "type": "null"
-                                }
+                              "type": [
+                                "number",
+                                "null"
                               ]
                             },
                             "unrecordedSales": {
@@ -7398,13 +7002,9 @@
                           "type": "object",
                           "properties": {
                             "amountMinor": {
-                              "anyOf": [
-                                {
-                                  "type": "number"
-                                },
-                                {
-                                  "type": "null"
-                                }
+                              "type": [
+                                "number",
+                                "null"
                               ]
                             },
                             "unrecordedSales": {
@@ -7516,16 +7116,16 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": "30",
+              "type": "string",
               "enum": [
-                "24h",
                 "7",
                 "30",
                 "90",
                 "365",
+                "24h",
                 "all"
-              ],
-              "type": "string",
-              "default": "30"
+              ]
             }
           },
           {
@@ -7533,12 +7133,12 @@
             "in": "query",
             "required": false,
             "schema": {
+              "default": "drinks",
+              "type": "string",
               "enum": [
                 "drinks",
                 "liquor"
-              ],
-              "type": "string",
-              "default": "drinks"
+              ]
             }
           }
         ],
@@ -7579,20 +7179,21 @@
                   "type": "object",
                   "properties": {
                     "status": {
+                      "type": "string",
                       "const": "ok"
                     },
                     "version": {
                       "type": "string"
                     },
                     "environment": {
+                      "type": "string",
                       "enum": [
                         "development",
                         "test",
                         "preview",
                         "staging",
                         "production"
-                      ],
-                      "type": "string"
+                      ]
                     }
                   },
                   "required": [
@@ -7628,8 +7229,7 @@
           "error": {
             "type": "string"
           }
-        },
-        "required": []
+        }
       },
       "InventoryFigures": {
         "type": "object",
@@ -7641,13 +7241,9 @@
             "type": "number"
           },
           "averagePurchasePriceMinor": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "number",
+              "null"
             ]
           },
           "stockSize": {
@@ -7712,12 +7308,12 @@
             "minimum": 0
           },
           "status": {
+            "type": "string",
             "enum": [
               "unopened",
               "opened",
               "empty"
-            ],
-            "type": "string"
+            ]
           },
           "openedAt": {
             "anyOf": [
@@ -7773,32 +7369,28 @@
             "type": "string"
           },
           "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           },
           "kind": {
+            "type": "string",
             "enum": [
               "unit",
               "liquor"
-            ],
-            "type": "string"
+            ]
           },
           "shelf": {
             "anyOf": [
               {
+                "type": "string",
                 "enum": [
                   "beer",
                   "cider-seltzer",
                   "alcohol-free",
                   "other"
-                ],
-                "type": "string"
+                ]
               },
               {
                 "type": "null"
@@ -7808,11 +7400,11 @@
           "container": {
             "anyOf": [
               {
+                "type": "string",
                 "enum": [
                   "can",
                   "bottle"
-                ],
-                "type": "string"
+                ]
               },
               {
                 "type": "null"
@@ -7820,83 +7412,51 @@
             ]
           },
           "volumeMl": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "integer",
+              "null"
             ]
           },
           "alcoholByVolume": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "number",
+              "null"
             ]
           },
           "imageUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           },
           "productUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           },
           "purchasePriceMinor": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "integer",
+              "null"
             ]
           },
           "minLevel": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "integer",
+              "null"
             ]
           },
           "parLevel": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "integer",
+              "null"
             ]
           },
           "pourMl": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "integer",
+              "null"
             ]
           },
           "barcodes": {
@@ -7919,13 +7479,9 @@
             "type": "boolean"
           },
           "currentPriceMinor": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "integer",
+              "null"
             ]
           },
           "expectedStock": {
@@ -7979,11 +7535,11 @@
             "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
           },
           "status": {
+            "type": "string",
             "enum": [
               "saved",
               "void"
-            ],
-            "type": "string"
+            ]
           },
           "effectiveAt": {
             "type": "string",
@@ -7994,13 +7550,9 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$"
           },
           "savedBy": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           },
           "voidedAt": {
@@ -8015,26 +7567,19 @@
             ]
           },
           "voidedBy": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           },
           "voidReason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           },
           "kind": {
+            "type": "string",
             "enum": [
               "stock-purchase",
               "stock-count",
@@ -8044,20 +7589,15 @@
               "bottle-emptying",
               "price",
               "sale"
-            ],
-            "type": "string"
+            ]
           },
           "fromReport": {
             "type": "boolean"
           },
           "supplierName": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           },
           "productNames": {
@@ -8067,13 +7607,9 @@
             }
           },
           "priceMinor": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "integer",
+              "null"
             ]
           }
         },
