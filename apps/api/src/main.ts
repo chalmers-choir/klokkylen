@@ -5,7 +5,6 @@ import { createApp } from "./app";
 import { createAccess } from "./auth";
 import { hubStatus, readHubConfig } from "./auth/hub";
 import { openDatabase } from "./db/connection";
-import { readEnv } from "./env";
 import { createFeatureChecks } from "./feature-checks";
 import { log } from "./log";
 import { readPort, readRelease } from "./runtime";
@@ -15,7 +14,7 @@ import { reportError } from "./telemetry";
 // Docker kills a container 10 seconds after asking it to stop.
 const shutdownLimitMs = 8000;
 
-const env = readEnv(process.env);
+const { env } = process;
 
 // Invalid configuration stops the API here, before it listens.
 const release = readRelease(env);

@@ -19,7 +19,7 @@ On SIGTERM the API finishes open requests and closes the database before exiting
 
 The API checks its settings at startup and stops if one is set but invalid. The startup log lists which features are on and what is missing.
 
-The names follow the [application contract](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md#configuration). The former ones, such as `KLOKKYLEN_ORIGIN`, still work until every deployed stack is updated.
+The names follow the [application contract](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md#configuration).
 
 | Setting                                                                     | Purpose                                                                                                                                |
 | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
