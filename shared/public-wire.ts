@@ -97,5 +97,12 @@ export const sessionSchema = v.object({
 });
 export const signInMethodsSchema = v.object({ hub: v.boolean(), local: v.boolean() });
 
-export const healthSchema = v.object({ status: v.literal("ok"), version: v.string() });
+/** The deployments CSK's runtime contract names. */
+export const environments = ["development", "test", "preview", "staging", "production"] as const;
+export type Environment = (typeof environments)[number];
+export const healthSchema = v.object({
+  status: v.literal("ok"),
+  version: v.string(),
+  environment: v.optional(v.picklist(environments)),
+});
 export const errorBodySchema = v.object({ code: v.optional(v.string()), error: v.optional(v.string()) });

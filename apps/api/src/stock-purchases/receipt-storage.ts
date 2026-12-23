@@ -13,7 +13,13 @@ export function receiptStorage(env: NodeJS.ProcessEnv) {
     S3_SECRET_ACCESS_KEY: secretAccessKey,
   } = env;
   if (!endpoint || !bucket || !region || !accessKeyId || !secretAccessKey) return undefined;
+  if (!["http:", "https:"].includes(URL.parse(endpoint)?.protocol ?? "")) throw new Error("Invalid S3_ENDPOINT");
   return new Bun.S3Client({ endpoint, bucket, region, accessKeyId, secretAccessKey, virtualHostedStyle: false });
+}
+
+export function receiptStatus(env: NodeJS.ProcessEnv) {
+  const missing = ["S3_ENDPOINT", "S3_BUCKET", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"].filter((name) => !env[name]);
+  return missing.length ? "✗ Receipt images missing " + missing.join(", ") : "✓ Receipt images";
 }
 
 export type Storage = Pick<Bun.S3Client, "presign" | "delete">;

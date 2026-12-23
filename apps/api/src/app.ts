@@ -13,6 +13,7 @@ import { liquorRoutes } from "./liquor/routes";
 import { operation } from "./openapi";
 import { recordRoutes } from "./records/routes";
 import { reportRoutes } from "./reports/routes";
+import type { Release } from "./runtime";
 import { shoppingListRoutes } from "./shopping-list/routes";
 import { stockCountRoutes } from "./stock-counts/routes";
 import { stockPurchaseRoutes } from "./stock-purchases/routes";
@@ -23,6 +24,8 @@ import { wishRoutes } from "./wishes/routes";
 import { writeOffRoutes } from "./write-offs/routes";
 
 export type AppOptions = {
+  /** What `/api/health` reports as running. */
+  release?: Release;
   receiptStorage?: import("./stock-purchases/receipt-storage").Storage;
   resolveViewer: ResolveViewer;
   /** Public origins that may send state-changing requests besides the request URL's own, such as `KLOKKYLEN_ORIGIN`. */
@@ -36,7 +39,7 @@ export type AppOptions = {
 
 export function createApp(
   client: ReturnType<typeof postgres> | undefined,
-  { resolveViewer, authRoutes, observe, trustedOrigins, rateLimits, receiptStorage }: AppOptions,
+  { resolveViewer, authRoutes, observe, trustedOrigins, rateLimits, receiptStorage, release = { version: "dev" } }: AppOptions,
 ) {
   const db = client ? drizzle({ client }) : undefined;
   const app = new Hono<ViewerEnv>().basePath("/api");
@@ -76,13 +79,16 @@ export function createApp(
   // csk-infra's post-deploy check can wait for a new one.
   app.get(
     "/health",
-    operation({ id: "getHealth", summary: "Whether the API can use its database, and its version", response: healthSchema }),
+    operation({
+      id: "getHealth",
+      summary: "Whether the API can use its database, and its version and environment",
+      response: healthSchema,
+    }),
     async (c) => {
-      const version = process.env.APP_VERSION ?? "dev";
       c.header("Cache-Control", "no-store");
       if (!db) {
         signal("database-unconfigured");
-        return c.json({ status: "unavailable", version }, 503);
+        return c.json({ status: "unavailable", ...release }, 503);
       }
 
       try {
@@ -93,14 +99,14 @@ export function createApp(
       `);
         if (result[0]?.ready) {
           signal("database-ready");
-          return c.json({ status: "ok", version }, 200);
+          return c.json({ status: "ok", ...release }, 200);
         }
         signal("database-schema-missing");
       } catch {
         signal("database-query-failed");
       }
 
-      return c.json({ status: "unavailable", version }, 503);
+      return c.json({ status: "unavailable", ...release }, 503);
     },
   );
 

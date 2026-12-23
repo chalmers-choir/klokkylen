@@ -48,6 +48,11 @@ export function reportError(error: unknown) {
   });
 }
 
+/** Gives work outside a request, such as a scheduled clean-up, its own ID so its errors reach the logs too. */
+export function observeWork<T>(observe: Observe, work: () => Promise<T>) {
+  return observation.run({ requestId: crypto.randomUUID(), observe }, work);
+}
+
 export function observeRequests(observe: Observe): MiddlewareHandler {
   return async (c, next) => {
     const requestId = crypto.randomUUID();

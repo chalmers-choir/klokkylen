@@ -7569,10 +7569,10 @@
     "/api/health": {
       "get": {
         "operationId": "getHealth",
-        "summary": "Whether the API can use its database, and its version",
+        "summary": "Whether the API can use its database, and its version and environment",
         "responses": {
           "200": {
-            "description": "Whether the API can use its database, and its version",
+            "description": "Whether the API can use its database, and its version and environment",
             "content": {
               "application/json": {
                 "schema": {
@@ -7582,6 +7582,16 @@
                       "const": "ok"
                     },
                     "version": {
+                      "type": "string"
+                    },
+                    "environment": {
+                      "enum": [
+                        "development",
+                        "test",
+                        "preview",
+                        "staging",
+                        "production"
+                      ],
                       "type": "string"
                     }
                   },

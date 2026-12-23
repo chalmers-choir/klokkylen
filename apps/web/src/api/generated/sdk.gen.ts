@@ -612,7 +612,7 @@ export const exportHistory = <ThrowOnError extends boolean = false>(options?: Op
 });
 
 /**
- * Whether the API can use its database, and its version
+ * Whether the API can use its database, and its version and environment
  */
 export const getHealth = <ThrowOnError extends boolean = false>(options?: Options<GetHealthData, ThrowOnError>): RequestResult<GetHealthResponses, GetHealthErrors, ThrowOnError> => (options?.client ?? client).get<GetHealthResponses, GetHealthErrors, ThrowOnError>({
     responseValidator: async (data) => await v.parseAsync(vGetHealthResponse, data),
