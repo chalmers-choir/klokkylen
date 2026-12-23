@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
+import { getStockPurchase, listStockPurchases } from "~/api/generated";
 import { apiRequest } from "~/api/request";
 import { sessionQuery, signInMethodsQuery, signOut, watchSessionAccess, type Session } from "./api";
 
@@ -16,11 +17,15 @@ afterEach(() => {
   fetchMock.mockRestore();
 });
 
-function mockFetch(implementation: (path: string, init?: RequestInit) => Response | Promise<Response>) {
+function mockFetch(implementation: (path: string, signal: AbortSignal) => Response | Promise<Response>) {
   fetchMock.mockImplementation(
-    Object.assign((input: RequestInfo | URL, init?: RequestInit) => Promise.resolve().then(() => implementation(String(input), init)), {
-      preconnect: globalThis.fetch.preconnect,
-    }),
+    Object.assign(
+      (input: RequestInfo | URL) =>
+        Promise.resolve(input as Request).then(({ url, signal }) => implementation(new URL(url).pathname, signal)),
+      {
+        preconnect: globalThis.fetch.preconnect,
+      },
+    ),
   );
 }
 
@@ -56,23 +61,26 @@ test("an access refusal refreshes the session and discards responses from its ol
   const client = seedClient();
   const stop = watchSessionAccess(client);
   const response = Promise.withResolvers<Response>();
-  const started = Promise.withResolvers<AbortSignal | null | undefined>();
-  mockFetch((path, init) => {
+  const started = Promise.withResolvers<AbortSignal>();
+  mockFetch((path, signal) => {
     if (path === "/api/auth/session") return Response.json(member);
     if (path === "/api/stock-purchases/pending") {
-      started.resolve(init?.signal);
+      started.resolve(signal);
       return response.promise;
     }
     return Response.json({ code: "ADMIN_REQUIRED" }, { status: 403 });
   });
 
   try {
-    const pending = apiRequest("/stock-purchases/pending", "Fel");
+    const pending = apiRequest((options) => getStockPurchase({ path: { id: "pending" }, ...options }), "Fel");
     const signal = await started.promise;
-    await expect(apiRequest("/stock-purchases", "Fel")).rejects.toMatchObject({ status: 403, code: "ADMIN_REQUIRED" });
+    await expect(apiRequest((options) => listStockPurchases(options), "Fel")).rejects.toMatchObject({
+      status: 403,
+      code: "ADMIN_REQUIRED",
+    });
     expect(await client.fetchQuery(sessionQuery)).toEqual(member);
     expect(client.getQueryData(privateKey)).toBeUndefined();
-    expect(signal?.aborted).toBe(true);
+    expect(signal.aborted).toBe(true);
     response.resolve(Response.json({ total: 100 }));
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   } finally {

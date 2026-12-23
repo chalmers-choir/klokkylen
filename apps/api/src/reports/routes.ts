@@ -1,4 +1,6 @@
+import { savedIdSchema } from "@klokkylen/contracts/http-values";
 import { quantitySchema } from "@klokkylen/contracts/ledger-wire";
+import { pendingReportsSchema } from "@klokkylen/contracts/public-wire";
 import { asc, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
@@ -9,8 +11,14 @@ import { emptyReports, products } from "../db/schema";
 import { routeErrors } from "../http-errors";
 import { readBody, recordId } from "../http-input";
 import { InventoryOperationConflict, inventoryOperation, withInventoryOperation } from "../inventory/operations";
+import { operation as describe } from "../openapi";
 import { pendingReport } from "./reports";
 import { resolveEmptyReport } from "./resolve";
+
+const resolutionSchema = v.variant("decision", [
+  v.object({ decision: v.literal("confirmed") }),
+  v.object({ decision: v.literal("denied"), quantity: quantitySchema }),
+]);
 
 export function reportRoutes(db: PostgresJsDatabase | undefined) {
   const routes = new Hono<ViewerEnv>();
@@ -33,7 +41,7 @@ export function reportRoutes(db: PostgresJsDatabase | undefined) {
     }),
   );
 
-  routes.get("/", async (c) =>
+  routes.get("/", describe({ id: "listEmptyReports", summary: "Pending Empty reports", response: pendingReportsSchema }), async (c) =>
     c.json(
       await db
         .select({
@@ -50,22 +58,27 @@ export function reportRoutes(db: PostgresJsDatabase | undefined) {
     ),
   );
 
-  routes.post("/:id/resolution", async (c) => {
-    const accountId = c.get("viewer").accountId;
-    if (!accountId) return c.json(signInRequired, 401);
-    const id = recordId(c.req.param("id"));
-    const resolution = await readBody(
-      c,
-      v.variant("decision", [
-        v.object({ decision: v.literal("confirmed") }),
-        v.object({ decision: v.literal("denied"), quantity: quantitySchema }),
-      ]),
-    );
-    const input = { id, decision: resolution.decision, quantity: resolution.decision === "confirmed" ? 0 : resolution.quantity };
-    const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, "empty-report-resolution", input);
-    const count = await withInventoryOperation(db, operation, (tx) => resolveEmptyReport(tx, { ...input, accountId }));
-    return c.json(count, 201);
-  });
+  routes.post(
+    "/:id/resolution",
+    describe({
+      id: "resolveEmptyReport",
+      summary: "Resolve an Empty report with a partial Stock count",
+      body: resolutionSchema,
+      idempotent: true,
+      response: savedIdSchema,
+      status: 201,
+    }),
+    async (c) => {
+      const accountId = c.get("viewer").accountId;
+      if (!accountId) return c.json(signInRequired, 401);
+      const id = recordId(c.req.param("id"));
+      const resolution = await readBody(c, resolutionSchema);
+      const input = { id, decision: resolution.decision, quantity: resolution.decision === "confirmed" ? 0 : resolution.quantity };
+      const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, "empty-report-resolution", input);
+      const count = await withInventoryOperation(db, operation, (tx) => resolveEmptyReport(tx, { ...input, accountId }));
+      return c.json(count, 201);
+    },
+  );
 
   return routes;
 }

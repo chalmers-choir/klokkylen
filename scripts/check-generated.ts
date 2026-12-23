@@ -29,3 +29,16 @@ try {
 } finally {
   await rm(scratch, { recursive: true, force: true });
 }
+
+const status = Bun.spawnSync([
+  "git",
+  "status",
+  "--porcelain",
+  "--untracked-files=all",
+  "--",
+  "contracts/openapi.json",
+  "apps/web/src/api/generated",
+]);
+if (!status.success) throw new Error(status.stderr.toString());
+const changes = status.stdout.toString().trimEnd();
+if (changes) throw new Error(`The API contract changed. Run bun run generate:api and commit the results.\n${changes}`);

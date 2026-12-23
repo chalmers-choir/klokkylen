@@ -1,28 +1,51 @@
-import {
-  barcodeResultSchema,
-  catalogueChangeListSchema,
-  productListSchema,
-  productTagListSchema,
-} from "@klokkylen/contracts/catalogue-wire";
-import { savedIdSchema, type WireSchema } from "@klokkylen/contracts/http-values";
-import { priceEntryListSchema } from "@klokkylen/contracts/price-wire";
 import { queryOptions } from "@tanstack/react-query";
+import type { SaveProductPriceData, CreateProductData, UpdateProductData } from "~/api/generated";
+import {
+  createProduct,
+  listProductChanges,
+  listProductPrices,
+  listProducts,
+  listProductTags,
+  lookupBarcode,
+  removeProduct,
+  saveProductPrice,
+  setProductStatus,
+  updateProduct,
+} from "~/api/generated";
 import { pageQueryRefresh } from "~/api/page-query";
-import { checkedRequest } from "~/api/request";
+import { apiRequest } from "~/api/request";
+import { submitInventoryOperation } from "~/inventory/operation";
 
-export { jsonRequest } from "~/api/request";
+const fallback = "Det gick inte att nå produktkatalogen. Försök igen.";
 
-export function catalogueRequest<S extends WireSchema>(schema: S, path: string, init?: RequestInit) {
-  return checkedRequest(schema, "/products" + path, "Det gick inte att nå produktkatalogen. Försök igen.", init);
+/** Registers a product, keeping the operation key until the result is known. */
+export function registerProduct(body: CreateProductData["body"]) {
+  return submitInventoryOperation("product-registration", body, (headers) =>
+    apiRequest((options) => createProduct({ body, headers, ...options }), fallback),
+  );
 }
 
-export function saveCatalogueProduct(path: string, init: RequestInit) {
-  return catalogueRequest(savedIdSchema, path, init);
+export function saveProductDetails(id: string, body: UpdateProductData["body"]) {
+  return apiRequest((options) => updateProduct({ path: { id }, body, ...options }), fallback);
+}
+
+export function saveProductStatus(id: string, active: boolean) {
+  return apiRequest((options) => setProductStatus({ path: { id }, body: { active }, ...options }), fallback);
+}
+
+export function deleteProduct(id: string) {
+  return apiRequest((options) => removeProduct({ path: { id }, ...options }), fallback);
+}
+
+export function savePrice(productId: string, body: SaveProductPriceData["body"]) {
+  return submitInventoryOperation(`price/${productId}/prices`, body, (headers) =>
+    apiRequest((options) => saveProductPrice({ path: { id: productId }, body, headers, ...options }), fallback),
+  );
 }
 
 export const productsQuery = queryOptions({
   queryKey: ["products"],
-  queryFn: ({ signal }) => catalogueRequest(productListSchema, "", { signal }),
+  queryFn: ({ signal }) => apiRequest((options) => listProducts(options), fallback, signal),
   staleTime: pageQueryRefresh.staleTime,
   refetchOnWindowFocus: "always",
 });
@@ -30,7 +53,7 @@ export const productsQuery = queryOptions({
 export function productSearchQuery(term: string) {
   return queryOptions({
     queryKey: [...productsQuery.queryKey, { term }],
-    queryFn: ({ signal }) => catalogueRequest(productListSchema, "?q=" + encodeURIComponent(term), { signal }),
+    queryFn: ({ signal }) => apiRequest((options) => listProducts({ query: { q: term }, ...options }), fallback, signal),
     ...pageQueryRefresh,
     enabled: Boolean(term),
   });
@@ -38,7 +61,7 @@ export function productSearchQuery(term: string) {
 
 export const productTagsQuery = queryOptions({
   queryKey: ["product-tags"],
-  queryFn: ({ signal }) => catalogueRequest(productTagListSchema, "/tags", { signal }),
+  queryFn: ({ signal }) => apiRequest((options) => listProductTags(options), fallback, signal),
   staleTime: 60_000,
 });
 
@@ -46,23 +69,25 @@ export function sellingPricesQuery(productId: string) {
   return queryOptions({
     queryKey: ["selling-prices", productId],
     queryFn: ({ signal }) =>
-      checkedRequest(priceEntryListSchema, `/products/${productId}/prices`, "Det gick inte att läsa försäljningspriserna. Försök igen.", {
+      apiRequest(
+        (options) => listProductPrices({ path: { id: productId }, ...options }),
+        "Det gick inte att läsa försäljningspriserna. Försök igen.",
         signal,
-      }),
+      ),
   });
 }
 
 export function catalogueChangesQuery(productId: string) {
   return queryOptions({
     queryKey: ["catalogue-changes", productId],
-    queryFn: ({ signal }) => catalogueRequest(catalogueChangeListSchema, `/${productId}/changes`, { signal }),
+    queryFn: ({ signal }) => apiRequest((options) => listProductChanges({ path: { id: productId }, ...options }), fallback, signal),
   });
 }
 
 export function barcodeLookupQuery(barcode: string) {
   return queryOptions({
     queryKey: ["barcode-lookup", barcode],
-    queryFn: ({ signal }) => catalogueRequest(barcodeResultSchema, `/barcode-lookup/${barcode}`, { signal }),
+    queryFn: ({ signal }) => apiRequest((options) => lookupBarcode({ path: { barcode }, ...options }), fallback, signal),
     retry: false,
     staleTime: Infinity,
   });

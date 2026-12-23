@@ -4,9 +4,9 @@ import { submitInventoryOperation } from "./operation";
 test("an interrupted write reuses its key until success, then allows an intentional repeat", async () => {
   const scope = `/stock-purchases/${crypto.randomUUID()}`;
   const body = { quantity: 4 };
-  const keys: (string | null)[] = [];
-  const send = (request: RequestInit) => {
-    keys.push(new Headers(request.headers).get("Idempotency-Key"));
+  const keys: string[] = [];
+  const send = (headers: { "Idempotency-Key": string }) => {
+    keys.push(headers["Idempotency-Key"]);
     return keys.length === 1 ? Promise.reject(new TypeError("connection lost")) : Promise.resolve({ id: "saved" });
   };
 

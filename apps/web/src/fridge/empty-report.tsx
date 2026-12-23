@@ -1,11 +1,10 @@
 import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
-import { savedIdSchema } from "@klokkylen/contracts/http-values";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { pendingReportsQuery } from "~/reports/api";
 import { Button } from "~/shared/ui/button";
-import { fridgeRequest, fridgeQuery } from "./api";
+import { saveEmptyReport, fridgeQuery } from "./api";
 
 export function ReportedEmptyBadge() {
   return (
@@ -24,7 +23,7 @@ export function EmptyReport({ drink }: { drink: FridgeDrink }) {
   const [confirming, setConfirming] = useState(false);
   const titleId = useId();
   const report = useMutation({
-    mutationFn: () => fridgeRequest(savedIdSchema, `/${drink.id}/empty-report`, { method: "POST" }),
+    mutationFn: () => saveEmptyReport(drink.id),
     onSuccess: () => setConfirming(false),
     onSettled: () =>
       Promise.all([

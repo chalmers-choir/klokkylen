@@ -15,7 +15,6 @@ import { useForm, useStore } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError } from "~/api/request";
-import { submitInventoryOperation } from "~/inventory/operation";
 import { decimal, requiredText, wholeNumber } from "~/shared/form-validation";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
@@ -24,7 +23,7 @@ import { Form } from "~/shared/ui/form";
 import { FormField, FormInput, FormTextarea } from "~/shared/ui/form-field";
 import { Select } from "~/shared/ui/select";
 import { Separator } from "~/shared/ui/separator";
-import { saveCatalogueProduct, jsonRequest } from "./api";
+import { registerProduct, savePrice, saveProductDetails } from "./api";
 import { BarcodeField, barcodeProblem } from "./barcode-field";
 import { readOptionalDecimal, readPriceFields, shelfLabels } from "./format";
 import { SellingPriceInput, sellingPriceError } from "./price-fields";
@@ -83,7 +82,7 @@ export function ProductForm({
       const defaultPurchasePrice = readOptionalDecimal(data.purchasePrice, "ett inköpspris", 2);
       const defaultPurchasePriceMinor = defaultPurchasePrice === null ? null : Math.round(defaultPurchasePrice * 100);
       const barcode = data.barcodeDraft.trim();
-      const details: Omit<ProductDetails, "purchasePriceMinor"> & { purchasePriceMinor?: number | null } = {
+      const details: Omit<ProductDetails, "purchasePriceMinor"> & { purchasePriceMinor?: number } = {
         name: data.name,
         description: data.description.trim() || null,
         kind: data.kind,
@@ -98,7 +97,8 @@ export function ProductForm({
         barcodes: barcode ? [...data.barcodes, barcode] : data.barcodes,
         tags: data.tags,
         pourMl: isUnit ? null : Math.round((readOptionalDecimal(data.pourCl, "shotstorleken", 1) ?? defaultPourMl / 10) * 10),
-        purchasePriceMinor: defaultPurchasePriceMinor === product?.purchasePriceMinor ? undefined : defaultPurchasePriceMinor,
+        purchasePriceMinor:
+          defaultPurchasePriceMinor === product?.purchasePriceMinor ? undefined : (defaultPurchasePriceMinor ?? undefined),
       };
       if (!product) {
         const registration = {
@@ -106,15 +106,13 @@ export function ProductForm({
           initialPrice: readPriceFields({ amount: data.amount, effectiveDate: today }),
           confirmDuplicateName: duplicateName === data.name,
         };
-        return submitInventoryOperation("product-registration", registration, (request) => saveCatalogueProduct("", request));
+        return registerProduct(registration);
       }
-      const saved = await saveCatalogueProduct("/" + product.id, jsonRequest("PUT", details));
+      const saved = await saveProductDetails(product.id, details);
       // A changed price per shot is a new price record, effective today.
       if (!isUnit && data.amount !== defaultValues.amount) {
         const price = readPriceFields({ amount: data.amount, effectiveDate: today });
-        await submitInventoryOperation("price/" + product.id, price, (request) =>
-          saveCatalogueProduct("/" + product.id + "/prices", request),
-        );
+        await savePrice(product.id, price);
       }
       return saved;
     },

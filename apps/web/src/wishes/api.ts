@@ -1,6 +1,12 @@
-import type { WireSchema } from "@klokkylen/contracts/http-values";
-import { checkedRequest } from "~/api/request";
+import { archiveWish, submitWish } from "~/api/generated";
+import { apiRequest } from "~/api/request";
 
-export function wishRequest<S extends WireSchema>(schema: S, path: string, init?: RequestInit) {
-  return checkedRequest(schema, "/wishes" + path, "Det gick inte att nå önskemålen. Försök igen.", init);
+const fallback = "Det gick inte att nå önskemålen. Försök igen.";
+
+export function saveWish(productUrl: string) {
+  return apiRequest((options) => submitWish({ body: { productUrl }, ...options }), fallback);
+}
+
+export function archiveWishGroup(id: string) {
+  return apiRequest((options) => archiveWish({ path: { id }, ...options }), fallback);
 }

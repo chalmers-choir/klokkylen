@@ -9,13 +9,6 @@ import type {
   bottleActionResultSchema,
 } from "./liquor-wire";
 
-export const liquorPaths = {
-  base: "/liquor",
-  detail: "/:productId",
-  opening: "/bottles/:id/opening",
-  emptying: "/bottles/:id/emptying",
-} as const;
-
 /** A liquor product in Sprit with the bottles in stock, that is with liquor left in them. */
 export type LiquorProduct = InferOutput<typeof liquorProductSchema>;
 

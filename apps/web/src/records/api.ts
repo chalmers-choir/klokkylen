@@ -1,76 +1,38 @@
-import { recordPaths, type RecordErrorCode, type VoidRecordBody } from "@klokkylen/contracts/ledger";
-import { isRecordActorList, isRecordDetail, isRecordList, isVoidedRecord } from "@klokkylen/contracts/ledger-wire";
+import type { RecordErrorCode, VoidRecordBody } from "@klokkylen/contracts/ledger";
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
-import { listPagePath, listPaging, pageQueryRefresh } from "~/api/page-query";
-import { ApiError, apiRequest } from "~/api/request";
+import { getRecord, listRecordActors, listRecords, voidRecord as voidSavedRecord, type ExportRecordsData } from "~/api/generated";
+import { client } from "~/api/generated/client.gen";
+import { listPage, listPaging, pageQueryRefresh } from "~/api/page-query";
+import { apiRequest } from "~/api/request";
 import { submitInventoryOperation } from "~/inventory/operation";
 import type { RecordLogFilters } from "./search";
 
-const fallback = "Det gick inte att makulera. Försök igen.";
-
-const messages: ReadonlyMap<string, string> = new Map<RecordErrorCode, string>([
-  ["OPERATION_KEY_CONFLICT", "Försöket matchar en tidigare begäran. Läs in händelsen igen innan du försöker på nytt."],
-  ["INVALID_INPUT", "Anledningen får vara högst 500 tecken."],
-  ["NOT_FOUND", "Händelsen finns inte."],
-  ["REASON_REQUIRED", "Ange en anledning till makuleringen."],
-  ["RECORD_ALREADY_VOID", "Händelsen är redan makulerad."],
-]);
+const voidFailures = {
+  fallback: "Det gick inte att makulera. Försök igen.",
+  invalid: "Det gick inte att läsa makuleringen. Läs in sidan igen.",
+  messages: {
+    OPERATION_KEY_CONFLICT: "Försöket matchar en tidigare begäran. Läs in händelsen igen innan du försöker på nytt.",
+    INVALID_INPUT: "Anledningen får vara högst 500 tecken.",
+    NOT_FOUND: "Händelsen finns inte.",
+    REASON_REQUIRED: "Ange en anledning till makuleringen.",
+    RECORD_ALREADY_VOID: "Händelsen är redan makulerad.",
+  } satisfies Partial<Record<RecordErrorCode, string>>,
+};
+const readFailure = "Det gick inte att läsa händelserna.";
 
 /** Voids (Makulera) a saved record of any kind with a reason. */
-export async function voidRecord(id: string, body: VoidRecordBody) {
-  const path = recordPaths.base + recordPaths.void.replace(":id", encodeURIComponent(id));
-  return submitInventoryOperation(path, body, async (request) => {
-    let data: unknown;
-    try {
-      data = await apiRequest(path, fallback, request);
-    } catch (error) {
-      if (error instanceof TypeError) throw new Error(fallback, { cause: error });
-      if (error instanceof SyntaxError) throw invalidResponse();
-      if (!(error instanceof ApiError)) throw error;
-      const message = messages.get(error.code ?? "") ?? (error.status === 401 || error.status === 403 ? error.message : fallback);
-      throw new ApiError(message, error.status, error.code);
-    }
-    if (!isVoidedRecord(data)) throw invalidResponse();
-    return data;
-  });
+export function voidRecord(id: string, body: VoidRecordBody) {
+  return submitInventoryOperation(`/records/${id}/void`, body, (headers) =>
+    apiRequest((options) => voidSavedRecord({ path: { id }, body, headers, ...options }), voidFailures),
+  );
 }
 
-function invalidResponse() {
-  return new ApiError("Det gick inte att läsa makuleringen. Läs in sidan igen.", 502, "INVALID_RESPONSE");
-}
-
-async function readRecord<T>(path: string, check: (value: unknown) => value is T, signal: AbortSignal): Promise<T> {
-  let data: unknown;
-  try {
-    data = await apiRequest(path, "Det gick inte att läsa händelserna.", { signal });
-  } catch (error) {
-    if (error instanceof SyntaxError) throw invalidResponse();
-    throw error;
-  }
-  if (!check(data)) throw invalidResponse();
-  return data;
-}
-
-function recordFiltersParams(filters: RecordLogFilters) {
-  const params = new URLSearchParams();
-  const add = (name: string, values: readonly string[] | string | undefined) => {
-    for (const value of typeof values === "string" ? [values] : (values ?? [])) params.append(name, value);
-  };
-  add("q", filters.q);
-  add("kind", filters.kinds);
-  add("status", filters.status);
-  add("by", filters.by);
-  add("product", filters.products);
-  add("tag", filters.tags);
-  add("range", filters.range);
-  add("from", filters.from);
-  add("through", filters.through);
-  if (filters.liquor) params.set("liquor", "1");
-  return params;
+function recordFilters({ kinds, products, tags, liquor, ...filters }: RecordLogFilters) {
+  return { ...filters, kind: kinds, product: products, tag: tags, liquor: liquor ? "1" : undefined } satisfies ExportRecordsData["query"];
 }
 
 export function recordsCsvUrl(filters: RecordLogFilters) {
-  return `/api${recordPaths.base}/export.csv?${recordFiltersParams(filters)}`;
+  return client.buildUrl<ExportRecordsData>({ url: "/api/records/export.csv", query: recordFilters(filters) });
 }
 
 /** The record log, a page at a time. Each page after the first continues after the last record of the one before. */
@@ -81,17 +43,21 @@ export function recordsQuery(filters: RecordLogFilters) {
     queryKey: ["records", filters],
     placeholderData: keepPreviousData,
     queryFn: ({ signal, pageParam }) =>
-      readRecord(listPagePath(recordPaths.base, pageParam, recordFiltersParams(filters)), isRecordList, signal),
+      apiRequest(
+        (options) => listRecords({ query: { ...recordFilters(filters), ...listPage(pageParam) }, ...options }),
+        readFailure,
+        signal,
+      ),
   });
 }
 export const recordActorsQuery = queryOptions({
   queryKey: ["record-actors"],
   staleTime: 60_000,
-  queryFn: ({ signal }) => readRecord(`${recordPaths.base}/actors`, isRecordActorList, signal),
+  queryFn: ({ signal }) => apiRequest((options) => listRecordActors(options), readFailure, signal),
 });
 export function recordQuery(id: string) {
   return queryOptions({
     queryKey: ["record", id],
-    queryFn: ({ signal }) => readRecord(`${recordPaths.base}/${encodeURIComponent(id)}`, isRecordDetail, signal),
+    queryFn: ({ signal }) => apiRequest((options) => getRecord({ path: { id }, ...options }), readFailure, signal),
   });
 }

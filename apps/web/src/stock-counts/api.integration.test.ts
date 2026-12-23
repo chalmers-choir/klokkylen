@@ -1,7 +1,7 @@
 import { afterAll, expect, spyOn, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
-import { ApiError, jsonRequest } from "~/api/request";
-import { saveCatalogueProduct } from "~/catalogue/api";
+import { ApiError } from "~/api/request";
+import { registerProduct } from "~/catalogue/api";
 import { createDatabaseTestApp } from "../../../api/src/auth/test-app";
 import type { AdminAccess } from "../../../api/src/auth/viewer";
 import { expectedStockQuery, saveStockCount, stockCountQuery, stockCountsQuery } from "./api";
@@ -16,24 +16,21 @@ afterAll(close);
 test("the browser queries and mutations share the live Stock count contract", async () => {
   const fetch = spyOn(globalThis, "fetch");
   fetch.mockImplementation(
-    Object.assign((input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(app.request(String(input), init)), {
+    Object.assign((input: RequestInfo | URL) => Promise.resolve(app.request(input as Request)), {
       preconnect: globalThis.fetch.preconnect,
     }),
   );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
-    const { id: productId } = await saveCatalogueProduct(
-      "",
-      jsonRequest("POST", {
-        name: "Stock count HTTP " + crypto.randomUUID(),
-        kind: "unit",
-        container: "can",
-        shelf: "beer",
-        barcodes: [],
-        purchasePriceMinor: 1000,
-        initialPrice: { amountMinor: 1000, effectiveDate: "2025-01-01" },
-      }),
-    );
+    const { id: productId } = await registerProduct({
+      name: "Stock count HTTP " + crypto.randomUUID(),
+      kind: "unit",
+      container: "can",
+      shelf: "beer",
+      barcodes: [],
+      purchasePriceMinor: 1000,
+      initialPrice: { amountMinor: 1000, effectiveDate: "2025-01-01" },
+    });
     const items = [{ productId, quantity: 5, note: "Reserv", openingUnitCostMinor: 900 }];
     const effectiveAt = new Date(Date.now() - 3_600_000).toISOString();
     const expected = expectedStockQuery(effectiveAt);

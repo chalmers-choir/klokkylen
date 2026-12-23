@@ -1,6 +1,6 @@
-import type { WireSchema } from "@klokkylen/contracts/http-values";
-import { errorBodySchema } from "@klokkylen/contracts/public-wire";
-import * as v from "valibot";
+import { ValiError } from "valibot";
+import { client } from "./generated/client.gen";
+import type { ErrorBody } from "./generated/types.gen";
 
 const accessMessages = {
   SIGN_IN_REQUIRED: "Logga in med CSK Hub igen.",
@@ -38,44 +38,67 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest<T>(path: string, fallback: string, init?: RequestInit): Promise<T> {
-  const signal = init?.signal ? AbortSignal.any([init.signal, activeRequests.signal]) : activeRequests.signal;
-  const response = await fetch("/api" + path, { ...init, signal, cache: "no-store" });
-  if (!response.ok) {
-    const parsed = v.safeParse(errorBodySchema, await response.json().catch(() => null));
-    const body = parsed.success ? parsed.output : undefined;
+/** An HTTP error reply, before it is worded for the reader. */
+class Refusal {
+  constructor(
+    readonly status: number,
+    readonly body: ErrorBody,
+  ) {}
+}
+
+// parseAs makes a reply that isn't JSON, such as a proxy's error page, fail instead of passing as text.
+client.setConfig({ baseUrl: globalThis.location?.origin ?? "http://localhost", cache: "no-store", parseAs: "json" });
+client.interceptors.error.use((error, response) =>
+  response && !response.ok ? new Refusal(response.status, error && typeof error === "object" ? error : {}) : error,
+);
+
+export type Failures = {
+  /** Shown when nothing more specific applies. */
+  fallback: string;
+  /** Shown when the reply doesn't follow the contract. Defaults to `fallback`. */
+  invalid?: string;
+  /** Wording by error code. With it, other errors show `fallback` instead of the API's own message. */
+  messages?: Readonly<Record<string, string>>;
+};
+
+type CallOptions = { signal: AbortSignal; throwOnError: true };
+
+/**
+ * Runs a generated client call for signed-in work: it stops when the member's access changes, and its errors are
+ * worded for the reader. The generated client validates the reply.
+ */
+export async function apiRequest<T>(
+  call: (options: CallOptions) => Promise<{ data: T }>,
+  failures: string | Failures,
+  querySignal?: AbortSignal,
+): Promise<T> {
+  const signal = querySignal ? AbortSignal.any([querySignal, activeRequests.signal]) : activeRequests.signal;
+  try {
+    const { data } = await call({ signal, throwOnError: true });
     signal.throwIfAborted();
-    const code = body?.code;
+    return data;
+  } catch (error) {
+    signal.throwIfAborted();
+    throw readableError(error, typeof failures === "string" ? { fallback: failures } : failures);
+  }
+}
+
+function readableError(error: unknown, { fallback, invalid = fallback, messages }: Failures) {
+  if (error instanceof Refusal) {
+    const { code, error: message } = error.body;
     if (isAccessCode(code)) {
       for (const listener of accessListeners) listener(code);
-      throw new ApiError(accessMessages[code], response.status, code);
+      return new ApiError(accessMessages[code], error.status, code);
     }
-    throw new ApiError(body?.error ?? fallback, response.status, code);
+    const own = messages ? messages[code ?? ""] : message;
+    return new ApiError(own ?? fallback, error.status, code);
   }
-  const data: T = await response.json();
-  signal.throwIfAborted();
-  return data;
+  if (isInvalidReply(error)) return new ApiError(invalid, 502, "INVALID_RESPONSE");
+  // fetch reports a lost connection as a TypeError in the browser's own words.
+  if (error instanceof TypeError) return new Error(fallback, { cause: error });
+  return error;
 }
 
-export function checkedData<S extends WireSchema>(schema: S, value: unknown, fallback: string): v.InferOutput<S> {
-  const result = v.safeParse(schema, value, { abortEarly: true });
-  if (!result.success) throw new ApiError(fallback, 502, "INVALID_RESPONSE");
-  return result.output;
-}
-
-export async function checkedRequest<S extends WireSchema>(schema: S, path: string, fallback: string, init?: RequestInit) {
-  try {
-    return checkedData(schema, await apiRequest(path, fallback, init), fallback);
-  } catch (error) {
-    if (error instanceof SyntaxError) throw new ApiError(fallback, 502, "INVALID_RESPONSE");
-    throw error;
-  }
-}
-
-export function jsonRequest(method: string, body: unknown): RequestInit {
-  return {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  };
+export function isInvalidReply(error: unknown) {
+  return error instanceof ValiError || error instanceof SyntaxError;
 }

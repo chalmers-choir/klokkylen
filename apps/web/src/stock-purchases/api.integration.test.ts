@@ -1,7 +1,6 @@
 import { afterAll, expect, spyOn, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
-import { jsonRequest } from "~/api/request";
-import { saveCatalogueProduct } from "~/catalogue/api";
+import { registerProduct } from "~/catalogue/api";
 import { fridgeQuery } from "~/fridge/api";
 import { voidRecord } from "~/records/api";
 import { signedInAsAdmin } from "../../../api/src/auth/test-access";
@@ -16,24 +15,21 @@ afterAll(close);
 test("a receipt saved from the browser lists, reads back and stocks the fridge", async () => {
   const fetch = spyOn(globalThis, "fetch");
   fetch.mockImplementation(
-    Object.assign((input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(app.request(String(input), init)), {
+    Object.assign((input: RequestInfo | URL) => Promise.resolve(app.request(input as Request)), {
       preconnect: globalThis.fetch.preconnect,
     }),
   );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
-    const { id: productId } = await saveCatalogueProduct(
-      "",
-      jsonRequest("POST", {
-        name: "Discounted cans " + crypto.randomUUID(),
-        kind: "unit",
-        container: "can",
-        shelf: "beer",
-        barcodes: [],
-        purchasePriceMinor: 1000,
-        initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
-      }),
-    );
+    const { id: productId } = await registerProduct({
+      name: "Discounted cans " + crypto.randomUUID(),
+      kind: "unit",
+      container: "can",
+      shelf: "beer",
+      barcodes: [],
+      purchasePriceMinor: 1000,
+      initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
+    });
     const draft = { ...draftLine(), productId, quantity: "2", unitsPerPack: "3", exactNet: "71,03", note: "Rabatt" };
     const pantMinor = minorAmount("12,00");
     const { amounts } = receiptAmounts([{ draft, isCan: true }], pantMinor);
@@ -74,16 +70,13 @@ test("a receipt saved from the browser lists, reads back and stocks the fridge",
     );
     // Liquor arrives as bottles of the product's volume, so a liquor product can't be registered without one.
     await expect(
-      saveCatalogueProduct(
-        "",
-        jsonRequest("POST", {
-          name: "Sprit " + crypto.randomUUID(),
-          kind: "liquor",
-          barcodes: [],
-          purchasePriceMinor: 1000,
-          initialPrice: { amountMinor: 0, effectiveDate: "2025-01-01" },
-        }),
-      ),
+      registerProduct({
+        name: "Sprit " + crypto.randomUUID(),
+        kind: "liquor",
+        barcodes: [],
+        purchasePriceMinor: 1000,
+        initialPrice: { amountMinor: 0, effectiveDate: "2025-01-01" },
+      }),
     ).rejects.toMatchObject({ status: 400, message: "Ange flaskans volym." });
 
     const voidPurchase = queryClient.getMutationCache().build(queryClient, voidStockPurchaseOptions(queryClient));

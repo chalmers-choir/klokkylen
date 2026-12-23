@@ -1,8 +1,8 @@
 import type { HistoryRange } from "@klokkylen/contracts/history";
-import { historySchema } from "@klokkylen/contracts/public-wire";
 import { queryOptions } from "@tanstack/react-query";
+import { getHistory } from "~/api/generated";
 import { pageQueryRefresh } from "~/api/page-query";
-import { checkedRequest } from "~/api/request";
+import { apiRequest } from "~/api/request";
 
 export const historyQueryKey = ["history"] as const;
 
@@ -11,6 +11,6 @@ export function inventoryHistoryQuery(range: HistoryRange) {
     queryKey: [...historyQueryKey, "inventory", range],
     ...pageQueryRefresh,
     queryFn: ({ signal }) =>
-      checkedRequest(historySchema, `/history?range=${range}`, "Det gick inte att läsa in lagerhistoriken.", { signal }),
+      apiRequest((options) => getHistory({ query: { range }, ...options }), "Det gick inte att läsa in lagerhistoriken.", signal),
   });
 }

@@ -45,8 +45,8 @@ const baseFields = {
   note: optionalTextSchema(1000),
   backdatingReason: reasonSchema,
 };
-const wasteBodySchema = v.object({ ...baseFields, reason: wasteReasonSchema });
-const representationBodySchema = v.object({ ...baseFields, reason: v.optional(v.null(), null) });
+export const wasteBodySchema = v.object({ ...baseFields, reason: wasteReasonSchema });
+export const representationBodySchema = v.object({ ...baseFields, reason: v.optional(v.null(), null) });
 export type WriteOffInput = v.InferOutput<typeof wasteBodySchema | typeof representationBodySchema>;
 export const parseWriteOffBody = (kind: WriteOffKind, body: unknown) =>
   parseInput(kind === "waste" ? wasteBodySchema : representationBodySchema, body);
@@ -67,4 +67,4 @@ export const writeOffSchema = v.object({
   movements: v.array(movementSchema),
 });
 export const isWriteOff = matches(writeOffSchema);
-export const isWriteOffList = matches(v.array(writeOffSummarySchema));
+export const writeOffListSchema = v.array(writeOffSummarySchema);

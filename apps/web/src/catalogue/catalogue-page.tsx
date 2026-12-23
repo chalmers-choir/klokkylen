@@ -1,5 +1,4 @@
 import type { CatalogueChange, CatalogueField, CatalogueFieldValue, Product } from "@klokkylen/contracts/catalogue";
-import { productStatusResultSchema } from "@klokkylen/contracts/catalogue-wire";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { ChevronRight, Plus, Search, TriangleAlert } from "lucide-react";
@@ -14,7 +13,7 @@ import { EmptyState } from "~/shared/ui/empty-state";
 import { Input } from "~/shared/ui/input";
 import { PageHeader } from "~/shared/ui/page-header";
 import { cn } from "~/shared/utils";
-import { catalogueChangesQuery, catalogueRequest, saveCatalogueProduct, jsonRequest, productsQuery, productSearchQuery } from "./api";
+import { catalogueChangesQuery, deleteProduct, saveProductStatus, productsQuery, productSearchQuery } from "./api";
 import { refreshCatalogue } from "./cache";
 import { drinkMeasurements, formatPrice, shelfLabels } from "./format";
 import { PriceHistory } from "./price-history";
@@ -227,12 +226,11 @@ function ProductSummary({
 }) {
   const [confirming, setConfirming] = useState(false);
   const status = useMutation({
-    mutationFn: () =>
-      catalogueRequest(productStatusResultSchema, "/" + product.id + "/status", jsonRequest("PATCH", { active: !product.active })),
+    mutationFn: () => saveProductStatus(product.id, !product.active),
     onSuccess: onSave,
   });
   const remove = useMutation({
-    mutationFn: () => saveCatalogueProduct("/" + product.id, { method: "DELETE" }),
+    mutationFn: () => deleteProduct(product.id),
     onSuccess: async () => {
       onRemoved();
       await onSave();

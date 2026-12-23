@@ -32,7 +32,7 @@ test("a malformed successful save keeps the operation key for the retry", async 
   try {
     expect(await saveWriteOff("waste", body).catch((error: unknown) => error)).toMatchObject({ status: 502, code: "INVALID_RESPONSE" });
     expect(await saveWriteOff("waste", body)).toEqual(saved);
-    const operationKeys = fetch.mock.calls.map(([, init]) => new Headers(init?.headers).get("Idempotency-Key"));
+    const operationKeys = fetch.mock.calls.map(([request]) => (request as Request).headers.get("Idempotency-Key"));
     expect(operationKeys).toEqual([expect.any(String), operationKeys[0]]);
   } finally {
     fetch.mockRestore();

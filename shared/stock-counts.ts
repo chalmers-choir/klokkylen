@@ -17,15 +17,6 @@ import type {
 
 export const maxStockQuantity = 2147483647;
 
-export const stockCountPaths = {
-  base: "/stock-counts",
-  /** Expected stock of every drink at a time, read by the Count review. `?at=` defaults to now. */
-  expected: "/expected",
-  bottles: "/bottles",
-  expectedBottles: "/expected-bottles",
-  detail: "/:id",
-} as const;
-
 /**
  * A drink's expected stock at a count's effective time: the balance the saved records give just before the count,
  * or null while the drink has no history then. A count of a drink without history records its Opening stock.

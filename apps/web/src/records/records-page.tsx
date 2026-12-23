@@ -17,10 +17,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { saveCatalogueProduct, productsQuery } from "~/catalogue/api";
+import { savePrice, productsQuery } from "~/catalogue/api";
 import { formatDate, formatPrice, readPriceFields } from "~/catalogue/format";
 import { refreshInventory } from "~/inventory/cache";
-import { submitInventoryOperation } from "~/inventory/operation";
 import { saveBottleAction } from "~/liquor/api";
 import { bottleLabel } from "~/liquor/format";
 import { localDateTime, readLocalDateTime } from "~/shared/date-time";
@@ -506,10 +505,7 @@ export function RedoForm({ item, onCancel, onSave }: { item: RecordDetail; onCan
   const save = useMutation({
     mutationFn: async () => {
       if (item.price) {
-        const path = `/${item.price.productId}/prices`;
-        return submitInventoryOperation("price" + path, readPriceFields({ amount, effectiveDate: date }), (request) =>
-          saveCatalogueProduct(path, request),
-        );
+        return savePrice(item.price.productId, readPriceFields({ amount, effectiveDate: date }));
       }
       if (!item.bottleAction || (item.kind !== "bottle-opening" && item.kind !== "bottle-emptying"))
         throw new Error("Händelsen kan inte göras om.");

@@ -5,13 +5,6 @@ import type { writeOffLineSchema, writeOffLineInputSchema, writeOffSummarySchema
 /** Svinn (waste) lowers stock with a reason; Representation is drinks given away on CSK's behalf. */
 export type WriteOffKind = "waste" | "representation";
 
-/** The URL path each kind is served under, below `/api`. */
-export const writeOffPaths = {
-  waste: "/waste",
-  representation: "/representation",
-  detail: "/:id",
-} as const;
-
 export const wasteReasons = ["broken", "expired", "spilt"] as const;
 export type WasteReason = (typeof wasteReasons)[number];
 

@@ -1,13 +1,22 @@
 import { eventTimeSchema } from "@klokkylen/contracts/http-values";
-import { stockCountPaths, type StockCountErrorBody, type StockCountErrorCode } from "@klokkylen/contracts/stock-counts";
+import {
+  countableBottleListSchema,
+  expectedBottleListSchema,
+  expectedStockListSchema,
+  stockCountBodySchema,
+  stockCountListSchema,
+  stockCountSchema,
+} from "@klokkylen/contracts/stock-count-wire";
+import { type StockCountErrorBody, type StockCountErrorCode } from "@klokkylen/contracts/stock-counts";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
 import * as v from "valibot";
 import type { ViewerEnv } from "../auth/viewer";
 import { routeErrors } from "../http-errors";
-import { readJson, readQuery, readListPage, recordId } from "../http-input";
+import { readJson, readQuery, readListPage, recordId, pageQuerySchema } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { bottlesAt } from "../ledger";
+import { operation as describe } from "../openapi";
 import { readStockCountBody } from "./input";
 import { expectedStock, listStockCounts, stockCountDetails } from "./queries";
 import { saveStockCount } from "./save";
@@ -15,6 +24,12 @@ import { saveStockCount } from "./save";
 function failure(code: StockCountErrorCode, error: string): StockCountErrorBody {
   return { code, error };
 }
+
+const atQuerySchema = v.object({ at: v.optional(eventTimeSchema) });
+const bottlesQuerySchema = v.object({
+  ...atQuerySchema.entries,
+  view: v.optional(v.picklist(["write-off", "count-review"]), "count-review"),
+});
 
 export function stockCountRoutes(db: PostgresJsDatabase | undefined) {
   const routes = new Hono<ViewerEnv>();
@@ -30,34 +45,57 @@ export function stockCountRoutes(db: PostgresJsDatabase | undefined) {
     }),
   );
 
-  routes.get("/", async (c) => c.json(await listStockCounts(db, readListPage(c))));
+  routes.get(
+    "/",
+    describe({ id: "listStockCounts", summary: "Stock counts, newest first", query: pageQuerySchema, response: stockCountListSchema }),
+    async (c) => c.json(await listStockCounts(db, readListPage(c))),
+  );
 
-  routes.get(stockCountPaths.expected, async (c) => {
-    const { at } = readQuery(c, v.object({ at: v.optional(eventTimeSchema) }));
-    return c.json(await expectedStock(db, at ?? null));
-  });
+  routes.get(
+    "/expected",
+    describe({
+      id: "listExpectedStock",
+      summary: "Every drink's expected stock at a time",
+      query: atQuerySchema,
+      response: expectedStockListSchema,
+    }),
+    async (c) => {
+      const { at } = readQuery(c, atQuerySchema);
+      return c.json(await expectedStock(db, at ?? null));
+    },
+  );
 
-  for (const path of [stockCountPaths.bottles, stockCountPaths.expectedBottles]) {
-    routes.get(path, async (c) => {
-      const { at, view } = readQuery(
-        c,
-        v.object({
-          at: v.optional(eventTimeSchema),
-          view: v.optional(v.picklist(["write-off", "count-review"]), "count-review"),
-        }),
-      );
-      const bottles = await bottlesAt(db, at ?? null, path === stockCountPaths.bottles ? "blind-count" : view);
-      return c.json(
-        bottles.map(({ remainingMl, arrivedAt, ...bottle }) => ({
-          ...bottle,
-          arrivedAt: arrivedAt.toISOString(),
-          ...(path === stockCountPaths.expectedBottles && { remainingMl }),
-        })),
-      );
-    });
-  }
+  routes.get(
+    "/bottles",
+    describe({
+      id: "listCountableBottles",
+      summary: "Bottles to count at a time, without their volume",
+      query: bottlesQuerySchema,
+      response: countableBottleListSchema,
+    }),
+    async (c) => {
+      const { at } = readQuery(c, bottlesQuerySchema);
+      const bottles = await bottlesAt(db, at ?? null, "blind-count");
+      return c.json(bottles.map(({ remainingMl: _, arrivedAt, ...bottle }) => ({ ...bottle, arrivedAt: arrivedAt.toISOString() })));
+    },
+  );
 
-  routes.get(stockCountPaths.detail, async (c) => {
+  routes.get(
+    "/expected-bottles",
+    describe({
+      id: "listExpectedBottles",
+      summary: "Bottles with their expected volume at a time",
+      query: bottlesQuerySchema,
+      response: expectedBottleListSchema,
+    }),
+    async (c) => {
+      const { at, view } = readQuery(c, bottlesQuerySchema);
+      const bottles = await bottlesAt(db, at ?? null, view);
+      return c.json(bottles.map(({ arrivedAt, ...bottle }) => ({ ...bottle, arrivedAt: arrivedAt.toISOString() })));
+    },
+  );
+
+  routes.get("/:id", describe({ id: "getStockCount", summary: "One Stock count", response: stockCountSchema }), async (c) => {
     const id = recordId(c.req.param("id"));
     return c.json(
       await db.transaction((tx) => stockCountDetails(tx, id), {
@@ -67,15 +105,26 @@ export function stockCountRoutes(db: PostgresJsDatabase | undefined) {
     );
   });
 
-  routes.post("/", async (c) => {
-    const input = readStockCountBody(await readJson(c));
-    const { accountId } = c.get("viewer");
-    const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, "stock-count-record", input);
-    const saved = await withInventoryOperation(db, operation, async (tx) =>
-      stockCountDetails(tx, await saveStockCount(tx, input, accountId)),
-    );
-    return c.json({ ...saved, bottles: saved.bottles ?? [] }, 201);
-  });
+  routes.post(
+    "/",
+    describe({
+      id: "saveStockCount",
+      summary: "Save a Stock count",
+      body: stockCountBodySchema,
+      idempotent: true,
+      response: stockCountSchema,
+      status: 201,
+    }),
+    async (c) => {
+      const input = readStockCountBody(await readJson(c));
+      const { accountId } = c.get("viewer");
+      const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, "stock-count-record", input);
+      const saved = await withInventoryOperation(db, operation, async (tx) =>
+        stockCountDetails(tx, await saveStockCount(tx, input, accountId)),
+      );
+      return c.json({ ...saved, bottles: saved.bottles ?? [] }, 201);
+    },
+  );
 
   return routes;
 }

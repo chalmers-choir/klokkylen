@@ -10,7 +10,11 @@ function storedKeys() {
   }
 }
 
-export async function submitInventoryOperation<T>(scope: string, body: object, send: (request: RequestInit) => Promise<T>) {
+export async function submitInventoryOperation<T>(
+  scope: string,
+  body: object,
+  send: (headers: { "Idempotency-Key": string }) => Promise<T>,
+) {
   const serialized = JSON.stringify(body);
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([scope, serialized])));
   const entry = `klokkylen:operation:${btoa(String.fromCharCode(...new Uint8Array(hash)))}`;
@@ -28,11 +32,7 @@ export async function submitInventoryOperation<T>(scope: string, body: object, s
     if (storage?.getItem(entry) === key) storage.removeItem(entry);
   };
   try {
-    const result = await send({
-      method: "POST",
-      body: serialized,
-      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-    });
+    const result = await send({ "Idempotency-Key": key });
     complete();
     return result;
   } catch (error) {
