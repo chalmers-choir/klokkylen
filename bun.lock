@@ -34,7 +34,7 @@
       "name": "@klokkylen/web",
       "dependencies": {
         "@base-ui/react": "1.9.0",
-        "@chalmers-choir/release-notes": "0.1.0",
+        "@chalmers-choir/release-notes": "0.1.2",
         "@klokkylen/contracts": "workspace:*",
         "@tanstack/charts": "1.5.0",
         "@tanstack/react-form": "1.33.6",
@@ -123,7 +123,7 @@
 
     "@chalmers-choir/maintenance": ["@chalmers-choir/maintenance@0.1.0", "", { "dependencies": { "@clack/prompts": "1.9.0" } }, "sha512-Ja6h3TNVTmhjZAZBf4UKRu408cNookRasyfY4dsSGaD2hTlS8QEs6kg8PI2jo4pasbDZxCgYRGCFZrbqK29cwQ=="],
 
-    "@chalmers-choir/release-notes": ["@chalmers-choir/release-notes@0.1.0", "", { "dependencies": { "@types/semver": "^7", "semver": "7.8.5", "zod": "4.6.4" }, "bin": { "release-notes": "cli.ts" } }, "sha512-12zg8tsn2YRe94EV6L3+bGLIEOKjHjh3nj2tV0EpijTFrNOQn1LtREMnJA1nhB6InI6yaQcnWOCaYYhjrh+K0w=="],
+    "@chalmers-choir/release-notes": ["@chalmers-choir/release-notes@0.1.2", "", { "dependencies": { "@types/semver": "^7", "semver": "7.8.6", "zod": "4.6.7" }, "bin": { "release-notes": "cli.ts" } }, "sha512-OYQ5wiCkuKvv5PgDI8ulRznTfQ19RLYJe5WTtz+aSGnr23gHC6xD6t+jlJv4l3NPX7Y59Y/npZT6C5Hs0c5RfA=="],
 
     "@clack/core": ["@clack/core@1.6.0", "", { "dependencies": { "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-4GZynIB2IIe431odxesswvWTCP6orvqd6e2b07b3VFWBQRqUqIHc/EPIZwFoKS692QBp+ooPuXKaJV8g4kXuYA=="],
 
@@ -731,7 +731,7 @@
 
     "scheduler": ["scheduler@0.28.0", "", {}, "sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw=="],
 
-    "semver": ["semver@7.8.5", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA=="],
+    "semver": ["semver@7.8.6", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw=="],
 
     "seroval": ["seroval@1.8.6", "", {}, "sha512-3Eo3cKHwpFN79pdFGzs3mCTJqfxfFRsqEQfv0iSywXP1++re8LCJqMdlmg5NYLQudyRhQwnPCx8guSRCQUci7g=="],
 
@@ -786,8 +786,6 @@
     "@babel/core/semver": ["semver@6.3.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
 
     "@babel/helper-compilation-targets/semver": ["semver@6.3.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
-
-    "@chalmers-choir/release-notes/zod": ["zod@4.6.4", "", {}, "sha512-AXSD6hvGdvRjajG/l1cC+d6IrhH+sjmPKtYeQdJIK8MFJl3LyClzS+o/YsVC+zQZPupAaeH5skwwm8YqYH7BqA=="],
 
     "@hey-api/shared/semver": ["semver@7.8.4", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-rUCObTnP32Q08R2uuIrt7r9PlEonuTmtuXYcW6s5kjdlj3xbnwe+21yXptAUYcMAABLkYYTtnmzb3w3EDZfueA=="],
 
