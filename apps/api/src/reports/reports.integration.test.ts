@@ -1,16 +1,14 @@
 import { afterAll, expect, test } from "bun:test";
 import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
 import type { PendingEmptyReport, StockCountSummary } from "@klokkylen/contracts/stock-counts";
-import postgres from "postgres";
 import { memberTestApp, testDrink } from "../auth/member-test-app";
+import { testDatabase } from "../db/test-database";
 
-const url = process.env.CATALOGUE_TEST_DATABASE_URL;
-const client = url ? postgres(url) : undefined;
-afterAll(async () => client?.end());
-const integrationTest = test.skipIf(!client);
+const client = testDatabase();
+afterAll(async () => client.end());
 
 async function setup() {
-  const { app, signIn } = memberTestApp(client!);
+  const { app, signIn } = memberTestApp(client);
   const admin = await signIn({ admin: true, name: "Admin" });
   const member = await signIn({ name: "Reporter" });
   const other = await signIn({ name: "Another member" });
@@ -56,7 +54,7 @@ async function setup() {
   return { app, admin, member, other, register, count, path, resolution, fridge, pending, listedCount };
 }
 
-integrationTest("reports a drink once and confirms it through a single attributed stock count", async () => {
+test("reports a drink once and confirms it through a single attributed stock count", async () => {
   const { app, admin, member, other, register, path, resolution, fridge, pending, listedCount } = await setup();
   const id = await register();
 
@@ -85,7 +83,7 @@ integrationTest("reports a drink once and confirms it through a single attribute
   expect(await fridge(id)).toMatchObject({ availability: "Sold out", reportedEmpty: false });
 });
 
-integrationTest("saves a resolution as a partial count of the reported drink alone, which can be voided", async () => {
+test("saves a resolution as a partial count of the reported drink alone, which can be voided", async () => {
   const { admin, member, register, path, resolution, fridge, pending, listedCount } = await setup();
   const id = await register();
   const untouched = await register();
@@ -116,7 +114,7 @@ integrationTest("saves a resolution as a partial count of the reported drink alo
   expect(await pending(id)).toBeUndefined();
 });
 
-integrationTest("returns the original partial count when an Empty report resolution is retried", async () => {
+test("returns the original partial count when an Empty report resolution is retried", async () => {
   const { admin, member, register, path, resolution, pending, listedCount, fridge } = await setup();
   const id = await register();
   expect((await member.request(path(id), "POST")).status).toBe(201);
@@ -137,7 +135,7 @@ integrationTest("returns the original partial count when an Empty report resolut
   expect(await fridge(id)).toMatchObject({ availability: "Low stock", reportedEmpty: false });
 });
 
-integrationTest("preserves report decisions and supersedes pending reports with their stock record", async () => {
+test("preserves report decisions and supersedes pending reports with their stock record", async () => {
   const { admin, member, register, count, path, resolution, fridge, pending, listedCount } = await setup();
   const id = await register();
   const unrelated = await register();
@@ -168,7 +166,7 @@ integrationTest("preserves report decisions and supersedes pending reports with 
   });
   expect(restock.status).toBe(201);
   const { id: stockPurchaseId } = await restock.json();
-  const [supersededByPurchase] = await client!`select superseded_at, superseded_by_stock_purchase_id, decision
+  const [supersededByPurchase] = await client`select superseded_at, superseded_by_stock_purchase_id, decision
     from klokkylen.empty_reports where id = ${pendingRestock!.id}`;
   expect(supersededByPurchase).toMatchObject({
     superseded_at: expect.any(Date),
@@ -182,7 +180,7 @@ integrationTest("preserves report decisions and supersedes pending reports with 
   const pendingCount = await pending(id);
   const { id: supersedingCountId } = await count(id, 0);
   expect(await listedCount(supersedingCountId)).toMatchObject({ fromReport: false });
-  const [supersededByCount] = await client!`select superseded_at, superseded_by_count_id, decision
+  const [supersededByCount] = await client`select superseded_at, superseded_by_count_id, decision
     from klokkylen.empty_reports where id = ${pendingCount!.id}`;
   expect(supersededByCount).toMatchObject({
     superseded_at: expect.any(Date),

@@ -4,7 +4,7 @@ import type { StockPurchase } from "@klokkylen/contracts/stock-purchases";
 import { signedInAsAdmin } from "../auth/test-access";
 import { createDatabaseTestApp } from "../auth/test-app";
 
-const { app, available, close } = createDatabaseTestApp(signedInAsAdmin);
+const { app, close } = createDatabaseTestApp(signedInAsAdmin);
 afterAll(close);
 
 function post(path: string, body: object) {
@@ -15,7 +15,7 @@ function post(path: string, body: object) {
   });
 }
 
-test.skipIf(!available)("a concurrent void of a count and a backdated Inköp are posted one after the other", async () => {
+test("a concurrent void of a count and a backdated Inköp are posted one after the other", async () => {
   const product = await post("/products", {
     name: `Reconciliation ${crypto.randomUUID()}`,
     kind: "unit",

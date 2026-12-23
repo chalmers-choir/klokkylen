@@ -1,6 +1,6 @@
 # Inventory verification
 
-Use a disposable, freshly migrated PostgreSQL database for database tests. Set `CATALOGUE_TEST_DATABASE_URL` and run `bun run test:db`.
+Run `bun run test:integration` for the database suites.
 
 - Record writes accept an `Idempotency-Key` UUID. The same account, operation, and payload get the original response for 24 hours. Reusing an active key with another payload returns `409`. The key and result are committed in the same inventory transaction as the write. API callers may omit the header.
 - The web client keeps a pending key by request fingerprint until it receives a response that resolves the attempt. Repeating a successful command uses a fresh key.

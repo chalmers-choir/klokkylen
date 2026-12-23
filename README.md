@@ -38,7 +38,7 @@ Open **Lager** from the home page or go to `/admin/inventory` to see **Aktuellt 
 
 Open **Sprit** from the home page or go to `/admin/liquor` to see and manage bottles. Bottle actions appear in **Händelser**.
 
-To run the inventory integration tests, apply the migrations to a disposable PostgreSQL database with `DATABASE_URL` pointing at it, then run `CATALOGUE_TEST_DATABASE_URL=<test-database-url> bun run test:db`. It refuses to run without the database URL. The tests write sample inventory records.
+`bun run test:unit` needs no services. `bun run test:integration` runs every `*.integration.test.ts` suite in a new database that it migrates and drops; it uses the development PostgreSQL container unless `TEST_DATABASE_URL` names another local server. Pass a path to run one suite.
 
 ### Demo inventory
 

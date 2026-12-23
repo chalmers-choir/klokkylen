@@ -8,19 +8,17 @@ import {
   type StockCount,
   type StockCountSummary,
 } from "@klokkylen/contracts/stock-counts";
-import postgres from "postgres";
 import { createApp } from "../app";
 import { signedInAsAdmin } from "../auth/test-access";
+import { testDatabase } from "../db/test-database";
 
-const url = process.env.CATALOGUE_TEST_DATABASE_URL;
-const client = url ? postgres(url) : undefined;
+const client = testDatabase();
 const app = createApp(client, signedInAsAdmin);
-const integrationTest = test.skipIf(!client);
-afterAll(async () => client?.end());
+afterAll(async () => client.end());
 
 /** A product saved before purchase prices were required, so stock counted without a cost has none. */
 async function withoutPurchasePrice(productId: string) {
-  await client!`update klokkylen.products set purchase_price_minor = null where id = ${productId}`;
+  await client`update klokkylen.products set purchase_price_minor = null where id = ${productId}`;
   return productId;
 }
 
@@ -88,7 +86,7 @@ function voidRecord(id: string) {
   return request(`/records/${id}/void`, "POST", { reason: "Counted the wrong shelf" });
 }
 
-integrationTest("a count moves each drink to the counted quantity from its expected stock just before the count", async () => {
+test("a count moves each drink to the counted quantity from its expected stock just before the count", async () => {
   const beer = await register();
   const untracked = await register();
   await purchase(beer, minutesAgo(60), 10, 1000);
@@ -125,35 +123,32 @@ integrationTest("a count moves each drink to the counted quantity from its expec
   });
 });
 
-integrationTest(
-  "a backdated Inköp or void before a count leaves the stock after it as counted and changes only the count difference",
-  async () => {
-    const beer = await register();
-    await purchase(beer, minutesAgo(120), 10, 1000);
-    const counted = await count([{ productId: beer, quantity: 8 }], minutesAgo(60));
-    await purchase(beer, minutesAgo(30), 5, 1000);
-    expect(await balance(beer)).toBe(13);
+test("a backdated Inköp or void before a count leaves the stock after it as counted and changes only the count difference", async () => {
+  const beer = await register();
+  await purchase(beer, minutesAgo(120), 10, 1000);
+  const counted = await count([{ productId: beer, quantity: 8 }], minutesAgo(60));
+  await purchase(beer, minutesAgo(30), 5, 1000);
+  expect(await balance(beer)).toBe(13);
 
-    const backdated = await purchase(beer, minutesAgo(90), 4, 1000);
-    expect((await countDetails(counted.id)).items[0]).toMatchObject({ quantity: 8, expectedQuantity: 14, difference: -6 });
-    expect(await balance(beer)).toBe(13);
+  const backdated = await purchase(beer, minutesAgo(90), 4, 1000);
+  expect((await countDetails(counted.id)).items[0]).toMatchObject({ quantity: 8, expectedQuantity: 14, difference: -6 });
+  expect(await balance(beer)).toBe(13);
 
-    expect((await voidRecord(backdated)).status).toBe(200);
-    expect((await countDetails(counted.id)).items[0]).toMatchObject({ quantity: 8, expectedQuantity: 10, difference: -2 });
-    expect(await balance(beer)).toBe(13);
+  expect((await voidRecord(backdated)).status).toBe(200);
+  expect((await countDetails(counted.id)).items[0]).toMatchObject({ quantity: 8, expectedQuantity: 10, difference: -2 });
+  expect(await balance(beer)).toBe(13);
 
-    expect((await voidRecord(counted.id)).status).toBe(200);
-    expect(await countDetails(counted.id)).toMatchObject({
-      status: "void",
-      voidReason: "Counted the wrong shelf",
-      movements: [],
-      items: [{ productId: beer, quantity: 8, expectedQuantity: null, difference: null }],
-    });
-    expect(await balance(beer)).toBe(15);
-  },
-);
+  expect((await voidRecord(counted.id)).status).toBe(200);
+  expect(await countDetails(counted.id)).toMatchObject({
+    status: "void",
+    voidReason: "Counted the wrong shelf",
+    movements: [],
+    items: [{ productId: beer, quantity: 8, expectedQuantity: null, difference: null }],
+  });
+  expect(await balance(beer)).toBe(15);
+});
 
-integrationTest("at the same effective time a count overrides an Inköp saved after it", async () => {
+test("at the same effective time a count overrides an Inköp saved after it", async () => {
   const beer = await register();
   const at = minutesAgo(20);
   const counted = await count([{ productId: beer, quantity: 6, openingUnitCostMinor: 800 }], at);
@@ -162,7 +157,7 @@ integrationTest("at the same effective time a count overrides an Inköp saved af
   expect((await countDetails(counted.id)).items[0]).toMatchObject({ expectedQuantity: 24, difference: -18 });
 });
 
-integrationTest("write-offs at the count's time affect the difference only when saved before the count", async () => {
+test("write-offs at the count's time affect the difference only when saved before the count", async () => {
   const beer = await register();
   const at = minutesAgo(20);
   const writeOff = (kind: "waste" | "representation", quantity: number) =>
@@ -185,7 +180,7 @@ integrationTest("write-offs at the count's time affect the difference only when 
   expect(await balance(beer)).toBe(4);
 });
 
-integrationTest("a full count needs every Zero check drink counted, and a partial count none", async () => {
+test("a full count needs every Zero check drink counted, and a partial count none", async () => {
   const counted = await register();
   const left = await register();
   const inactiveEmpty = await register();
@@ -225,7 +220,7 @@ integrationTest("a full count needs every Zero check drink counted, and a partia
   expect(await balance(inactiveEmpty)).toBe(0);
 });
 
-integrationTest("a count surplus is valued at the average cost, then Förvalt inköpspris, then 0 with a flag", async () => {
+test("a count surplus is valued at the average cost, then Förvalt inköpspris, then 0 with a flag", async () => {
   const averaged = await register({ purchasePriceMinor: 900 });
   const defaulted = await register({ purchasePriceMinor: 900 });
   const entered = await register({ purchasePriceMinor: 900 });
@@ -256,7 +251,7 @@ integrationTest("a count surplus is valued at the average cost, then Förvalt in
   });
 });
 
-integrationTest("unknown opening cost takes a later fallback while a known zero survives replay", async () => {
+test("unknown opening cost takes a later fallback while a known zero survives replay", async () => {
   const beer = await withoutPurchasePrice(await register());
   const at = minutesAgo(40);
   const opening = await count([{ productId: beer, quantity: 2 }], at);
@@ -284,7 +279,7 @@ integrationTest("unknown opening cost takes a later fallback while a known zero 
   expect((await countDetails(fallback.id)).items[0]).toMatchObject({ unitCostMinor: 900, unknownCost: false });
 });
 
-integrationTest("a retried count returns the original result, and invalid counts are refused", async () => {
+test("a retried count returns the original result, and invalid counts are refused", async () => {
   const beer = await register();
   const key = crypto.randomUUID();
   const body = { partial: true, items: [{ productId: beer, quantity: 3 }] };
@@ -303,7 +298,7 @@ integrationTest("a retried count returns the original result, and invalid counts
   expect((await request(`/stock-counts/${crypto.randomUUID()}`)).status).toBe(404);
 });
 
-integrationTest("counting a full 700 ml bottle at 60% posts a 280 ml shortfall and opens it", async () => {
+test("counting a full 700 ml bottle at 60% posts a 280 ml shortfall and opens it", async () => {
   const gin = await register({ kind: "liquor", container: undefined, shelf: undefined, volumeMl: 700 });
   const purchaseId = await purchase(gin, minutesAgo(40), 1, 14000);
   const stock = async () => (await (await request(`/liquor/${gin}`)).json()) as LiquorProductDetail;
@@ -333,7 +328,7 @@ integrationTest("counting a full 700 ml bottle at 60% posts a 280 ml shortfall a
   expect(await stock()).toMatchObject({ bottles: [{ id: bottleId, remainingMl: 420, status: "unopened" }] });
 });
 
-integrationTest("a full count must resolve each present bottle and can confirm a bottle gone", async () => {
+test("a full count must resolve each present bottle and can confirm a bottle gone", async () => {
   const gin = await register({ kind: "liquor", container: undefined, shelf: undefined, volumeMl: 700 });
   await purchase(gin, minutesAgo(30), 2, 14000);
   const at = minutesAgo(20);
@@ -365,7 +360,7 @@ integrationTest("a full count must resolve each present bottle and can confirm a
   expect(stock.find(({ id }: { id: string }) => id === missing)).toMatchObject({ remainingMl: 0, status: "empty", openedAt: at });
 });
 
-integrationTest("a found bottle enters stock at its counted fill and the catalogue’s default bottle cost", async () => {
+test("a found bottle enters stock at its counted fill and the catalogue’s default bottle cost", async () => {
   const rum = await register({ kind: "liquor", container: undefined, shelf: undefined, volumeMl: 700, purchasePriceMinor: 21000 });
   const response = await request("/stock-counts", "POST", {
     partial: true,
@@ -390,7 +385,7 @@ integrationTest("a found bottle enters stock at its counted fill and the catalog
   });
 });
 
-integrationTest("a found liquor bottle needs a purchase price in the catalogue", async () => {
+test("a found liquor bottle needs a purchase price in the catalogue", async () => {
   const rum = await withoutPurchasePrice(await register({ kind: "liquor", container: undefined, shelf: undefined, volumeMl: 700 }));
   const response = await request("/stock-counts", "POST", {
     partial: true,

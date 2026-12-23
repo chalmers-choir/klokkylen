@@ -3,21 +3,19 @@ import type { InventoryHistory } from "@klokkylen/contracts/history";
 import type { LiquorProductDetail } from "@klokkylen/contracts/liquor";
 import type { InventoryValuation } from "@klokkylen/contracts/valuation";
 import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
 import { createApp } from "../app";
 import { signedInAsAdmin } from "../auth/test-access";
+import { testDatabase } from "../db/test-database";
 import { withInventoryTransaction } from "../inventory/transaction";
 import { post as postLedger } from "../ledger";
 
-const url = process.env.CATALOGUE_TEST_DATABASE_URL;
-const client = url ? postgres(url) : undefined;
+const client = testDatabase();
 const app = createApp(client, signedInAsAdmin);
-const integrationTest = test.skipIf(!client);
-afterAll(async () => client?.end());
+afterAll(async () => client.end());
 
 /** A product saved before purchase prices were required, so stock counted without a cost has none. */
 async function withoutPurchasePrice(productId: string) {
-  await client!`update klokkylen.products set purchase_price_minor = null where id = ${productId}`;
+  await client`update klokkylen.products set purchase_price_minor = null where id = ${productId}`;
   return productId;
 }
 
@@ -69,12 +67,7 @@ async function valuation(at?: string): Promise<InventoryValuation> {
   return response.json();
 }
 
-test("valuation reports an unavailable stock database", async () => {
-  const response = await createApp(undefined, signedInAsAdmin).request("/api/valuation");
-  expect(response.status).toBe(503);
-});
-
-integrationTest("links unknown stock to the count that brought it on hand and clears it when that count is redone", async () => {
+test("links unknown stock to the count that brought it on hand and clears it when that count is redone", async () => {
   const productId = await withoutPurchasePrice(await register(300));
   const times = [5, 4, 3, 2, 1].map((minutes) => new Date(Date.now() - minutes * 60_000).toISOString());
   const count = (effectiveAt: string, quantity: number, openingUnitCostMinor?: number) =>
@@ -85,7 +78,7 @@ integrationTest("links unknown stock to the count that brought it on hand and cl
   const origin = await count(times[2]!, 10);
   const next = await count(times[3]!, 13);
   await count(times[4]!, 8);
-  await client!`update klokkylen.products set purchase_price_minor = 1000 where id = ${productId}`;
+  await client`update klokkylen.products set purchase_price_minor = 1000 where id = ${productId}`;
   const uncosted = async (at?: string) => (await valuation(at)).uncostedDrinks.find((drink) => drink.productId === productId);
   expect(await uncosted(times[0])).toMatchObject({ countId: first, quantity: 4 });
   expect(await uncosted(times[1])).toBeUndefined();
@@ -103,7 +96,7 @@ integrationTest("links unknown stock to the count that brought it on hand and cl
   expect(await uncosted()).toBeUndefined();
 });
 
-integrationTest("values remaining liquor at bottle cost and its configured price per shot", async () => {
+test("values remaining liquor at bottle cost and its configured price per shot", async () => {
   const before = await valuation();
   const liquor = await post("/products", {
     name: "Half bottle " + crypto.randomUUID(),
@@ -117,7 +110,7 @@ integrationTest("values remaining liquor at bottle cost and its configured price
   });
   await buyBottles(liquor, new Date(Date.now() - 120_000).toISOString(), 1, 14000);
   const [bottle] = await bottlesOf(liquor);
-  await withInventoryTransaction(drizzle({ client: client! }), (tx) =>
+  await withInventoryTransaction(drizzle({ client: client }), (tx) =>
     postLedger(tx, {
       kind: "waste",
       wasteReason: "spilt",
@@ -134,7 +127,7 @@ integrationTest("values remaining liquor at bottle cost and its configured price
   expect(after.inventory.liquor.stockSize).toBeCloseTo(before.inventory.liquor.stockSize + 9.205, 6);
 });
 
-integrationTest("flags a negative drink balance at the selected time and clears it after a void", async () => {
+test("flags a negative drink balance at the selected time and clears it after a void", async () => {
   const drink = await register(300);
   const at = new Date(Date.now() - 60_000).toISOString();
   const waste = await post("/waste", { effectiveAt: at, reason: "broken", lines: [{ productId: drink, quantity: 2 }] });
@@ -151,7 +144,7 @@ integrationTest("flags a negative drink balance at the selected time and clears 
   expect((await valuation(at)).negativeBalances.some((item) => item.productId === drink)).toBe(false);
 });
 
-integrationTest("values past stock using net costs, and effective selling prices while excluding pant", async () => {
+test("values past stock using net costs, and effective selling prices while excluding pant", async () => {
   const today = new Date().toISOString().slice(0, 10);
   const midnight = Date.parse(today + "T00:00:00Z");
   const dateAt = (daysAgo: number, hour: number) => new Date(midnight - daysAgo * 86_400_000 + hour * 3_600_000).toISOString();
@@ -247,7 +240,7 @@ integrationTest("values past stock using net costs, and effective selling prices
   expect((await valuation(openingAt)).sellingValueMinor).toBe(openingBaseline.sellingValueMinor + 1600);
 });
 
-integrationTest("values liquor bottles at their own cost whether opened or unopened", async () => {
+test("values liquor bottles at their own cost whether opened or unopened", async () => {
   expect((await app.request("/api/valuation?at=2001-02-30T12:00:00Z")).status).toBe(400);
   const before = await valuation();
   const liquor = await register(9000, "liquor");
@@ -271,7 +264,7 @@ integrationTest("values liquor bottles at their own cost whether opened or unope
   }
 });
 
-integrationTest("values cans and glass bottles together and estimates their profit separately from liquor", async () => {
+test("values cans and glass bottles together and estimates their profit separately from liquor", async () => {
   const now = Date.now();
   const daysAgo = (days: number) => new Date(now - days * 86_400_000).toISOString();
   const openedAt = daysAgo(10);
@@ -369,7 +362,7 @@ integrationTest("values cans and glass bottles together and estimates their prof
   });
 });
 
-integrationTest("Allt groups movements by Oslo day and matches Lagervärde at each point", async () => {
+test("Allt groups movements by Oslo day and matches Lagervärde at each point", async () => {
   const buyAt = "2026-03-28T16:00:00.000Z";
   const countAt = "2026-03-28T20:00:00.000Z";
   const closes = ["2026-03-28T22:59:59.999Z", "2026-03-29T21:59:59.999Z"];
@@ -388,7 +381,7 @@ integrationTest("Allt groups movements by Oslo day and matches Lagervärde at ea
   const price = await post(`/products/${drink}/prices`, { effectiveDate: "2026-03-29", amountMinor: 600 });
 
   const statements: string[] = [];
-  const historyClient = postgres(url!, { debug: (_connection, query) => statements.push(query) });
+  const historyClient = testDatabase({ debug: (_connection, query) => statements.push(query) });
   try {
     const historyApp = createApp(historyClient, signedInAsAdmin);
     async function allHistory() {

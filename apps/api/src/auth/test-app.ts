@@ -1,12 +1,7 @@
-import postgres from "postgres";
 import { createApp, type AppOptions } from "../app";
+import { testDatabase } from "../db/test-database";
 
 export function createDatabaseTestApp(options: AppOptions) {
-  const url = process.env.CATALOGUE_TEST_DATABASE_URL;
-  const client = url ? postgres(url) : undefined;
-  return {
-    app: createApp(client, options),
-    available: client !== undefined,
-    close: async () => client?.end(),
-  };
+  const client = testDatabase();
+  return { app: createApp(client, options), close: () => client.end() };
 }

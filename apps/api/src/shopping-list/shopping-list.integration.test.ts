@@ -1,18 +1,16 @@
 import { afterAll, expect, test } from "bun:test";
 import type { Product } from "@klokkylen/contracts/catalogue";
 import type { ShoppingList } from "@klokkylen/contracts/shopping-list";
-import postgres from "postgres";
 import { memberTestApp } from "../auth/member-test-app";
+import { testDatabase } from "../db/test-database";
 
-const url = process.env.CATALOGUE_TEST_DATABASE_URL;
-const client = url ? postgres(url) : undefined;
-const integrationTest = test.skipIf(!client);
-afterAll(async () => client?.end());
+const client = testDatabase();
+afterAll(async () => client.end());
 
 type Levels = { minLevel?: number | null; parLevel?: number | null };
 
 async function setup() {
-  const { signIn } = memberTestApp(client!);
+  const { signIn } = memberTestApp(client);
   const admin = await signIn({ admin: true });
 
   async function register(levels: Levels = {}, extra: Record<string, unknown> = {}) {
@@ -50,7 +48,7 @@ async function setup() {
   return { admin, signIn, register, buy, list };
 }
 
-integrationTest("a drink at or below its minimum is listed with par minus balance, and one above it is not", async () => {
+test("a drink at or below its minimum is listed with par minus balance, and one above it is not", async () => {
   const { register, buy, list } = await setup();
   const below = await register({ minLevel: 3, parLevel: 12 });
   const at = await register({ minLevel: 3, parLevel: 10 });
@@ -69,14 +67,14 @@ integrationTest("a drink at or below its minimum is listed with par minus balanc
   expect(find(unwatched.id)).toBeUndefined();
 });
 
-integrationTest("a drink without a par level has no suggested quantity, and an empty drink with a minimum is listed", async () => {
+test("a drink without a par level has no suggested quantity, and an empty drink with a minimum is listed", async () => {
   const { register, list } = await setup();
   const noPar = await register({ minLevel: 0 });
   const entry = (await list()).belowMinimum.find(({ productId }) => productId === noPar.id);
   expect(entry).toMatchObject({ balance: 0, minLevel: 0, parLevel: null, suggestedQuantity: null });
 });
 
-integrationTest("inactive drinks never appear", async () => {
+test("inactive drinks never appear", async () => {
   const { admin, register, list } = await setup();
   const drink = await register({ minLevel: 5 });
   expect((await list()).belowMinimum.some(({ productId }) => productId === drink.id)).toBe(true);
@@ -84,7 +82,7 @@ integrationTest("inactive drinks never appear", async () => {
   expect((await list()).belowMinimum.some(({ productId }) => productId === drink.id)).toBe(false);
 });
 
-integrationTest("min and par levels are saved with the product and validated", async () => {
+test("min and par levels are saved with the product and validated", async () => {
   const { admin, register } = await setup();
   const drink = await register({ minLevel: 2, parLevel: 8 });
   const read = async () => {
@@ -115,7 +113,7 @@ integrationTest("min and par levels are saved with the product and validated", a
   expect(await read()).toMatchObject({ minLevel: null, parLevel: null });
 });
 
-integrationTest("liquor restock levels use ml and the suggestion is par minus balance", async () => {
+test("liquor restock levels use ml and the suggestion is par minus balance", async () => {
   const { register, buy, list } = await setup();
   const liquor = await register(
     { minLevel: 700, parLevel: 1400 },
@@ -131,7 +129,7 @@ integrationTest("liquor restock levels use ml and the suggestion is par minus ba
   expect(entry).toMatchObject({ kind: "liquor", balance: 700, minLevel: 700, parLevel: 1400, suggestedQuantity: 700 });
 });
 
-integrationTest("wishes are grouped by product with distinct member counts and leave the list once archived", async () => {
+test("wishes are grouped by product with distinct member counts and leave the list once archived", async () => {
   const { admin, signIn, list } = await setup();
   const first = await signIn();
   const second = await signIn();

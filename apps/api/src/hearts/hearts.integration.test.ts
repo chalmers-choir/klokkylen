@@ -1,14 +1,13 @@
 import { afterAll, expect, test } from "bun:test";
 import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
-import postgres from "postgres";
 import { memberTestApp, testDrink } from "../auth/member-test-app";
+import { testDatabase } from "../db/test-database";
 
-const url = process.env.CATALOGUE_TEST_DATABASE_URL;
-const client = url ? postgres(url) : undefined;
-afterAll(async () => client?.end());
+const client = testDatabase();
+afterAll(async () => client.end());
 
-test.skipIf(!client)("keeps one reversible heart per member and shows each member their own choice", async () => {
-  const { app, signIn } = memberTestApp(client!);
+test("keeps one reversible heart per member and shows each member their own choice", async () => {
+  const { app, signIn } = memberTestApp(client);
   const admin = await signIn({ admin: true });
   const first = await signIn();
   const second = await signIn();

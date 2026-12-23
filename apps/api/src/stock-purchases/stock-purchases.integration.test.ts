@@ -2,17 +2,15 @@ import { afterAll, expect, test } from "bun:test";
 import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
 import type { StockPurchase, StockPurchaseSummary } from "@klokkylen/contracts/stock-purchases";
 import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
 import { createApp } from "../app";
 import { memberTestApp } from "../auth/member-test-app";
 import { signedInAsAdmin } from "../auth/test-access";
+import { testDatabase } from "../db/test-database";
 import { cleanReceipts, receiptStorage } from "./receipt-storage";
 
-const url = process.env.CATALOGUE_TEST_DATABASE_URL;
-const client = url ? postgres(url) : undefined;
+const client = testDatabase();
 const app = createApp(client, signedInAsAdmin);
-const integrationTest = test.skipIf(!client);
-afterAll(async () => client?.end());
+afterAll(async () => client.end());
 
 function request(path: string, method = "GET", body?: unknown, key?: string) {
   return app.request("/api" + path, {
@@ -39,7 +37,7 @@ async function register(container: "can" | "bottle" = "can") {
 }
 
 async function fridgeDrink(id: string) {
-  const member = await memberTestApp(client!).signIn();
+  const member = await memberTestApp(client).signIn();
   const response = await member.request("/products/fridge");
   expect(response.status).toBe(200);
   return ((await response.json()) as FridgeDrink[]).find((drink) => drink.id === id);
@@ -47,7 +45,7 @@ async function fridgeDrink(id: string) {
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
-integrationTest("saving an Inköp of unit drinks updates fridge availability immediately", async () => {
+test("saving an Inköp of unit drinks updates fridge availability immediately", async () => {
   const beer = await register();
   expect(await fridgeDrink(beer.id)).toMatchObject({ availability: "Sold out" });
 
@@ -69,7 +67,7 @@ integrationTest("saving an Inköp of unit drinks updates fridge availability imm
   expect(await fridgeDrink(beer.id)).toMatchObject({ availability: "In stock" });
 });
 
-integrationTest("an effective time over 5 minutes ahead is rejected and a smaller lead is clamped to the recorded time", async () => {
+test("an effective time over 5 minutes ahead is rejected and a smaller lead is clamped to the recorded time", async () => {
   const beer = await register();
   const line = { productId: beer.id, quantity: 4, netAmountMinor: 4000 };
   const future = await request("/stock-purchases", "POST", { effectiveAt: minutesAgo(-6), lines: [line] });
@@ -85,7 +83,7 @@ integrationTest("an effective time over 5 minutes ahead is rejected and a smalle
   expect(await fridgeDrink(beer.id)).toMatchObject({ availability: "In stock" });
 });
 
-integrationTest("replaying an Idempotency-Key returns the original Inköp and posts nothing new", async () => {
+test("replaying an Idempotency-Key returns the original Inköp and posts nothing new", async () => {
   const beer = await register();
   const receipt = { effectiveAt: minutesAgo(1), lines: [{ productId: beer.id, quantity: 3, netAmountMinor: 3000 }] };
   const key = crypto.randomUUID();
@@ -104,7 +102,7 @@ integrationTest("replaying an Idempotency-Key returns the original Inköp and po
   expect(await fridgeDrink(beer.id)).toMatchObject({ availability: "Low stock" });
 });
 
-integrationTest("keeps the receipt with packs, pant and notes, and saves the entered unit price as Förvalt inköpspris", async () => {
+test("keeps the receipt with packs, pant and notes, and saves the entered unit price as Förvalt inköpspris", async () => {
   const can = await register("can");
   const bottle = await register("bottle");
   const receipt = {
@@ -143,7 +141,7 @@ integrationTest("keeps the receipt with packs, pant and notes, and saves the ent
   expect(listed).toMatchObject({ products: [{ id: can.id, purchasePriceMinor: 1000 }] });
 });
 
-integrationTest("rejects lines an Inköp can't record", async () => {
+test("rejects lines an Inköp can't record", async () => {
   const beer = await register();
   const bottle = await register("bottle");
   const gin = await request("/products", "POST", {
@@ -171,7 +169,7 @@ integrationTest("rejects lines an Inköp can't record", async () => {
   expect(await fridgeDrink(beer.id)).toMatchObject({ availability: "Sold out" });
 });
 
-integrationTest("purchase cost is the moving average of what was paid, excluding pant", async () => {
+test("purchase cost is the moving average of what was paid, excluding pant", async () => {
   const beer = await register();
   const first = await request("/stock-purchases", "POST", {
     effectiveAt: minutesAgo(2),
@@ -192,7 +190,7 @@ integrationTest("purchase cost is the moving average of what was paid, excluding
   });
 });
 
-integrationTest("an Inköp takes an existing supplier or adds one inline, and supplier names are unique ignoring case", async () => {
+test("an Inköp takes an existing supplier or adds one inline, and supplier names are unique ignoring case", async () => {
   const beer = await register();
   const name = "Supplier " + crypto.randomUUID();
   const lines = [{ productId: beer.id, quantity: 1, netAmountMinor: 1000 }];
@@ -224,11 +222,11 @@ integrationTest("an Inköp takes an existing supplier or adds one inline, and su
   for (const invalid of [{ name: "  " }, { name: "x".repeat(81) }, { id: supplier!.id, name }, "Coop"]) {
     expect((await save(invalid)).status).toBe(400);
   }
-  const member = await memberTestApp(client!).signIn();
+  const member = await memberTestApp(client).signIn();
   expect((await member.request("/suppliers")).status).toBe(403);
 });
 
-integrationTest("purchase details keep one snapshot when the purchase is voided between detail queries", async () => {
+test("purchase details keep one snapshot when the purchase is voided between detail queries", async () => {
   const beer = await register();
   const response = await request("/stock-purchases", "POST", {
     effectiveAt: minutesAgo(1),
@@ -237,13 +235,13 @@ integrationTest("purchase details keep one snapshot when the purchase is voided 
   expect(response.status).toBe(201);
   const saved = (await response.json()) as StockPurchase;
   let reading: Promise<Response> | undefined;
-  await client!.begin(async (lock) => {
+  await client.begin(async (lock) => {
     // The header is read first. Pause the detail request on the separate receipt-line read.
     await lock`lock table klokkylen.purchase_receipt_lines in access exclusive mode`;
     reading = Promise.resolve(request(`/stock-purchases/${saved.id}`));
     let waiting = false;
     for (let attempt = 0; attempt < 100 && !waiting; attempt++) {
-      const [activity] = await client!`
+      const [activity] = await client`
         select exists (select 1 from pg_stat_activity where datname = current_database()
           and wait_event_type = 'Lock' and query like '%purchase_receipt_lines%') as waiting
       `;
@@ -260,7 +258,7 @@ integrationTest("purchase details keep one snapshot when the purchase is voided 
   expect(await after.json()).toMatchObject({ status: "void", movements: [] });
 });
 
-integrationTest("receipt uploads verify bytes, isolate PUT replays, order versions and retry cleanup", async () => {
+test("receipt uploads verify bytes, isolate PUT replays, order versions and retry cleanup", async () => {
   const beer = await register();
   const purchase = await request("/stock-purchases", "POST", {
     effectiveAt: minutesAgo(1),
@@ -268,7 +266,7 @@ integrationTest("receipt uploads verify bytes, isolate PUT replays, order versio
   });
   const { id } = (await purchase.json()) as StockPurchase;
   const [account] =
-    await client!`insert into klokkylen.accounts(issuer,subject) values ('receipt-test',${crypto.randomUUID()}) returning id`;
+    await client`insert into klokkylen.accounts(issuer,subject) values ('receipt-test',${crypto.randomUUID()}) returning id`;
   const objects = new Map<string, Blob>();
   let rejectDeletes = true;
   const server = Bun.serve({
@@ -335,21 +333,21 @@ integrationTest("receipt uploads verify bytes, isolate PUT replays, order versio
     const download = (await (await api.request(path + "/" + replacement)).json()) as { url: string };
     expect(Buffer.from(await (await fetch(download.url)).bytes())).toEqual(png);
     await post({ action: "remove", id: first });
-    const db = drizzle({ client: client! });
+    const db = drizzle({ client: client });
     await cleanReceipts(db, storage);
     expect(objects.size).toBe(6);
     rejectDeletes = false;
     const abandoned = (await (await upload(123)).json()) as { url: string };
     await fetch(abandoned.url, { method: "PUT", body: "abandoned" });
-    await client!`update klokkylen.receipt_images set created_at=now()-interval '1 hour' where purchase_id=${id}`;
+    await client`update klokkylen.receipt_images set created_at=now()-interval '1 hour' where purchase_id=${id}`;
     await cleanReceipts(db, storage);
     expect([...objects.keys()]).toEqual([new URL(download.url).pathname]);
-    const [audit] = await client!`select * from klokkylen.receipt_images where id=${replacement}`;
+    const [audit] = await client`select * from klokkylen.receipt_images where id=${replacement}`;
     expect(audit).toMatchObject({ replaces: second, uploaded_by: account!.id, uploaded_at: expect.any(Date) });
-    await client!`delete from klokkylen.purchase_receipts where record_id=${id}`;
+    await client`delete from klokkylen.purchase_receipts where record_id=${id}`;
     await cleanReceipts(db, storage);
     expect(objects.size).toBe(0);
-    await client!`insert into klokkylen.purchase_receipts(record_id) values (${id})`;
+    await client`insert into klokkylen.purchase_receipts(record_id) values (${id})`;
   } finally {
     await server.stop(true);
   }

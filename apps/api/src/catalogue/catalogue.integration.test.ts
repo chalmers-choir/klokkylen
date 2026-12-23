@@ -1,14 +1,12 @@
 import { afterAll, expect, setSystemTime, test } from "bun:test";
-import postgres from "postgres";
 import { createApp } from "../app";
 import { signedInAsAdmin } from "../auth/test-access";
+import { testDatabase } from "../db/test-database";
 
-const databaseUrl = process.env.CATALOGUE_TEST_DATABASE_URL;
-const client = databaseUrl ? postgres(databaseUrl) : undefined;
+const client = testDatabase();
 const app = createApp(client, signedInAsAdmin);
-const integrationTest = test.skipIf(!client);
 
-afterAll(async () => client?.end());
+afterAll(async () => client.end());
 
 function request(path = "", method = "GET", body?: unknown, key?: string) {
   return app.request("/api/products" + path, {
@@ -26,7 +24,7 @@ const sample = {
   initialPrice: { amountMinor: 4500, effectiveDate: "2026-01-01" },
 };
 
-integrationTest("warns about duplicate names before creation and allows an explicit override", async () => {
+test("warns about duplicate names before creation and allows an explicit override", async () => {
   const name = "Duplicate drink " + crypto.randomUUID();
   const nameVariant = { ...sample, name: `  ${name.toUpperCase()}  `, barcodes: [] };
   const original = await request("", "POST", { ...sample, name, barcodes: [] });
@@ -48,7 +46,7 @@ integrationTest("warns about duplicate names before creation and allows an expli
   expect((await (await request(query)).json()).products).toHaveLength(2);
 });
 
-integrationTest("removes an unused product from stock workflows and releases its barcode while preserving its price record", async () => {
+test("removes an unused product from stock workflows and releases its barcode while preserving its price record", async () => {
   const name = "Accidental drink " + crypto.randomUUID();
   const barcode = "000" + crypto.randomUUID();
   const input = { ...sample, name, barcodes: [barcode], minLevel: 1 };
@@ -80,7 +78,7 @@ integrationTest("removes an unused product from stock workflows and releases its
   expect((await request("", "POST", input)).status).toBe(201);
 });
 
-integrationTest("blocks removal even after the product's only stock count has been voided", async () => {
+test("blocks removal even after the product's only stock count has been voided", async () => {
   const name = "Counted drink " + crypto.randomUUID();
   const created = await request("", "POST", { ...sample, name, barcodes: [] });
   expect(created.status).toBe(201);
@@ -104,7 +102,7 @@ integrationTest("blocks removal even after the product's only stock count has be
   });
 });
 
-integrationTest("shares tags across products and preserves them when assignments change", async () => {
+test("shares tags across products and preserves them when assignments change", async () => {
   const suffix = crypto.randomUUID();
   const tag = "IPA " + suffix;
   const first = { ...sample, name: "First tagged drink " + suffix, barcodes: [] };
@@ -136,7 +134,7 @@ integrationTest("shares tags across products and preserves them when assignments
   expect(await (await request("/tags")).json()).toContain(matches[0]);
 });
 
-integrationTest("keeps a product searchable by name and exact barcode when inactive", async () => {
+test("keeps a product searchable by name and exact barcode when inactive", async () => {
   const suffix = crypto.randomUUID();
   const name = "Test Cider " + suffix;
   const barcode = "000" + suffix;
@@ -158,7 +156,7 @@ integrationTest("keeps a product searchable by name and exact barcode when inact
   expect(await (await request("?q=" + barcode)).json()).toMatchObject({ products: [{ id, active: true }] });
 });
 
-integrationTest("rolls back registration and updates when a barcode belongs to another product", async () => {
+test("rolls back registration and updates when a barcode belongs to another product", async () => {
   const suffix = crypto.randomUUID();
   const barcode = "000" + suffix;
   const owner = await request("", "POST", { ...sample, name: "Owner " + suffix, barcodes: [barcode] });
@@ -174,7 +172,7 @@ integrationTest("rolls back registration and updates when a barcode belongs to a
   expect(await (await request("?q=" + otherBarcode)).json()).toMatchObject({ products: [{ id, name }] });
 });
 
-integrationTest("finds visible fridge drinks by exact barcode without exposing catalogue data", async () => {
+test("finds visible fridge drinks by exact barcode without exposing catalogue data", async () => {
   const barcode = "000" + crypto.randomUUID();
   const created = await request("", "POST", { ...sample, name: "Test scanner " + barcode, barcodes: [barcode] });
   expect(created.status).toBe(201);
@@ -193,7 +191,7 @@ integrationTest("finds visible fridge drinks by exact barcode without exposing c
   expect(await (await request(path + barcode)).json()).toEqual([]);
 });
 
-integrationTest("validates product kind, shelf and barcode type", async () => {
+test("validates product kind, shelf and barcode type", async () => {
   const name = "Test liquor " + crypto.randomUUID();
   const liquor = { ...sample, name, kind: "liquor", container: null, volumeMl: 700, alcoholByVolume: 40, barcodes: [] };
   const invalidShelf = await request("", "POST", liquor);
@@ -231,8 +229,8 @@ integrationTest("validates product kind, shelf and barcode type", async () => {
   expect((await request("/invalid/prices")).status).toBe(404);
 });
 
-integrationTest("protects the Alcohol-free shelf and updates drink measurements", async () => {
-  await expect(client!`insert into klokkylen.products (name, kind, shelf, container)
+test("protects the Alcohol-free shelf and updates drink measurements", async () => {
+  await expect(client`insert into klokkylen.products (name, kind, shelf, container)
     values ('Legacy unknown ABV', 'unit', 'alcohol-free', 'can')`).rejects.toMatchObject({
     constraint_name: "products_alcohol_free_abv_limit",
   });
@@ -262,7 +260,7 @@ integrationTest("protects the Alcohol-free shelf and updates drink measurements"
   });
 });
 
-integrationTest("projects active shelf drinks and current prices for the fridge", async () => {
+test("projects active shelf drinks and current prices for the fridge", async () => {
   const suffix = crypto.randomUUID();
   const name = "Fridge cider " + suffix;
   const cider = await request("", "POST", { ...sample, name, volumeMl: 330, barcodes: [suffix], tags: ["Torr"] });
@@ -308,7 +306,7 @@ integrationTest("projects active shelf drinks and current prices for the fridge"
   expect(updated.some((drink: { id: string }) => drink.id === id)).toBe(false);
 });
 
-integrationTest("sets, replaces and clears the image URL shown in the catalogue and fridge", async () => {
+test("sets, replaces and clears the image URL shown in the catalogue and fridge", async () => {
   const name = "Linked image " + crypto.randomUUID();
   const product = { ...sample, name, barcodes: [] };
   const imageUrl =
@@ -346,7 +344,7 @@ integrationTest("sets, replaces and clears the image URL shown in the catalogue 
   await expectImage(null);
 });
 
-integrationTest("applies the latest saved price by Oslo date, and a voided price no longer applies", async () => {
+test("applies the latest saved price by Oslo date, and a voided price no longer applies", async () => {
   const name = "Price history " + crypto.randomUUID();
   const product = await request("", "POST", { ...sample, name, barcodes: [] });
   expect(product.status).toBe(201);
@@ -403,7 +401,7 @@ integrationTest("applies the latest saved price by Oslo date, and a voided price
   ]);
 });
 
-integrationTest("gives liquor a shot size that defaults to 40 ml and is editable", async () => {
+test("gives liquor a shot size that defaults to 40 ml and is editable", async () => {
   const name = "Shot size " + crypto.randomUUID();
   const liquor = {
     ...sample,
@@ -429,7 +427,7 @@ integrationTest("gives liquor a shot size that defaults to 40 ml and is editable
   expect(await (await request("?q=" + encodeURIComponent("Unit " + name))).json()).toMatchObject({ products: [{ pourMl: null }] });
 });
 
-integrationTest("saves optional catalogue descriptions and product links and preserves omitted fields", async () => {
+test("saves optional catalogue descriptions and product links and preserves omitted fields", async () => {
   const name = "Product details " + crypto.randomUUID();
   const product = { ...sample, name, barcodes: [] };
   const description = "En frisk äppeldryck. Serveras kall.";
@@ -453,7 +451,7 @@ integrationTest("saves optional catalogue descriptions and product links and pre
   expect(await (await request(search)).json()).toMatchObject({ products: [{ id, description: null, productUrl: null }] });
 });
 
-integrationTest("concurrent registration retries reuse the product and its initial price until the key expires", async () => {
+test("concurrent registration retries reuse the product and its initial price until the key expires", async () => {
   const name = "Retried registration " + crypto.randomUUID();
   const body = { ...sample, name, barcodes: [] };
   const key = crypto.randomUUID();
@@ -467,7 +465,7 @@ integrationTest("concurrent registration retries reuse the product and its initi
   expect(await prices.json()).toMatchObject([{ amountMinor: sample.initialPrice.amountMinor }]);
 
   // Move this fixture beyond the retry window without waiting for the server clock.
-  await client!`update klokkylen.inventory_operations set expires_at = clock_timestamp() - interval '1 second' where key = ${key}`;
+  await client`update klokkylen.inventory_operations set expires_at = clock_timestamp() - interval '1 second' where key = ${key}`;
   const afterExpiry = await send();
   expect(afterExpiry.status).toBe(409);
   expect(await afterExpiry.json()).toMatchObject({ code: "DUPLICATE_PRODUCT_NAME" });
@@ -476,7 +474,7 @@ integrationTest("concurrent registration retries reuse the product and its initi
   expect((await confirmed.json()).id).not.toBe(saved.id);
 });
 
-integrationTest("catalogue and fridge read the applicable Oslo price using PostgreSQL time", async () => {
+test("catalogue and fridge read the applicable Oslo price using PostgreSQL time", async () => {
   const name = "Clock-safe price " + crypto.randomUUID();
   const { today } = await (await request()).json();
   const response = await request("", "POST", { ...sample, name, barcodes: [], initialPrice: { effectiveDate: today, amountMinor: 2300 } });
@@ -494,7 +492,7 @@ integrationTest("catalogue and fridge read the applicable Oslo price using Postg
   }
 });
 
-integrationTest("requires a purchase price, a bottle volume for liquor, and a par level no lower than the min level", async () => {
+test("requires a purchase price, a bottle volume for liquor, and a par level no lower than the min level", async () => {
   const name = "Validated drink " + crypto.randomUUID();
   const { purchasePriceMinor: _, ...withoutPrice } = sample;
   expect((await request("", "POST", { ...withoutPrice, name, barcodes: [] })).status).toBe(400);
@@ -509,14 +507,14 @@ integrationTest("requires a purchase price, a bottle volume for liquor, and a pa
   expect((await request(`/${id}`, "PUT", { ...edit, name, barcodes: [] })).status).toBe(200);
 });
 
-integrationTest("records the saved field values and keeps older catalogue changes readable", async () => {
+test("records the saved field values and keeps older catalogue changes readable", async () => {
   const suffix = crypto.randomUUID();
   const product = { ...sample, name: "Audit drink " + suffix, barcodes: [suffix], minLevel: 2, parLevel: 6, tags: ["Torr"] };
   const created = await request("", "POST", product);
   expect(created.status).toBe(201);
   const { id } = await created.json();
 
-  await client!`
+  await client`
     insert into klokkylen.catalogue_changes (product_id, action, actor_name)
     values (${id}, 'edit', 'Tidigare administratör')
   `;
