@@ -14,7 +14,7 @@
     "sessions:prune": "bun src/auth/prune-sessions.ts"
   },
   "dependencies": {
-    "@chalmers-choir/maintenance": "0.1.0",
+    "@chalmers-choir/maintenance": "0.2.0",
     "@klokkylen/contracts": "workspace:*",
     "drizzle-orm": "1.0.0-rc.6",
     "hono": "4.13.28",
