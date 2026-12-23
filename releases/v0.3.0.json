@@ -1,0 +1,33 @@
+{
+  "version": "0.3.0",
+  "date": "2026-12-23",
+  "locales": {
+    "sv": {
+      "summary": "Administratörer kan nu lägga till kvittobilder på sparade inköp.",
+      "changes": [
+        {
+          "title": "Flera bilder för ett långt kvitto",
+          "description": "Öppna ett sparat inköp och ladda upp en eller flera bilder under Kvittobilder. Du kan ändra ordningen, byta ut bilder och ta bort dem."
+        }
+      ]
+    },
+    "en": {
+      "summary": "Admins can now attach receipt photos to saved purchases.",
+      "changes": [
+        {
+          "title": "Multiple photos for long receipts",
+          "description": "Open a saved purchase and upload one or more photos under Kvittobilder. You can reorder, replace or remove them later."
+        }
+      ]
+    },
+    "de": {
+      "summary": "Admins können jetzt Fotos von Kassenbons an gespeicherte Einkäufe anhängen.",
+      "changes": [
+        {
+          "title": "Mehrere Fotos für lange Kassenbons",
+          "description": "Öffne einen gespeicherten Einkauf und lade unter „Kvittobilder“ ein oder mehrere Fotos hoch. Du kannst die Reihenfolge später ändern und einzelne Fotos ersetzen oder entfernen."
+        }
+      ]
+    }
+  }
+}
