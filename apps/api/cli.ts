@@ -1,9 +1,8 @@
 import { type Command, maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
-import { readEnv } from "./src/env";
 import { readPort } from "./src/runtime";
 
-const env = readEnv(process.env);
+const { env } = process;
 
 async function health() {
   const response = await fetch(`http://127.0.0.1:${readPort(env)}/api/health`, {
