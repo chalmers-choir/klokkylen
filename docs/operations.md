@@ -19,18 +19,18 @@ On SIGTERM the API finishes open requests and closes the database before exiting
 
 The API checks its settings at startup and stops if one is set but invalid. The startup log lists which features are on and what is missing.
 
-| Setting                                                                     | Purpose                                                                                 |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                              | Required. Klokkylen's own PostgreSQL database.                                          |
-| `ENVIRONMENT`                                                               | `development`, `test`, `preview`, `staging` or `production`, reported by `/api/health`. |
-| `KLOKKYLEN_ORIGIN`                                                          | The public address, such as `https://klokkylen.chalmerssangkor.se`.                     |
-| `KLOKKYLEN_HUB_*`, `KLOKKYLEN_COOKIE_SECRET`                                | [Hub sign-in](#hub-sign-in).                                                            |
-| `S3_*`                                                                      | [Receipt images](#receipt-images). Without them receipts are off and the rest works.    |
-| `KLOKKYLEN_DB_POOL_MAX`                                                     | Connections per API process, 2 by default.                                              |
-| `KLOKKYLEN_DB_CONNECT_TIMEOUT_SECONDS`, `KLOKKYLEN_DB_IDLE_TIMEOUT_SECONDS` | 5 and 20 by default.                                                                    |
-| `KLOKKYLEN_DB_STATEMENT_TIMEOUT_MS`                                         | Optional limit for each statement.                                                      |
-| `API_HOST`, `API_PORT`                                                      | Set by the image.                                                                       |
-| `TRUSTED_PROXIES` (web)                                                     | The HTTPS proxy's network, so rate limits see the visitor's address.                    |
+| Setting                                                                     | Purpose                                                                                                                                |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                              | Required. Klokkylen's own PostgreSQL database.                                                                                         |
+| `ENVIRONMENT`                                                               | `development`, `test`, `preview`, `staging` or `production`, reported by `/api/health`. Betas are announced outside `production` only. |
+| `KLOKKYLEN_ORIGIN`                                                          | The public address, such as `https://klokkylen.chalmerssangkor.se`.                                                                    |
+| `KLOKKYLEN_HUB_*`, `KLOKKYLEN_COOKIE_SECRET`                                | [Hub sign-in](#hub-sign-in).                                                                                                           |
+| `S3_*`                                                                      | [Receipt images](#receipt-images). Without them receipts are off and the rest works.                                                   |
+| `KLOKKYLEN_DB_POOL_MAX`                                                     | Connections per API process, 2 by default.                                                                                             |
+| `KLOKKYLEN_DB_CONNECT_TIMEOUT_SECONDS`, `KLOKKYLEN_DB_IDLE_TIMEOUT_SECONDS` | 5 and 20 by default.                                                                                                                   |
+| `KLOKKYLEN_DB_STATEMENT_TIMEOUT_MS`                                         | Optional limit for each statement.                                                                                                     |
+| `API_HOST`, `API_PORT`                                                      | Set by the image.                                                                                                                      |
+| `TRUSTED_PROXIES` (web)                                                     | The HTTPS proxy's network, so rate limits see the visitor's address.                                                                   |
 
 The image sets `APP_VERSION`; a value from Compose is ignored.
 

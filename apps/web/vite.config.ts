@@ -5,7 +5,6 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { routerConfig } from "./router.config";
-import { releaseHistory } from "./src/changelog/releases";
 
 const version = readFileSync(new URL("../../VERSION", import.meta.url), "utf8").trim();
 const directory = new URL("../../releases/", import.meta.url);
@@ -15,7 +14,7 @@ const files = readdirSync(directory)
 
 export default defineConfig({
   define: {
-    KLOKKYLEN_RELEASES: JSON.stringify(releaseHistory(version, files)),
+    KLOKKYLEN_RELEASES: JSON.stringify(files),
     KLOKKYLEN_VERSION: JSON.stringify(version),
   },
   plugins: [tanstackRouter(routerConfig), react(), tailwindcss()],
