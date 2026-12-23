@@ -4,9 +4,9 @@
 | -------------------------- | ------------------------------------------------------------ | -------------------------- |
 | `bun run test:unit`        | Every `*.test.ts` except integration suites                  | Nothing                    |
 | `bun run test:integration` | Every `*.integration.test.ts`: the API against PostgreSQL    | The development PostgreSQL |
-| `bun run test:e2e`         | `apps/web/browser-tests/*.e2e.ts`: the built app in Chromium | A disposable database      |
+| `bun run test:e2e`         | `apps/web/browser-tests/*.e2e.ts`: the built app in Chromium | The development PostgreSQL |
 
-Tests sit beside the code they cover. CI runs all three on every pull request. It also runs `bun audit`, which fails when a dependency has a known advisory.
+Tests sit beside the code they cover. The [shared CI](https://github.com/chalmers-choir/.github/blob/main/docs/continuous-integration.md) runs all three on every pull request, and `bun audit`, which fails when a dependency has a known advisory.
 
 ## Integration tests
 
@@ -20,17 +20,9 @@ New suites connect with `testDatabase()` from `apps/api/src/db/test-database.ts`
 
 ## Browser tests
 
-The tests create inventory records, so use a PostgreSQL you can throw away, on this computer, with both user and database named `klokkylen` (local sign-in requires that).
+Install the browser once with `bun run playwright install --only-shell chromium`. `bun run test:e2e` then builds the web app and runs the tests in a database of its own, on the same server as the integration tests. Arguments go to Playwright, such as `bun run test:e2e receipts`.
 
-```sh
-export BROWSER_DATABASE_URL=postgres://klokkylen:<password>@127.0.0.1:<port>/klokkylen
-bun run playwright install --only-shell chromium
-DATABASE_URL="$BROWSER_DATABASE_URL" bun run --cwd apps/api db:migrate
-bun run --cwd apps/web build
-bun run test:e2e
-```
-
-Playwright starts the API on port 3411 and the built web app on 4173. After a failure, open the trace with `bun run playwright show-trace test-results/*/trace.zip`. CI keeps it for seven days as `browser-traces`.
+Playwright starts the API on port 3411 and the built web app on 4173. After a failure, open the trace with `bun run playwright show-trace test-results/*/trace.zip`. CI keeps it for seven days as `browser-test-results`.
 
 ## What inventory changes must keep true
 
