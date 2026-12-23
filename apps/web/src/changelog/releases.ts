@@ -1,4 +1,4 @@
-import { getReleaseHistory, isPrerelease, validate } from "@chalmers-choir/release-notes";
+import { getReleaseHistory, type Options, validate } from "@chalmers-choir/release-notes";
 
 export type Release = {
   version: string;
@@ -8,6 +8,7 @@ export type Release = {
   admins: [string, string][];
 };
 
+// Written before the shared format, with separate notes for administrators.
 const legacy: Release[] = [
   {
     version: "0.1.0",
@@ -39,16 +40,18 @@ const legacy: Release[] = [
   { version: "0.0.1", date: "10 december 2026", summary: "Första betaversionen av Klokkylen.", members: [], admins: [] },
 ];
 
-// Only the running beta is visible alongside stable releases.
-export function releaseHistory(version: string, files: unknown[]): Release[] {
+export type Running = Pick<Options, "version" | "environment">;
+
+/** What to announce for the running version, and every release up to it. Betas never show in production. */
+export function selectReleases(files: unknown[], running: Running) {
+  const history = releaseHistory(files, running);
+  return { current: history.find((release) => release.version === running.version), history };
+}
+
+function releaseHistory(files: unknown[], running: Running): Release[] {
   const history = getReleaseHistory(
     files.map((file) => validate(file, ["sv"])),
-    {
-      version,
-      environment: isPrerelease(version) ? "staging" : "production",
-      locale: "sv",
-      defaultLocale: "sv",
-    },
+    { ...running, locale: "sv", defaultLocale: "sv" },
   );
   return [
     ...history.map(({ version, date, summary, changes }): Release => ({

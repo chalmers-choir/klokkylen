@@ -57,3 +57,11 @@ bun run test:integration
 ```
 
 Also run `bun run check:generated` after an API or schema change, on a clean working tree. See [testing](testing.md) for running single suites and the browser tests. Maintainers can put a pull request on the shared dev server by commenting `/deploy`; see [shared dev](https://github.com/chalmers-choir/csk-infra/blob/main/docs/dev.md).
+
+## Releases
+
+Ordinary pull requests need no release edits. To release, follow [CSK's release guide](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md): change `VERSION`, and add the announcement in the same pull request. The Release check validates both and previews them.
+
+Write the announcement for members in `releases/v<version>.json` in Swedish, English and German ([format](https://github.com/chalmers-choir/csk-shared/tree/main/packages/release-notes)). The app shows the Swedish text. If members won't notice the release, a reviewer can exempt it with the label `skip-whats-new`.
+
+The start page announces only the running version, and `/changelog` keeps the history. Betas show outside production only, where `ENVIRONMENT` says so, so repeat their news in the stable announcement.

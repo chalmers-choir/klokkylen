@@ -9,4 +9,4 @@ Only for agents:
 - [Issue tracker](docs/agents/issue-tracker.md): how to fetch and publish tickets.
 - [Triage labels](docs/agents/triage-labels.md): what the labels mean.
 
-Ordinary pull requests need no release edits. To declare a release, follow [CSK's release guide](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md). Release notes are in Swedish, English and German.
+Ordinary pull requests need no release edits. To declare a release or write its notes, follow [releases](docs/development.md#releases).

@@ -18,17 +18,17 @@ Open <http://127.0.0.1:5173> and sign in as **Lokal admin** or **Lokal medlem**.
 
 ## Where to go next
 
-| I want to…                            | Read                                                                                         |
-| ------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Develop Klokkylen on my computer      | [Development](docs/development.md)                                                           |
-| Find my way around the code           | [Architecture](docs/architecture.md)                                                         |
-| Understand stock, costs and the terms | [Domain](docs/domain/README.md)                                                              |
-| Run or write tests                    | [Testing](docs/testing.md)                                                                   |
-| Configure, deploy or troubleshoot     | [Operations](docs/operations.md)                                                             |
-| Know why something was decided        | [Decision records](docs/adr)                                                                 |
-| Release a version                     | [CSK's release guide](https://github.com/chalmers-choir/.github/blob/main/docs/releasing.md) |
-| Find or report work                   | [Issues](https://github.com/chalmers-choir/klokkylen/issues)                                 |
-| See what changed in a version         | [Releases](https://github.com/chalmers-choir/klokkylen/releases)                             |
+| I want to…                            | Read                                                             |
+| ------------------------------------- | ---------------------------------------------------------------- |
+| Develop Klokkylen on my computer      | [Development](docs/development.md)                               |
+| Find my way around the code           | [Architecture](docs/architecture.md)                             |
+| Understand stock, costs and the terms | [Domain](docs/domain/README.md)                                  |
+| Run or write tests                    | [Testing](docs/testing.md)                                       |
+| Configure, deploy or troubleshoot     | [Operations](docs/operations.md)                                 |
+| Know why something was decided        | [Decision records](docs/adr)                                     |
+| Release a version                     | [Releases](docs/development.md#releases)                         |
+| Find or report work                   | [Issues](https://github.com/chalmers-choir/klokkylen/issues)     |
+| See what changed in a version         | [Releases](https://github.com/chalmers-choir/klokkylen/releases) |
 
 ## Shared across CSK
 

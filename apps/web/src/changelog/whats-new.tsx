@@ -3,7 +3,7 @@ import { Newspaper, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "~/shared/ui/button";
 import { AppDialog } from "~/shared/ui/dialog";
-import { latest, history } from "./catalog";
+import { useReleases } from "./catalog";
 import type { Release } from "./releases";
 
 function HistoryLink() {
@@ -15,6 +15,7 @@ function HistoryLink() {
 }
 
 export function Changelog({ admin }: { admin: boolean }) {
+  const { history } = useReleases();
   return (
     <section className="mx-auto max-w-2xl">
       <Link to="/" className="text-sm underline underline-offset-4">
@@ -59,13 +60,14 @@ export function ReleaseNotes({ release, admin }: { release: Release; admin: bool
 }
 
 export function WhatsNew({ accountId, admin }: { accountId: string; admin: boolean }) {
-  if (!latest)
+  const { current } = useReleases();
+  if (!current)
     return (
       <div className="mb-4 text-right">
         <HistoryLink />
       </div>
     );
-  return <Announcement release={latest} storageKey={`klokkylen:news:${accountId}:${admin ? "admin" : "member"}:${latest.version}`} />;
+  return <Announcement release={current} storageKey={`klokkylen:news:${accountId}:${admin ? "admin" : "member"}:${current.version}`} />;
 }
 
 function Announcement({ release, storageKey }: { release: Release; storageKey: string }) {
