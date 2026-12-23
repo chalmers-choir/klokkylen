@@ -5,10 +5,17 @@ import type { Hono } from "hono";
 import type { ViewerEnv } from "../auth/viewer";
 import { purchaseReceipts, receiptImages as images } from "../db/schema";
 import { readInput, readJson, recordId, RequestError } from "../http-input";
+import { log } from "../log";
 import { operation as describe } from "../openapi";
 import { stagingKey, storeVerified, verifyUpload, type Storage } from "./receipt-storage";
 
 const receiptPath = "/:id/images";
+const receiptEvents = {
+  finish: "receipt.saved",
+  remove: "receipt.removed",
+  up: "receipt.moved",
+  down: "receipt.moved",
+} as const;
 
 function missing(): never {
   throw new RequestError("Kvittobilden eller inköpet finns inte.", 404);
@@ -131,6 +138,7 @@ export function mountReceiptRoutes(routes: Hono<ViewerEnv>, db: PostgresJsDataba
           await setPosition(neighbor.id, row.position);
         }
       });
+      log.info(receiptEvents[action], { imageId: id, purchaseId, actorId: accountId });
       return c.json({ ok: true });
     },
   );

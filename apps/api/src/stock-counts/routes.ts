@@ -16,6 +16,7 @@ import { routeErrors } from "../http-errors";
 import { readJson, readQuery, readListPage, recordId, pageQuerySchema } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import { bottlesAt } from "../ledger";
+import { log } from "../log";
 import { operation as describe } from "../openapi";
 import { readStockCountBody } from "./input";
 import { expectedStock, listStockCounts, stockCountDetails } from "./queries";
@@ -122,6 +123,7 @@ export function stockCountRoutes(db: PostgresJsDatabase | undefined) {
       const saved = await withInventoryOperation(db, operation, async (tx) =>
         stockCountDetails(tx, await saveStockCount(tx, input, accountId)),
       );
+      log.info("stock_count.saved", { recordId: saved.id, actorId: accountId });
       return c.json({ ...saved, bottles: saved.bottles ?? [] }, 201);
     },
   );

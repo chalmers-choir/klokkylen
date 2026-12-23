@@ -10,7 +10,6 @@ import { createFeatureChecks } from "./feature-checks";
 import { log } from "./log";
 import { readPort, readRelease } from "./runtime";
 import { cleanReceipts, receiptStatus, receiptStorage } from "./stock-purchases/receipt-storage";
-import { reportError } from "./telemetry";
 
 // Docker kills a container 10 seconds after asking it to stop.
 const shutdownLimitMs = 8000;
@@ -38,7 +37,9 @@ let sweeping: Promise<void> | undefined;
 if (storage) {
   const db = drizzle({ client });
   const sweep = () => {
-    sweeping = withLogContext({ requestId: crypto.randomUUID() }, () => cleanReceipts(db, storage).catch(reportError)).then(() => {
+    sweeping = withLogContext({ requestId: crypto.randomUUID() }, () =>
+      cleanReceipts(db, storage).catch((error: unknown) => log.error("job.failed", { job: "receipt_cleanup", err: error })),
+    ).then(() => {
       if (!stopping) nextSweep = setTimeout(sweep, 60000);
     });
   };
@@ -60,20 +61,24 @@ const stopChecks =
     : undefined;
 
 /** Finishes requests and work in progress, then closes the database. */
-async function shutdown() {
+async function shutdown(signal: string) {
   if (stopping) return;
   stopping = true;
-  setTimeout(() => process.exit(1), shutdownLimitMs).unref();
+  log.info("app.stopping", { signal });
+  setTimeout(() => {
+    log.error("app.stop_forced", { afterMs: shutdownLimitMs });
+    process.exit(1);
+  }, shutdownLimitMs).unref();
   clearTimeout(nextSweep);
   stopChecks?.();
   await Promise.all([server.stop(), sweeping]);
   await client!.end();
   process.exit(0);
 }
-process.on("SIGTERM", shutdown);
-process.on("SIGINT", shutdown);
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
 
-log.info("api-started", {
+log.info("app.started", {
   url: server.url.href,
   features: ["✓ Database", hubStatus(env), receiptStatus(env)],
 });

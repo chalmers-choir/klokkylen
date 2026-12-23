@@ -14,21 +14,22 @@ afterEach(() => {
 
 test("logs request, database, and Hub outcomes without request data", async () => {
   const secret = "sensitive-example";
+  const failure = new Error("Hub does not answer");
   const hub: HubSignIn = {
     issuer: "https://hub.test",
     secure: true,
     cookieSecret: secret,
     begin: async () => {
-      throw new Error(secret);
+      throw failure;
     },
     finish: async () => {
-      throw new Error(secret);
+      throw failure;
     },
     fetchUserInfo: async () => ({}),
   };
   const app = createApp(undefined, {
     resolveViewer: async () => {
-      throw new Error(secret);
+      throw failure;
     },
     authRoutes: authRoutes({ hub, sessions: {} as Sessions, localSignIn: false }),
   });
@@ -41,9 +42,9 @@ test("logs request, database, and Hub outcomes without request data", async () =
   const ids = [health, signIn, failed].map((response) => response.headers.get("X-Request-ID"));
   expect(ids.every(Boolean)).toBe(true);
   expect(new Set(ids).size).toBe(3);
-  expect(error).toHaveBeenCalledWith("database-unconfigured");
-  expect(error).toHaveBeenCalledWith("hub-start-failed");
-  expect(error).toHaveBeenCalledWith("unexpected-error", { errorName: "Error" });
+  expect(error).toHaveBeenCalledWith("health.failed", { reason: "database_not_configured" });
+  expect(error).toHaveBeenCalledWith("auth.sign_in_failed", { method: "hub", reason: "start_failed", err: failure });
+  expect(error).toHaveBeenCalledWith("request.failed", { err: failure });
   expect(info).toHaveBeenCalledWith("request.completed", expect.objectContaining({ status: 503, route: "/api/health" }));
   expect(info).toHaveBeenCalledWith("request.completed", expect.objectContaining({ status: 303, route: "/api/auth/sign-in" }));
   expect(info).toHaveBeenCalledWith(

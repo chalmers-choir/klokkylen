@@ -2,6 +2,7 @@ import { inventoryViewLabels, type InventoryFigures, type InventoryView } from "
 import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type postgres from "postgres";
+import { log } from "./log";
 
 type Cell = string | number | null;
 const dialect = new PgDialect();
@@ -65,6 +66,8 @@ export async function csvDownload<Row extends postgres.Row>(
         controller.enqueue(encoder.encode(batch.value.map((row: Row) => line(cells(row))).join("")));
         batch = await cursor.next();
       } catch (error) {
+        // The answer has already begun, so the member gets a file that is cut off.
+        log.error("export.failed", { file: filename, err: error });
         await cursor.return?.();
         controller.error(error);
       }
