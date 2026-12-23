@@ -352,7 +352,8 @@ async function seedDemo(db: PostgresJsDatabase, firstDay: number) {
   );
 }
 
-const databaseUrl = process.env.DEMO_DATABASE_URL;
+const { DATABASE_URL, DEMO_DATABASE_URL, ENVIRONMENT } = process.env;
+const databaseUrl = DEMO_DATABASE_URL || (ENVIRONMENT === "development" ? DATABASE_URL : undefined);
 if (!databaseUrl) throw new Error("Set DEMO_DATABASE_URL to an empty, migrated PostgreSQL database.");
 
 const today = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Europe/Oslo" }).format(new Date());
