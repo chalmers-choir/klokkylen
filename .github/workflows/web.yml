@@ -26,6 +26,7 @@ jobs:
       - run: bun run format:check
       - run: git diff --exit-code -- apps/web/src/routeTree.gen.ts
       - run: bun run test:unit
+      - run: bun audit
 
   # The database suites. test:integration creates, migrates and drops its own database on this server.
   api:

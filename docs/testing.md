@@ -6,7 +6,7 @@
 | `bun run test:integration` | Every `*.integration.test.ts`: the API against PostgreSQL    | The development PostgreSQL |
 | `bun run test:e2e`         | `apps/web/browser-tests/*.e2e.ts`: the built app in Chromium | A disposable database      |
 
-Tests sit beside the code they cover. CI runs all three on every pull request.
+Tests sit beside the code they cover. CI runs all three on every pull request. It also runs `bun audit`, which fails when a dependency has a known advisory.
 
 ## Integration tests
 
