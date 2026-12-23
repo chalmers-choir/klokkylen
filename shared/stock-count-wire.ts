@@ -2,7 +2,6 @@ import * as v from "valibot";
 import {
   costSchema,
   inputIdSchema,
-  matches,
   optionalTextSchema,
   optionalTimeSchema,
   parseInput,
@@ -124,8 +123,6 @@ export const expectedStockSchema = v.object({
   expectedStock: v.nullable(signedQuantitySchema),
   averageCostKnown: v.optional(v.boolean()),
 });
-export const isStockCount = matches(stockCountSchema);
-export const isStockCountList = matches(stockCountListSchema);
-export const isCountableBottleList = matches(v.array(countableBottleSchema));
-export const isExpectedBottleList = matches(v.array(expectedBottleSchema));
-export const isExpectedStockList = matches(v.array(expectedStockSchema));
+export const countableBottleListSchema = v.array(countableBottleSchema);
+export const expectedBottleListSchema = v.array(expectedBottleSchema);
+export const expectedStockListSchema = v.array(expectedStockSchema);

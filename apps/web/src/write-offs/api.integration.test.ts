@@ -1,7 +1,6 @@
 import { afterAll, expect, spyOn, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
-import { jsonRequest } from "~/api/request";
-import { saveCatalogueProduct } from "~/catalogue/api";
+import { registerProduct } from "~/catalogue/api";
 import { signedInAsAdmin } from "../../../api/src/auth/test-access";
 import { createDatabaseTestApp } from "../../../api/src/auth/test-app";
 import { writeOffQuery, writeOffsQuery } from "./api";
@@ -13,24 +12,21 @@ afterAll(close);
 test("Svinn saved from the browser lists and reads back against the real API", async () => {
   const fetch = spyOn(globalThis, "fetch");
   fetch.mockImplementation(
-    Object.assign((input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(app.request(String(input), init)), {
+    Object.assign((input: RequestInfo | URL) => Promise.resolve(app.request(input as Request)), {
       preconnect: globalThis.fetch.preconnect,
     }),
   );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   try {
-    const { id } = await saveCatalogueProduct(
-      "",
-      jsonRequest("POST", {
-        name: "Web write-off " + crypto.randomUUID(),
-        kind: "unit",
-        container: "can",
-        shelf: "beer",
-        barcodes: [],
-        purchasePriceMinor: 1000,
-        initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
-      }),
-    );
+    const { id } = await registerProduct({
+      name: "Web write-off " + crypto.randomUUID(),
+      kind: "unit",
+      container: "can",
+      shelf: "beer",
+      barcodes: [],
+      purchasePriceMinor: 1000,
+      initialPrice: { amountMinor: 2500, effectiveDate: "2025-01-01" },
+    });
     const purchase = await app.request("/api/stock-purchases", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

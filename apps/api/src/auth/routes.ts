@@ -1,8 +1,9 @@
 import { parseInput } from "@klokkylen/contracts/http-values";
-import { signInRoleSchema } from "@klokkylen/contracts/public-wire";
+import { sessionSchema, signInMethodsSchema, signInRoleSchema } from "@klokkylen/contracts/public-wire";
 import { Hono, type Context } from "hono";
 import { deleteCookie, getSignedCookie, setCookie, setSignedCookie } from "hono/cookie";
 import * as v from "valibot";
+import { operation as describe } from "../openapi";
 import { signal } from "../telemetry";
 import type { HubSignIn } from "./hub";
 import type { Sessions } from "./sessions";
@@ -35,6 +36,8 @@ export type AuthRouteOptions = {
   localSignIn: boolean;
 };
 
+const signInQuerySchema = v.object({ returnTo: v.optional(v.string()) });
+
 export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
   const secure = hub?.secure ?? false;
   const transactionCookie = secure ? "__Host-klokkylen_hub" : "klokkylen_hub";
@@ -52,9 +55,11 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
     });
   }
 
-  routes.get("/methods", (c) => c.json({ hub: Boolean(hub && sessions), local: Boolean(localSignIn && sessions) }));
+  routes.get("/methods", describe({ id: "getSignInMethods", summary: "Available ways to sign in", response: signInMethodsSchema }), (c) =>
+    c.json({ hub: Boolean(hub && sessions), local: Boolean(localSignIn && sessions) }),
+  );
 
-  routes.get("/session", async (c) => {
+  routes.get("/session", describe({ id: "getSession", summary: "The signed-in member", response: sessionSchema }), async (c) => {
     const viewer = await sessions?.resolveViewer(c.req.raw.headers);
     if (!viewer) return c.json(signInRequired, 401);
     const access = await viewer.adminAccess();
@@ -67,7 +72,7 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
     });
   });
 
-  routes.post("/sign-out", async (c) => {
+  routes.post("/sign-out", describe({ id: "signOut", summary: "End the session", status: 204 }), async (c) => {
     if (sessions) {
       await sessions.end(c.req.raw.headers);
       deleteCookie(c, sessions.cookieName, cookie);
@@ -76,16 +81,25 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
   });
 
   if (localSignIn && sessions) {
-    routes.post("/dev/sign-in", async (c) => {
-      if (c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
-        return c.json({ error: "Ange rollen i ett JSON-objekt." }, 400);
-      }
-      const parsed = parseInput(signInRoleSchema, await c.req.json<unknown>().catch(() => undefined));
-      if ("error" in parsed) return c.json({ error: parsed.error }, 400);
-      const { role } = parsed.value;
-      startSession(c, await sessions.issueLocal(role));
-      return c.json({ role }, 200);
-    });
+    routes.post(
+      "/dev/sign-in",
+      describe({
+        id: "signInLocally",
+        summary: "Sign in as a local development member",
+        body: signInRoleSchema,
+        response: signInRoleSchema,
+      }),
+      async (c) => {
+        if (c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
+          return c.json({ error: "Ange rollen i ett JSON-objekt." }, 400);
+        }
+        const parsed = parseInput(signInRoleSchema, await c.req.json<unknown>().catch(() => undefined));
+        if ("error" in parsed) return c.json({ error: parsed.error }, 400);
+        const { role } = parsed.value;
+        startSession(c, await sessions.issueLocal(role));
+        return c.json({ role }, 200);
+      },
+    );
   }
 
   if (!hub || !sessions) {
@@ -93,59 +107,67 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
     return routes;
   }
 
-  routes.get("/sign-in", async (c) => {
-    const query = parseInput(v.object({ returnTo: v.optional(v.string()) }), c.req.query());
-    if ("error" in query) return c.json({ error: query.error }, 400);
-    const returnTo = localPath(query.value.returnTo);
-    try {
-      const { authorization, transaction } = await hub.begin();
-      const expires = Date.now() + transactionAgeSeconds * 1000;
-      await setSignedCookie(
-        c,
-        transactionCookie,
-        [transaction.verifier, transaction.state, transaction.nonce, expires, encodeURIComponent(returnTo)].join("."),
-        hub.cookieSecret,
-        { ...cookie, maxAge: transactionAgeSeconds },
+  routes.get(
+    "/sign-in",
+    describe({ id: "startHubSignIn", summary: "Redirect to CSK Hub", query: signInQuerySchema, status: 303 }),
+    async (c) => {
+      const query = parseInput(signInQuerySchema, c.req.query());
+      if ("error" in query) return c.json({ error: query.error }, 400);
+      const returnTo = localPath(query.value.returnTo);
+      try {
+        const { authorization, transaction } = await hub.begin();
+        const expires = Date.now() + transactionAgeSeconds * 1000;
+        await setSignedCookie(
+          c,
+          transactionCookie,
+          [transaction.verifier, transaction.state, transaction.nonce, expires, encodeURIComponent(returnTo)].join("."),
+          hub.cookieSecret,
+          { ...cookie, maxAge: transactionAgeSeconds },
+        );
+        return c.redirect(authorization.href, 303);
+      } catch {
+        signal("hub-start-failed");
+        return hubFailed(c, returnTo);
+      }
+    },
+  );
+
+  routes.get(
+    "/callback",
+    describe({ id: "finishHubSignIn", summary: "Return from CSK Hub and start a session", status: 303 }),
+    async (c) => {
+      const signed = await getSignedCookie(c, hub.cookieSecret, transactionCookie);
+      deleteCookie(c, transactionCookie, cookie);
+      // The PKCE values are base64url, so only the trailing return path can contain dots.
+      const [verifier, state, nonce, expires, ...returnPath] = signed ? signed.split(".") : [];
+      if (!verifier || !state || !nonce || !(Number(expires) > Date.now())) {
+        signal("hub-callback-failed");
+        return hubFailed(c);
+      }
+
+      const returnTo = localPath(decodeURIComponent(returnPath.join(".")));
+      const query = v.safeParse(
+        v.object({ state: v.string(), code: v.pipe(v.string(), v.nonEmpty()), error: v.optional(v.never()) }),
+        c.req.query(),
       );
-      return c.redirect(authorization.href, 303);
-    } catch {
-      signal("hub-start-failed");
-      return hubFailed(c, returnTo);
-    }
-  });
+      if (!query.success || query.output.state !== state) {
+        signal("hub-callback-failed");
+        return hubFailed(c, returnTo);
+      }
 
-  routes.get("/callback", async (c) => {
-    const signed = await getSignedCookie(c, hub.cookieSecret, transactionCookie);
-    deleteCookie(c, transactionCookie, cookie);
-    // The PKCE values are base64url, so only the trailing return path can contain dots.
-    const [verifier, state, nonce, expires, ...returnPath] = signed ? signed.split(".") : [];
-    if (!verifier || !state || !nonce || !(Number(expires) > Date.now())) {
-      signal("hub-callback-failed");
-      return hubFailed(c);
-    }
-
-    const returnTo = localPath(decodeURIComponent(returnPath.join(".")));
-    const query = v.safeParse(
-      v.object({ state: v.string(), code: v.pipe(v.string(), v.nonEmpty()), error: v.optional(v.never()) }),
-      c.req.query(),
-    );
-    if (!query.success || query.output.state !== state) {
-      signal("hub-callback-failed");
-      return hubFailed(c, returnTo);
-    }
-
-    try {
-      const member = await hub.finish(new URL(c.req.url).search, { verifier, state, nonce });
-      // Renewal replaces the session it renews.
-      await sessions.end(c.req.raw.headers);
-      startSession(c, await sessions.issue(member));
-      signal("hub-sign-in-completed");
-      return c.redirect(returnTo, 303);
-    } catch {
-      signal("hub-callback-failed");
-      return hubFailed(c, returnTo);
-    }
-  });
+      try {
+        const member = await hub.finish(new URL(c.req.url).search, { verifier, state, nonce });
+        // Renewal replaces the session it renews.
+        await sessions.end(c.req.raw.headers);
+        startSession(c, await sessions.issue(member));
+        signal("hub-sign-in-completed");
+        return c.redirect(returnTo, 303);
+      } catch {
+        signal("hub-callback-failed");
+        return hubFailed(c, returnTo);
+      }
+    },
+  );
 
   return routes;
 }

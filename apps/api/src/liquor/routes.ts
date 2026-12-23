@@ -1,10 +1,10 @@
+import { type BottleActionKind, type BottleActionResult, type LiquorErrorBody, type LiquorErrorCode } from "@klokkylen/contracts/liquor";
 import {
-  liquorPaths,
-  type BottleActionKind,
-  type BottleActionResult,
-  type LiquorErrorBody,
-  type LiquorErrorCode,
-} from "@klokkylen/contracts/liquor";
+  bottleActionBodySchema,
+  bottleActionResultSchema,
+  liquorProductDetailSchema,
+  liquorProductListSchema,
+} from "@klokkylen/contracts/liquor-wire";
 import { parseBottleActionBody, type BottleActionInput } from "@klokkylen/contracts/liquor-wire";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
@@ -14,6 +14,7 @@ import { ConflictError, RequestError, readJson, recordId } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
 import type { InventoryTransaction } from "../inventory/transaction";
 import { bottleRemainingAt, post, recordTimes } from "../ledger";
+import { operation as describe } from "../openapi";
 import { bottleProduct, isLiquorProduct, listLiquor, liquorBottle, productLiquorBottles } from "./queries";
 
 /** A bottle that can't take the action, such as Töm on a bottle that is already empty. */
@@ -74,33 +75,52 @@ export function liquorRoutes(db: PostgresJsDatabase | undefined) {
     }),
   );
 
-  routes.get("/", async (c) => c.json(await listLiquor(db)));
+  routes.get(
+    "/",
+    describe({ id: "listLiquorProducts", summary: "Liquor products with their remaining volume", response: liquorProductListSchema }),
+    async (c) => c.json(await listLiquor(db)),
+  );
 
-  routes.get(liquorPaths.detail, async (c) => {
-    const productId = recordId(c.req.param("productId"));
-    const detail = await db.transaction(
-      async (tx) => {
-        if (!(await isLiquorProduct(tx, productId))) throw new RequestError("Liquor product not found.", 404);
-        return { bottles: await productLiquorBottles(tx, productId) };
-      },
-      { isolationLevel: "repeatable read", accessMode: "read only" },
-    );
-    return c.json(detail);
-  });
+  routes.get(
+    "/:productId",
+    describe({ id: "getLiquorProduct", summary: "A liquor product's bottles", response: liquorProductDetailSchema }),
+    async (c) => {
+      const productId = recordId(c.req.param("productId"));
+      const detail = await db.transaction(
+        async (tx) => {
+          if (!(await isLiquorProduct(tx, productId))) throw new RequestError("Liquor product not found.", 404);
+          return { bottles: await productLiquorBottles(tx, productId) };
+        },
+        { isolationLevel: "repeatable read", accessMode: "read only" },
+      );
+      return c.json(detail);
+    },
+  );
 
   for (const [path, kind] of [
-    [liquorPaths.opening, "bottle-opening"],
-    [liquorPaths.emptying, "bottle-emptying"],
+    ["/bottles/:id/opening", "bottle-opening"],
+    ["/bottles/:id/emptying", "bottle-emptying"],
   ] as const) {
-    routes.post(path, async (c) => {
-      const bottleId = recordId(c.req.param("id"));
-      const parsed = parseBottleActionBody(await readJson(c));
-      if ("error" in parsed) throw new RequestError(parsed.error);
-      const { accountId } = c.get("viewer");
-      const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, kind, { bottleId, ...parsed.value });
-      const result = await withInventoryOperation(db, operation, (tx) => saveBottleAction(tx, kind, bottleId, parsed.value, accountId));
-      return c.json(result, 201);
-    });
+    routes.post(
+      path,
+      describe({
+        id: kind === "bottle-opening" ? "openBottle" : "emptyBottle",
+        summary: "Open or empty a bottle",
+        body: bottleActionBodySchema,
+        idempotent: true,
+        response: bottleActionResultSchema,
+        status: 201,
+      }),
+      async (c) => {
+        const bottleId = recordId(c.req.param("id"));
+        const parsed = parseBottleActionBody(await readJson(c));
+        if ("error" in parsed) throw new RequestError(parsed.error);
+        const { accountId } = c.get("viewer");
+        const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, kind, { bottleId, ...parsed.value });
+        const result = await withInventoryOperation(db, operation, (tx) => saveBottleAction(tx, kind, bottleId, parsed.value, accountId));
+        return c.json(result, 201);
+      },
+    );
   }
 
   return routes;

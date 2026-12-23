@@ -1,10 +1,12 @@
-import { stockPurchasePaths, type StockPurchaseErrorBody, type StockPurchaseErrorCode } from "@klokkylen/contracts/stock-purchases";
+import { stockPurchaseBodySchema, stockPurchaseListSchema, stockPurchaseSchema } from "@klokkylen/contracts/stock-purchase-wire";
+import { type StockPurchaseErrorBody, type StockPurchaseErrorCode } from "@klokkylen/contracts/stock-purchases";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
 import type { ViewerEnv } from "../auth/viewer";
 import { routeErrors } from "../http-errors";
-import { readJson, readListPage, recordId } from "../http-input";
+import { readJson, readListPage, recordId, pageQuerySchema } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
+import { operation as describe } from "../openapi";
 import { readStockPurchaseBody } from "./input";
 import { listStockPurchases, stockPurchaseDetails } from "./queries";
 import { mountReceiptRoutes } from "./receipt-routes";
@@ -29,9 +31,18 @@ export function stockPurchaseRoutes(db: PostgresJsDatabase | undefined, storage?
     }),
   );
 
-  routes.get("/", async (c) => c.json(await listStockPurchases(db, readListPage(c))));
+  routes.get(
+    "/",
+    describe({
+      id: "listStockPurchases",
+      summary: "Stock purchases, newest first",
+      query: pageQuerySchema,
+      response: stockPurchaseListSchema,
+    }),
+    async (c) => c.json(await listStockPurchases(db, readListPage(c))),
+  );
 
-  routes.get(stockPurchasePaths.detail, async (c) => {
+  routes.get("/:id", describe({ id: "getStockPurchase", summary: "One Stock purchase", response: stockPurchaseSchema }), async (c) => {
     const id = recordId(c.req.param("id"));
     return c.json(
       await db.transaction((tx) => stockPurchaseDetails(tx, id), {
@@ -41,15 +52,26 @@ export function stockPurchaseRoutes(db: PostgresJsDatabase | undefined, storage?
     );
   });
 
-  routes.post("/", async (c) => {
-    const input = readStockPurchaseBody(await readJson(c));
-    const { accountId } = c.get("viewer");
-    const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, "stock-purchase-record", input);
-    const saved = await withInventoryOperation(db, operation, async (tx) =>
-      stockPurchaseDetails(tx, await saveStockPurchase(tx, input, accountId)),
-    );
-    return c.json(saved, 201);
-  });
+  routes.post(
+    "/",
+    describe({
+      id: "saveStockPurchase",
+      summary: "Save a Stock purchase",
+      body: stockPurchaseBodySchema,
+      idempotent: true,
+      response: stockPurchaseSchema,
+      status: 201,
+    }),
+    async (c) => {
+      const input = readStockPurchaseBody(await readJson(c));
+      const { accountId } = c.get("viewer");
+      const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, "stock-purchase-record", input);
+      const saved = await withInventoryOperation(db, operation, async (tx) =>
+        stockPurchaseDetails(tx, await saveStockPurchase(tx, input, accountId)),
+      );
+      return c.json(saved, 201);
+    },
+  );
 
   mountReceiptRoutes(routes, db, storage);
   return routes;

@@ -47,7 +47,7 @@ export function recordId(value: string) {
   return result.output;
 }
 
-const pageQuerySchema = v.object({
+export const pageQuerySchema = v.object({
   limit: v.optional(
     v.pipe(
       v.string(),

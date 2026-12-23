@@ -16,5 +16,4 @@ export const priceEntrySchema = v.object({
   voidReason: v.nullable(v.string()),
 });
 export const priceEntryListSchema = v.array(priceEntrySchema);
-export const isPriceEntryList = matches(priceEntryListSchema);
 export const isPriceEntry = matches(priceEntrySchema);

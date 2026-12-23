@@ -88,7 +88,5 @@ export const recordDetailSchema = v.object({
   ),
 });
 
-export const isVoidedRecord = matches(voidedRecordSchema);
 export const isRecordList = matches(recordListSchema);
 export const isRecordDetail = matches(recordDetailSchema);
-export const isRecordActorList = matches(recordActorListSchema);

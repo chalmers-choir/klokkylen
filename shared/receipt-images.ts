@@ -1,8 +1,6 @@
 import * as v from "valibot";
 import { inputIdSchema } from "./http-values";
-import { stockPurchasePaths } from "./stock-purchases";
 
-export const receiptPath = `${stockPurchasePaths.detail}/images` as const;
 export const formats = ["image/jpeg", "image/png", "image/webp"] as const;
 export const maxReceiptBytes = 150_000;
 
@@ -15,5 +13,6 @@ export const imageActionSchema = v.object({
   id: inputIdSchema,
   action: v.picklist(["finish", "up", "down", "remove"]),
 });
+export const imageActionResultSchema = v.object({ ok: v.literal(true) });
 export const imagesSchema = v.array(v.object({ id: inputIdSchema, size: v.number(), contentType: v.picklist(formats) }));
 export const ticketSchema = v.object({ id: inputIdSchema, url: v.pipe(v.string(), v.url()) });

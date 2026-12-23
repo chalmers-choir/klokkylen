@@ -51,11 +51,6 @@ export type RecordAudit = {
   voidReason: string | null;
 };
 
-export const recordPaths = {
-  base: "/records",
-  void: "/:id/void",
-} as const;
-
 export type VoidRecordBody = InferInput<typeof voidRecordSchema>;
 
 export type VoidedRecord = InferOutput<typeof voidedRecordSchema>;

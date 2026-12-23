@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "bun --bun vite",
     "build": "bun --bun vite build",
+    "generate:client": "openapi-ts",
     "routes:generate": "bun generate-routes.ts",
     "typecheck": "bun run routes:generate && tsc --noEmit"
   },
@@ -30,6 +31,7 @@
     "valibot": "1.6.0"
   },
   "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-generator": "1.169.0",
     "@tanstack/router-plugin": "1.170.0",

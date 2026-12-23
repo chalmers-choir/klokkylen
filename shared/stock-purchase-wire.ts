@@ -2,7 +2,6 @@ import * as v from "valibot";
 import {
   eventTimeSchema,
   inputIdSchema,
-  matches,
   optionalTextSchema,
   parseInput,
   recordIdSchema,
@@ -83,6 +82,4 @@ export const stockPurchaseSchema = v.object({
   lines: v.array(v.object({ ...stockPurchaseLineSchema.entries, id: recordIdSchema })),
   movements: v.array(movementSchema),
 });
-export const isStockPurchaseSummary = matches(stockPurchaseSummarySchema);
-export const isStockPurchase = matches(stockPurchaseSchema);
-export const isStockPurchaseList = matches(v.array(stockPurchaseSummarySchema));
+export const stockPurchaseListSchema = v.array(stockPurchaseSummarySchema);

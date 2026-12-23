@@ -41,7 +41,8 @@ function navigation(path: string, session = admin) {
   fetch.mockImplementation(
     Object.assign(
       async (input: RequestInfo | URL) => {
-        const path = String(input);
+        const { pathname, search } = new URL((input as Request).url);
+        const path = pathname + search;
         requests.push(path);
         const figures = {
           purchaseValueMinor: 0,

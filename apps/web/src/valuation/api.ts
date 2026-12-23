@@ -1,10 +1,10 @@
-import { valuationSchema } from "@klokkylen/contracts/public-wire";
 import { queryOptions } from "@tanstack/react-query";
+import { getValuation } from "~/api/generated";
 import { pageQueryRefresh } from "~/api/page-query";
-import { checkedRequest } from "~/api/request";
+import { apiRequest } from "~/api/request";
 
 export const valuationQuery = queryOptions({
   ...pageQueryRefresh,
   queryKey: ["valuation"],
-  queryFn: ({ signal }) => checkedRequest(valuationSchema, "/valuation", "Det gick inte att läsa in lagervärdet.", { signal }),
+  queryFn: ({ signal }) => apiRequest((options) => getValuation(options), "Det gick inte att läsa in lagervärdet.", signal),
 });

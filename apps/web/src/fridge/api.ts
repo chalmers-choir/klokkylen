@@ -1,22 +1,26 @@
-import { fridgeListSchema } from "@klokkylen/contracts/catalogue-wire";
-import type { WireSchema } from "@klokkylen/contracts/http-values";
 import { queryOptions } from "@tanstack/react-query";
+import { listFridgeDrinks, reportDrinkEmpty, setDrinkHeart } from "~/api/generated";
 import { pageQueryRefresh } from "~/api/page-query";
-import { checkedRequest } from "~/api/request";
+import { apiRequest } from "~/api/request";
 
-export function fridgeRequest<S extends WireSchema>(schema: S, path: string, init?: RequestInit) {
-  return checkedRequest(schema, "/products/fridge" + path, "Det gick inte att nå kylen. Försök igen.", init);
-}
+const fallback = "Det gick inte att nå kylen. Försök igen.";
 
 export const fridgeQuery = queryOptions({
   queryKey: ["fridge"],
-  queryFn: ({ signal }) => fridgeRequest(fridgeListSchema, "", { signal }),
+  queryFn: ({ signal }) => apiRequest((options) => listFridgeDrinks(options), fallback, signal),
   ...pageQueryRefresh,
 });
 
 export async function findFridgeDrink(barcode: string, signal: AbortSignal) {
   if (barcode.length > 128 || /[\r\n\0]/.test(barcode)) return undefined;
-  const query = new URLSearchParams({ barcode });
-  const [drink] = await fridgeRequest(fridgeListSchema, `?${query}`, { signal });
+  const [drink] = await apiRequest((options) => listFridgeDrinks({ query: { barcode }, ...options }), fallback, signal);
   return drink;
+}
+
+export function saveHeart(id: string, hearted: boolean) {
+  return apiRequest((options) => setDrinkHeart({ path: { id }, body: { hearted }, ...options }), fallback);
+}
+
+export function saveEmptyReport(id: string) {
+  return apiRequest((options) => reportDrinkEmpty({ path: { id }, ...options }), fallback);
 }

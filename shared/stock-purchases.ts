@@ -9,11 +9,6 @@ import type {
   stockPurchaseSchema,
 } from "./stock-purchase-wire";
 
-export const stockPurchasePaths = {
-  base: "/stock-purchases",
-  detail: "/:id",
-} as const;
-
 /** Most liquor bottles an Inköp line can bring. */
 export const maxLiquorBottlesPerLine = 1000;
 

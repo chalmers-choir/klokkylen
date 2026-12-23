@@ -1,11 +1,13 @@
+import { representationBodySchema, wasteBodySchema, writeOffListSchema, writeOffSchema } from "@klokkylen/contracts/write-off-wire";
 import { parseWriteOffBody } from "@klokkylen/contracts/write-off-wire";
-import { writeOffPaths, type WriteOffErrorBody, type WriteOffErrorCode, type WriteOffKind } from "@klokkylen/contracts/write-offs";
+import { type WriteOffErrorBody, type WriteOffErrorCode, type WriteOffKind } from "@klokkylen/contracts/write-offs";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
 import type { ViewerEnv } from "../auth/viewer";
 import { routeErrors } from "../http-errors";
-import { RequestError, readJson, readListPage, recordId } from "../http-input";
+import { RequestError, readJson, readListPage, recordId, pageQuerySchema } from "../http-input";
 import { inventoryOperation, withInventoryOperation } from "../inventory/operations";
+import { operation as describe } from "../openapi";
 import { listWriteOffs, writeOffDetails } from "./queries";
 import { saveWriteOff } from "./save";
 
@@ -16,6 +18,7 @@ function failure(code: WriteOffErrorCode, error: string): WriteOffErrorBody {
 /** Routes of one write-off kind: list, detail and save. Voiding goes through the generic `/records/:id/void`. */
 export function writeOffRoutes(db: PostgresJsDatabase | undefined, kind: WriteOffKind) {
   const routes = new Hono<ViewerEnv>();
+  const name = kind === "waste" ? "Waste" : "Representation";
   routes.use("*", async (c, next) => {
     c.header("Cache-Control", "no-store");
     await next();
@@ -28,9 +31,13 @@ export function writeOffRoutes(db: PostgresJsDatabase | undefined, kind: WriteOf
     }),
   );
 
-  routes.get("/", async (c) => c.json(await listWriteOffs(db, kind, readListPage(c))));
+  routes.get(
+    "/",
+    describe({ id: `list${name}`, summary: "Write-offs of one kind, newest first", query: pageQuerySchema, response: writeOffListSchema }),
+    async (c) => c.json(await listWriteOffs(db, kind, readListPage(c))),
+  );
 
-  routes.get(writeOffPaths.detail, async (c) => {
+  routes.get("/:id", describe({ id: `get${name}`, summary: "One write-off", response: writeOffSchema }), async (c) => {
     const id = recordId(c.req.param("id"));
     return c.json(
       await db.transaction((tx) => writeOffDetails(tx, kind, id), {
@@ -40,17 +47,28 @@ export function writeOffRoutes(db: PostgresJsDatabase | undefined, kind: WriteOf
     );
   });
 
-  routes.post("/", async (c) => {
-    const parsed = parseWriteOffBody(kind, await readJson(c));
-    if ("error" in parsed) throw new RequestError(parsed.error, parsed.status);
-    const input = parsed.value;
-    const { accountId } = c.get("viewer");
-    const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, `${kind}-record`, input);
-    const saved = await withInventoryOperation(db, operation, async (tx) =>
-      writeOffDetails(tx, kind, await saveWriteOff(tx, kind, input, accountId)),
-    );
-    return c.json(saved, 201);
-  });
+  routes.post(
+    "/",
+    describe({
+      id: `save${name}`,
+      summary: "Save a write-off",
+      body: kind === "waste" ? wasteBodySchema : representationBodySchema,
+      idempotent: true,
+      response: writeOffSchema,
+      status: 201,
+    }),
+    async (c) => {
+      const parsed = parseWriteOffBody(kind, await readJson(c));
+      if ("error" in parsed) throw new RequestError(parsed.error, parsed.status);
+      const input = parsed.value;
+      const { accountId } = c.get("viewer");
+      const operation = inventoryOperation(c.req.header("Idempotency-Key"), accountId, `${kind}-record`, input);
+      const saved = await withInventoryOperation(db, operation, async (tx) =>
+        writeOffDetails(tx, kind, await saveWriteOff(tx, kind, input, accountId)),
+      );
+      return c.json(saved, 201);
+    },
+  );
 
   return routes;
 }

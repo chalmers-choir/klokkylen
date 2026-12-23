@@ -1,64 +1,61 @@
-import { isWriteOff, isWriteOffList } from "@klokkylen/contracts/write-off-wire";
-import { writeOffPaths, type SaveWriteOffBody, type WriteOffErrorCode, type WriteOffKind } from "@klokkylen/contracts/write-offs";
+import type { SaveWriteOffBody, WriteOffErrorCode, WriteOffKind } from "@klokkylen/contracts/write-offs";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
-import { listPagePath, listPaging, pageQueryRefresh } from "~/api/page-query";
-import { ApiError, apiRequest } from "~/api/request";
+import {
+  getRepresentation,
+  getWaste,
+  listRepresentation,
+  listWaste,
+  saveRepresentation,
+  saveWaste,
+  type SaveRepresentationData,
+  type SaveWasteData,
+} from "~/api/generated";
+import { listPage, listPaging, pageQueryRefresh } from "~/api/page-query";
+import { apiRequest } from "~/api/request";
 import { submitInventoryOperation } from "~/inventory/operation";
 
-const fallback = "Det gick inte att nå svinn och representation. Försök igen.";
-
-const messages: ReadonlyMap<string, string> = new Map<WriteOffErrorCode, string>([
-  ["OPERATION_KEY_CONFLICT", "Sparförsöket matchar en tidigare begäran. Kontrollera listan innan du försöker igen."],
-  ["INVALID_INPUT", "Kontrollera uppgifterna och försök igen."],
-  ["NOT_FOUND", "Händelsen eller drycken finns inte."],
-  ["FUTURE_EFFECTIVE_TIME", "Tiden kan vara högst fem minuter fram i tiden."],
-  ["REASON_REQUIRED", "Ange en anledning när tiden är mer än 7 dagar bakåt i tiden."],
-  ["RECORD_ALREADY_VOID", "Händelsen är redan makulerad."],
-]);
-
-async function writeOffRequest<T>(path: string, init?: RequestInit) {
-  try {
-    return await apiRequest<T>(path, fallback, init);
-  } catch (error) {
-    if (error instanceof TypeError) throw new Error(fallback, { cause: error });
-    if (!(error instanceof ApiError)) throw error;
-    const message = messages.get(error.code ?? "") ?? (error.status === 401 || error.status === 403 ? error.message : fallback);
-    throw new ApiError(message, error.status, error.code);
-  }
-}
-
-async function validatedWriteOff<T>(path: string, check: (value: unknown) => value is T, init?: RequestInit): Promise<T> {
-  const invalidResponse = () => new ApiError("Det gick inte att läsa uppgifterna. Försök igen.", 502, "INVALID_RESPONSE");
-  let data: unknown;
-  try {
-    data = await writeOffRequest(path, init);
-  } catch (error) {
-    if (error instanceof SyntaxError) throw invalidResponse();
-    throw error;
-  }
-  if (!check(data)) throw invalidResponse();
-  return data;
-}
+const failures = {
+  fallback: "Det gick inte att nå svinn och representation. Försök igen.",
+  invalid: "Det gick inte att läsa uppgifterna. Försök igen.",
+  messages: {
+    OPERATION_KEY_CONFLICT: "Sparförsöket matchar en tidigare begäran. Kontrollera listan innan du försöker igen.",
+    INVALID_INPUT: "Kontrollera uppgifterna och försök igen.",
+    NOT_FOUND: "Händelsen eller drycken finns inte.",
+    FUTURE_EFFECTIVE_TIME: "Tiden kan vara högst fem minuter fram i tiden.",
+    REASON_REQUIRED: "Ange en anledning när tiden är mer än 7 dagar bakåt i tiden.",
+    RECORD_ALREADY_VOID: "Händelsen är redan makulerad.",
+  } satisfies Partial<Record<WriteOffErrorCode, string>>,
+};
 
 /** One kind's write-offs, newest first, a page at a time. */
 export function writeOffsQuery(kind: WriteOffKind) {
+  const list = kind === "waste" ? listWaste : listRepresentation;
   return infiniteQueryOptions({
     ...pageQueryRefresh,
     ...listPaging,
     queryKey: ["write-offs", kind],
-    queryFn: ({ signal, pageParam }) => validatedWriteOff(listPagePath(writeOffPaths[kind], pageParam), isWriteOffList, { signal }),
+    queryFn: ({ signal, pageParam }) => apiRequest((options) => list({ query: listPage(pageParam), ...options }), failures, signal),
   });
 }
 
 export function writeOffQuery(kind: WriteOffKind, id: string) {
+  const get = kind === "waste" ? getWaste : getRepresentation;
   return queryOptions({
     queryKey: [...writeOffsQuery(kind).queryKey, id],
-    queryFn: ({ signal }) =>
-      validatedWriteOff(writeOffPaths[kind] + writeOffPaths.detail.replace(":id", encodeURIComponent(id)), isWriteOff, { signal }),
+    queryFn: ({ signal }) => apiRequest((options) => get({ path: { id }, ...options }), failures, signal),
     staleTime: pageQueryRefresh.staleTime,
   });
 }
 
 export function saveWriteOff(kind: WriteOffKind, body: SaveWriteOffBody) {
-  return submitInventoryOperation(writeOffPaths[kind], body, (request) => validatedWriteOff(writeOffPaths[kind], isWriteOff, request));
+  return submitInventoryOperation(`/${kind}`, body, (headers) =>
+    apiRequest(
+      (options) =>
+        // The API refuses a Svinn without a reason and a Representation with one.
+        kind === "waste"
+          ? saveWaste({ body: body as SaveWasteData["body"], headers, ...options })
+          : saveRepresentation({ body: body as SaveRepresentationData["body"], headers, ...options }),
+      failures,
+    ),
+  );
 }

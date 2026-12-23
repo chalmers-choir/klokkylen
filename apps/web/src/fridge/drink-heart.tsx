@@ -1,11 +1,9 @@
 import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
-import { heartSchema } from "@klokkylen/contracts/public-wire";
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { Heart } from "lucide-react";
-import { jsonRequest } from "~/api/request";
 import { Button } from "~/shared/ui/button";
 import { cn } from "~/shared/utils";
-import { fridgeRequest, fridgeQuery } from "./api";
+import { saveHeart, fridgeQuery } from "./api";
 
 export function DrinkHeart({ drink }: { drink: FridgeDrink }) {
   const queryClient = useQueryClient();
@@ -18,7 +16,7 @@ export function DrinkHeart({ drink }: { drink: FridgeDrink }) {
   const count = drink.heartCount + Number(hearted) - Number(drink.hearted);
   const heart = useMutation({
     mutationKey,
-    mutationFn: (hearted: boolean) => fridgeRequest(heartSchema, `/${drink.id}/heart`, jsonRequest("PUT", { hearted })),
+    mutationFn: (hearted: boolean) => saveHeart(drink.id, hearted),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: fridgeQuery.queryKey }),
   });
 

@@ -1,15 +1,13 @@
-import { wishSavedSchema } from "@klokkylen/contracts/public-wire";
 import { maxWishUrlLength, parseSystembolagetProduct } from "@klokkylen/contracts/wishes";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { jsonRequest } from "~/api/request";
 import { Button } from "~/shared/ui/button";
 import { AppDialog } from "~/shared/ui/dialog";
 import { Form } from "~/shared/ui/form";
 import { FormInput } from "~/shared/ui/form-field";
 import { shoppingListQuery } from "~/shopping-list/api";
-import { wishRequest } from "./api";
+import { saveWish } from "./api";
 
 export function WishDialog() {
   const [open, setOpen] = useState(false);
@@ -28,7 +26,7 @@ export function WishDialog() {
 function WishForm() {
   const queryClient = useQueryClient();
   const submit = useMutation({
-    mutationFn: (productUrl: string) => wishRequest(wishSavedSchema, "/submit", jsonRequest("POST", { productUrl })),
+    mutationFn: saveWish,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: shoppingListQuery.queryKey });
     },

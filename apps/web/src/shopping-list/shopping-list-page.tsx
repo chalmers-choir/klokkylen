@@ -1,4 +1,3 @@
-import { wishArchiveSchema } from "@klokkylen/contracts/public-wire";
 import type { BelowMinimumDrink, WishedProduct } from "@klokkylen/contracts/shopping-list";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -8,7 +7,7 @@ import { Button } from "~/shared/ui/button";
 import { Checkbox } from "~/shared/ui/checkbox";
 import { EmptyState } from "~/shared/ui/empty-state";
 import { PageHeader } from "~/shared/ui/page-header";
-import { wishRequest } from "~/wishes/api";
+import { archiveWishGroup } from "~/wishes/api";
 import { shoppingListQuery } from "./api";
 
 export function ShoppingListPage() {
@@ -113,7 +112,7 @@ function BelowMinimumRow({ drink, checked, onToggle }: { drink: BelowMinimumDrin
 function WishRow({ group }: { group: WishedProduct }) {
   const queryClient = useQueryClient();
   const archive = useMutation({
-    mutationFn: () => wishRequest(wishArchiveSchema, `/${group.id}/archive`, { method: "POST" }),
+    mutationFn: () => archiveWishGroup(group.id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: shoppingListQuery.queryKey }),
   });
   const slug = new URL(group.productUrl).pathname.split("/")[3] ?? "";

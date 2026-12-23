@@ -17,11 +17,9 @@ export async function preparePageQuery<Data, Key extends QueryKey>(
   }
 }
 
-/** A record list's path for the page after the record `before`, or the first page. */
-export function listPagePath(path: string, before: string | undefined, params = new URLSearchParams()) {
-  params.set("limit", String(listPageSize));
-  if (before) params.set("before", before);
-  return `${path}?${params}`;
+/** The query for the page after the record `before`, or the first page. */
+export function listPage(before: string | undefined) {
+  return { limit: String(listPageSize), before };
 }
 
 /** Paging for record lists: a full page may have more after it, starting after its last record. */

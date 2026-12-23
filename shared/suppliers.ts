@@ -1,16 +1,14 @@
 import * as v from "valibot";
-import { matches, recordIdSchema } from "./http-values";
+import { recordIdSchema } from "./http-values";
 
-export const suppliersPath = "/suppliers";
 export const maxSupplierNameLength = 80;
 
 export const supplierSchema = v.object({ id: recordIdSchema, name: v.string() });
+export const supplierListSchema = v.array(supplierSchema);
 export type Supplier = v.InferOutput<typeof supplierSchema>;
 
 /** Picks a supplier for an Inköp: an existing one by ID, or a name that is added when it is new (ignoring case). */
 export type SupplierChoice = { id: string } | { name: string };
-
-export const isSupplier = matches(supplierSchema);
 
 export function sameSupplierName(a: string, b: string) {
   return a.trim().toLowerCase() === b.trim().toLowerCase();

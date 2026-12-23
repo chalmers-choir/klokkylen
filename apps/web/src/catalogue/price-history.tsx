@@ -4,13 +4,12 @@ import { maxReasonLength } from "@klokkylen/contracts/ledger";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { submitInventoryOperation } from "~/inventory/operation";
 import { voidRecord } from "~/records/api";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { Form } from "~/shared/ui/form";
 import { Textarea } from "~/shared/ui/textarea";
-import { saveCatalogueProduct, sellingPricesQuery } from "./api";
+import { savePrice, sellingPricesQuery } from "./api";
 import { formatDate, formatPrice, readPriceFields } from "./format";
 import { PriceFields, sellingPriceError } from "./price-fields";
 
@@ -40,7 +39,6 @@ export function PriceHistory({
   onSave: () => Promise<void>;
 }) {
   const { id, kind, pourMl, currentPriceMinor, hasCurrentSellingPrice } = product;
-  const path = "/" + id + "/prices";
   const [showHistory, setShowHistory] = useState(false);
   const history = useQuery({ ...sellingPricesQuery(id), enabled: showHistory });
   const [editing, setEditing] = useState(startEditing);
@@ -110,7 +108,7 @@ export function PriceHistory({
       </p>
       {editing && (
         <PriceForm
-          path={path}
+          productId={id}
           today={today}
           label={label}
           onCancel={() => setEditing(false)}
@@ -234,13 +232,13 @@ function VoidPriceForm({ entry, onVoided, onCancel }: { entry: PriceEntry; onVoi
 }
 
 function PriceForm({
-  path,
+  productId,
   today,
   label,
   onSave,
   onCancel,
 }: {
-  path: string;
+  productId: string;
   today: string;
   label?: string;
   onSave: () => Promise<void>;
@@ -248,8 +246,7 @@ function PriceForm({
 }) {
   const defaultValues = { amount: "", effectiveDate: today };
   const save = useMutation({
-    mutationFn: (data: typeof defaultValues) =>
-      submitInventoryOperation("price" + path, readPriceFields(data), (request) => saveCatalogueProduct(path, request)),
+    mutationFn: (data: typeof defaultValues) => savePrice(productId, readPriceFields(data)),
     onSuccess: onSave,
   });
 

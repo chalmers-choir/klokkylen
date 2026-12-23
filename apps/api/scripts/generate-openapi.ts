@@ -1,0 +1,99 @@
+// Writes contracts/openapi.json from the route descriptions. The app is only read: the database is never contacted.
+import { productSchema } from "@klokkylen/contracts/catalogue-wire";
+import type { WireSchema } from "@klokkylen/contracts/http-values";
+import { movementSchema, recordSummarySchema } from "@klokkylen/contracts/ledger-wire";
+import { liquorBottleSchema } from "@klokkylen/contracts/liquor-wire";
+import { errorBodySchema, inventoryFiguresSchema } from "@klokkylen/contracts/public-wire";
+import { toJsonSchema, toJsonSchemaDefs, type ConversionConfig } from "@valibot/to-json-schema";
+import postgres from "postgres";
+import { createApp } from "../src/app";
+import { accessWith } from "../src/auth";
+import type { HubSignIn } from "../src/auth/hub";
+import { describedOperation, type Operation } from "../src/openapi";
+
+/** Schemas used in several places, which get a name of their own in the specification. */
+const definitions = {
+  ErrorBody: errorBodySchema,
+  InventoryFigures: inventoryFiguresSchema,
+  LiquorBottle: liquorBottleSchema,
+  Product: productSchema,
+  RecordSummary: recordSummarySchema,
+  StockMovement: movementSchema,
+};
+// What JSON Schema can't express, such as custom checks, is left out and stays a runtime check in the API.
+const conversion: ConversionConfig = {
+  target: "draft-2020-12",
+  errorMode: "ignore",
+  definitions,
+  overrideRef: ({ referenceId }) => `#/components/schemas/${referenceId}`,
+};
+
+function schemaOf(schema: WireSchema, typeMode: "input" | "output") {
+  const { $schema: _, $defs: _defs, ...converted } = toJsonSchema(schema, { ...conversion, typeMode });
+  return converted;
+}
+
+function describe(path: string, { id, summary, query, body, idempotent, response, status = 200 }: Operation) {
+  const parameters = [
+    ...[...path.matchAll(/:(\w+)/g)].map(([, name]) => ({ name, in: "path", required: true, schema: { type: "string" } })),
+    ...Object.entries(query?.entries ?? {}).map(([name, schema]) => ({
+      name,
+      in: "query",
+      required: schema.type !== "optional",
+      schema: schemaOf(schema as WireSchema, "input"),
+    })),
+    ...(idempotent ? [{ name: "Idempotency-Key", in: "header", schema: { type: "string", format: "uuid" } }] : []),
+  ];
+  const content =
+    response === "csv"
+      ? { "text/csv": { schema: { type: "string" } } }
+      : response && { "application/json": { schema: schemaOf(response, "output") } };
+  return {
+    operationId: id,
+    summary,
+    ...(parameters.length && { parameters }),
+    ...(body && { requestBody: { required: true, content: { "application/json": { schema: schemaOf(body, "input") } } } }),
+    responses: {
+      [status]: { description: summary, ...(content && { content }) },
+      default: {
+        description: "The request was refused or failed.",
+        content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorBody" } } },
+      },
+    },
+  };
+}
+
+async function metadataOnly(): Promise<never> {
+  throw new Error("The OpenAPI exporter only reads route descriptions.");
+}
+const hub: HubSignIn = {
+  begin: metadataOnly,
+  finish: metadataOnly,
+  fetchUserInfo: metadataOnly,
+  issuer: "https://hub.invalid",
+  secure: true,
+  cookieSecret: "",
+};
+const client = postgres("postgres://openapi.invalid/none");
+const app = createApp(client, accessWith(client, { hub, localSignIn: true, tokenKey: Buffer.alloc(32) }));
+
+const paths: Record<string, Record<string, ReturnType<typeof describe>>> = {};
+const undescribed = new Set<string>();
+for (const { method, path, handler } of app.routes) {
+  if (method === "ALL") continue;
+  const operation = describedOperation(handler);
+  if (operation) {
+    undescribed.delete(`${method} ${path}`);
+    (paths[path.replace(/:(\w+)/g, "{$1}")] ??= {})[method.toLowerCase()] = describe(path, operation);
+  } else if (!paths[path.replace(/:(\w+)/g, "{$1}")]?.[method.toLowerCase()]) undescribed.add(`${method} ${path}`);
+}
+// The specification can't silently miss a route.
+if (undescribed.size) throw new Error(`Describe these routes with operation(): ${[...undescribed].join(", ")}`);
+
+const document = {
+  openapi: "3.1.0",
+  info: { title: "Klokkylen API", version: "1" },
+  paths,
+  components: { schemas: toJsonSchemaDefs(definitions, { ...conversion, typeMode: "output" }) },
+};
+await Bun.write(new URL("../../../contracts/openapi.json", import.meta.url), JSON.stringify(document, null, 2) + "\n");

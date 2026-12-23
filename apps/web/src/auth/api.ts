@@ -1,25 +1,25 @@
-import { sessionSchema, signInMethodsSchema } from "@klokkylen/contracts/public-wire";
 import { isCancelledError, queryOptions, type QueryClient } from "@tanstack/react-query";
-import type { InferOutput } from "valibot";
-import { ApiError, checkedData, cancelPrivateRequests, subscribeToAccessRefusals } from "~/api/request";
+import {
+  getSession,
+  getSignInMethods,
+  signInLocally as postLocalSignIn,
+  signOut as postSignOut,
+  type GetSessionResponse,
+  type GetSignInMethodsResponse,
+} from "~/api/generated";
+import { ApiError, cancelPrivateRequests, isInvalidReply, subscribeToAccessRefusals } from "~/api/request";
 import { claimDeviceData, forgetDeviceData } from "./device-data";
 
-export type Session = InferOutput<typeof sessionSchema>;
-export type SignInMethods = InferOutput<typeof signInMethodsSchema>;
+export type Session = GetSessionResponse;
+export type SignInMethods = GetSignInMethodsResponse;
 
 /** The signed-in member, or null when nobody is signed in. */
 export const sessionQuery = queryOptions({
   queryKey: ["session"],
   queryFn: async ({ signal, client }): Promise<Session | null> => {
-    const response = await fetch("/api/auth/session", { signal });
-    if (!response.ok && response.status !== 401) {
-      throw new ApiError("Det gick inte att läsa inloggningen. Försök igen.", response.status);
-    }
-    const session: Session | null =
-      response.status === 401
-        ? null
-        : checkedData(sessionSchema, await response.json(), "Det gick inte att läsa inloggningen. Försök igen.");
+    const reply = await getSession({ signal });
     signal.throwIfAborted();
+    const session = reply.response?.status === 401 ? null : readReply(reply, "Det gick inte att läsa inloggningen. Försök igen.");
     if (session) claimDeviceData(session.accountId);
     await clearPreviousScope(client, session);
     return session;
@@ -30,13 +30,18 @@ export const sessionQuery = queryOptions({
 
 export const signInMethodsQuery = queryOptions({
   queryKey: ["sign-in-methods"],
-  queryFn: async ({ signal }): Promise<SignInMethods> => {
-    const response = await fetch("/api/auth/methods", { signal });
-    if (!response.ok) throw new ApiError("Det gick inte att nå Klokkylen. Försök igen.", response.status);
-    return checkedData(signInMethodsSchema, await response.json(), "Det gick inte att nå Klokkylen. Försök igen.");
-  },
+  queryFn: async ({ signal }): Promise<SignInMethods> =>
+    readReply(await getSignInMethods({ signal }), "Det gick inte att nå Klokkylen. Försök igen."),
   staleTime: Infinity,
 });
+
+/** Session calls don't use apiRequest: they must survive the access changes that cancel private requests. */
+function readReply<T>({ data, error, response }: { data?: T; error?: unknown; response?: Response }, message: string): T {
+  if (data !== undefined) return data;
+  if (isInvalidReply(error)) throw new ApiError(message, 502, "INVALID_RESPONSE");
+  if (!response) throw error;
+  throw new ApiError(message, response.status);
+}
 
 export function sameSessionScope(previous: Session | null | undefined, next: Session | null | undefined) {
   return previous?.accountId === next?.accountId && previous?.admin === next?.admin && previous?.renewalRequired === next?.renewalRequired;
@@ -82,19 +87,14 @@ export function hubSignInHref(returnTo: string) {
 }
 
 export async function signInLocally(role: "admin" | "member") {
-  const response = await fetch("/api/auth/dev/sign-in", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ role }),
-  });
-  if (!response.ok) throw new Error("Det gick inte att logga in lokalt.");
+  const { response } = await postLocalSignIn({ body: { role } });
+  if (!response?.ok) throw new Error("Det gick inte att logga in lokalt.");
 }
 
 export async function signOut(client: QueryClient) {
   const message = "Det gick inte att logga ut. Försök igen.";
-  const response = await fetch("/api/auth/sign-out", { method: "POST" }).catch((cause: unknown) => {
-    throw new Error(message, { cause });
-  });
+  const { error, response } = await postSignOut();
+  if (!response) throw new Error(message, { cause: error });
   if (!response.ok) throw new ApiError(message, response.status);
 
   forgetDeviceData();
