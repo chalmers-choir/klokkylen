@@ -1,4 +1,4 @@
-import type { InferOutput } from "valibot";
+import type * as z from "zod";
 import type {
   productDetailsSchema,
   productSchema,
@@ -28,31 +28,31 @@ export function productTagKey(name: string) {
   return name.trim().normalize().toLowerCase();
 }
 
-export type ProductDetails = InferOutput<typeof productDetailsSchema>;
+export type ProductDetails = z.output<typeof productDetailsSchema>;
 
 export const openFoodFactsImagePrefix = "https://images.openfoodfacts.org/images/products/";
 
-export type Product = InferOutput<typeof productSchema>;
+export type Product = z.output<typeof productSchema>;
 
-export type Price = InferOutput<typeof priceSchema>;
+export type Price = z.output<typeof priceSchema>;
 
 export type CatalogueField = keyof ProductDetails | "active" | "removedAt";
-export type CatalogueFieldValue = InferOutput<typeof catalogueChangeValueSchema>;
-export type CatalogueFieldsChanged = InferOutput<typeof catalogueChangeFieldsSchema>;
+export type CatalogueFieldValue = z.output<typeof catalogueChangeValueSchema>;
+export type CatalogueFieldsChanged = z.output<typeof catalogueChangeFieldsSchema>;
 
-export type CatalogueChange = InferOutput<typeof catalogueChangeSchema>;
+export type CatalogueChange = z.output<typeof catalogueChangeSchema>;
 
 /** A saved price record: per unit for unit drinks, per shot for liquor. A voided price no longer applies. */
-export type PriceEntry = InferOutput<typeof priceEntrySchema>;
+export type PriceEntry = z.output<typeof priceEntrySchema>;
 
-export type ProductList = InferOutput<typeof productListSchema>;
+export type ProductList = z.output<typeof productListSchema>;
 
 export function stockAvailability(quantity: number) {
   if (quantity >= 4) return "In stock";
   return quantity > 0 ? "Low stock" : "Sold out";
 }
 
-export type FridgeDrink = InferOutput<typeof fridgeDrinkSchema>;
+export type FridgeDrink = z.output<typeof fridgeDrinkSchema>;
 
 /** Product fields suggested by Open Food Facts for a scanned barcode. Any of them may be unknown. */
-export type BarcodeSuggestion = InferOutput<typeof barcodeSuggestionSchema>;
+export type BarcodeSuggestion = z.output<typeof barcodeSuggestionSchema>;

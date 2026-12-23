@@ -1,18 +1,18 @@
-import * as v from "valibot";
+import * as z from "zod";
 import { inputIdSchema } from "./http-values";
 
 export const formats = ["image/jpeg", "image/png", "image/webp"] as const;
 export const maxReceiptBytes = 150_000;
 
-export const uploadSchema = v.object({
-  contentType: v.picklist(formats),
-  size: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(maxReceiptBytes)),
-  replaces: v.optional(inputIdSchema),
+export const uploadSchema = z.object({
+  contentType: z.enum(formats),
+  size: z.number().int().min(1).max(maxReceiptBytes),
+  replaces: inputIdSchema.optional(),
 });
-export const imageActionSchema = v.object({
+export const imageActionSchema = z.object({
   id: inputIdSchema,
-  action: v.picklist(["finish", "up", "down", "remove"]),
+  action: z.enum(["finish", "up", "down", "remove"]),
 });
-export const imageActionResultSchema = v.object({ ok: v.literal(true) });
-export const imagesSchema = v.array(v.object({ id: inputIdSchema, size: v.number(), contentType: v.picklist(formats) }));
-export const ticketSchema = v.object({ id: inputIdSchema, url: v.pipe(v.string(), v.url()) });
+export const imageActionResultSchema = z.object({ ok: z.literal(true) });
+export const imagesSchema = z.array(z.object({ id: inputIdSchema, size: z.number(), contentType: z.enum(formats) }));
+export const ticketSchema = z.object({ id: inputIdSchema, url: z.url() });

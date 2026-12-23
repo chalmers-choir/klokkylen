@@ -8,7 +8,7 @@ import {
   type WireSchema,
 } from "@klokkylen/contracts/http-values";
 import type { Context } from "hono";
-import * as v from "valibot";
+import * as z from "zod";
 
 export class RequestError extends Error {
   constructor(
@@ -29,38 +29,36 @@ export class ConflictError<Code extends string = string> extends Error {
   }
 }
 
-export function readInput<S extends WireSchema>(schema: S, value: unknown): v.InferOutput<S> {
+export function readInput<S extends WireSchema>(schema: S, value: unknown): z.output<S> {
   const result = parseInput(schema, value);
   if ("error" in result) throw new RequestError(result.error, result.status);
   return result.value;
 }
 
 export function readText(value: unknown, label: string, limit: number): string {
-  const result = v.safeParse(textSchema(limit), value);
+  const result = textSchema(limit).safeParse(value);
   if (!result.success) throw new RequestError(`${label} ska innehålla 1–${limit} tecken.`);
-  return result.output;
+  return result.data;
 }
 
 export function recordId(value: string) {
-  const result = v.safeParse(inputIdSchema, value);
+  const result = inputIdSchema.safeParse(value);
   if (!result.success) throw new RequestError(labelField("id"), 404);
-  return result.output;
+  return result.data;
 }
 
-export const pageQuerySchema = v.object({
-  limit: v.optional(
-    v.pipe(
-      v.string(),
-      v.regex(/^-?\d+$/),
-      v.transform((value) => Math.min(Math.max(Number(value) || listPageSize, 1), maxListPageSize)),
-    ),
-  ),
-  before: v.optional(v.string()),
+export const pageQuerySchema = z.object({
+  limit: z
+    .string()
+    .regex(/^-?\d+$/)
+    .transform((value) => Math.min(Math.max(Number(value) || listPageSize, 1), maxListPageSize))
+    .optional(),
+  before: z.string().optional(),
 });
 
 export function readListPage(c: Context) {
   const { limit = listPageSize, before } = readQuery(c, pageQuerySchema);
-  if (before !== undefined && !v.is(inputIdSchema, before)) throw new RequestError(labelField("sidans startpunkt"), 404);
+  if (before !== undefined && !inputIdSchema.safeParse(before).success) throw new RequestError(labelField("sidans startpunkt"), 404);
   return { limit, before: before?.toLowerCase() };
 }
 

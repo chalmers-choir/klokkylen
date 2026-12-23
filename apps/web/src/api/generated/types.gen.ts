@@ -1551,7 +1551,7 @@ export type ListRecordsData = {
         by?: Array<string | string>;
         q?: string;
         status?: 'saved' | 'void';
-        range?: '24h' | '7' | '30' | '90' | '365' | 'all';
+        range?: '7' | '30' | '90' | '365' | '24h' | 'all';
         from?: string;
         through?: string;
         liquor?: '0' | '1';
@@ -1590,7 +1590,7 @@ export type ExportRecordsData = {
         by?: Array<string | string>;
         q?: string;
         status?: 'saved' | 'void';
-        range?: '24h' | '7' | '30' | '90' | '365' | 'all';
+        range?: '7' | '30' | '90' | '365' | '24h' | 'all';
         from?: string;
         through?: string;
         liquor?: '0' | '1';
@@ -2269,7 +2269,7 @@ export type GetHistoryData = {
     body?: never;
     path?: never;
     query?: {
-        range?: '24h' | '7' | '30' | '90' | '365' | 'all';
+        range?: '7' | '30' | '90' | '365' | '24h' | 'all';
         view?: 'drinks' | 'liquor';
     };
     url: '/api/history';
@@ -2338,7 +2338,7 @@ export type ExportHistoryData = {
     body?: never;
     path?: never;
     query?: {
-        range?: '24h' | '7' | '30' | '90' | '365' | 'all';
+        range?: '7' | '30' | '90' | '365' | '24h' | 'all';
         view?: 'drinks' | 'liquor';
     };
     url: '/api/history/export.csv';

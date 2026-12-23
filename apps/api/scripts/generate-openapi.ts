@@ -4,43 +4,56 @@ import type { WireSchema } from "@klokkylen/contracts/http-values";
 import { movementSchema, recordSummarySchema } from "@klokkylen/contracts/ledger-wire";
 import { liquorBottleSchema } from "@klokkylen/contracts/liquor-wire";
 import { errorBodySchema, inventoryFiguresSchema } from "@klokkylen/contracts/public-wire";
-import { toJsonSchema, toJsonSchemaDefs, type ConversionConfig } from "@valibot/to-json-schema";
 import postgres from "postgres";
+import * as z from "zod";
 import { createApp } from "../src/app";
 import { accessWith } from "../src/auth";
 import type { HubSignIn } from "../src/auth/hub";
 import { describedOperation, type Operation } from "../src/openapi";
 
 /** Schemas used in several places, which get a name of their own in the specification. */
-const definitions = {
+const definitions = z.registry<{ id: string }>();
+for (const [id, schema] of Object.entries({
   ErrorBody: errorBodySchema,
   InventoryFigures: inventoryFiguresSchema,
   LiquorBottle: liquorBottleSchema,
   Product: productSchema,
   RecordSummary: recordSummarySchema,
   StockMovement: movementSchema,
-};
-// What JSON Schema can't express, such as custom checks, is left out and stays a runtime check in the API.
-const conversion: ConversionConfig = {
-  target: "draft-2020-12",
-  errorMode: "ignore",
-  definitions,
-  overrideRef: ({ referenceId }) => `#/components/schemas/${referenceId}`,
-};
+}))
+  definitions.add(schema, { id });
 
-function schemaOf(schema: WireSchema, typeMode: "input" | "output") {
-  const { $schema: _, $defs: _defs, ...converted } = toJsonSchema(schema, { ...conversion, typeMode });
-  return converted;
+const components: Record<string, unknown> = {};
+
+// What JSON Schema can't express, such as custom checks, is left out and stays a runtime check in the API.
+function schemaOf(schema: WireSchema, io: "input" | "output") {
+  const converted = z.toJSONSchema(schema, {
+    io,
+    metadata: definitions,
+    unrepresentable: "any",
+    override: ({ jsonSchema }) => {
+      // The API ignores fields it doesn't know, so clients may meet new ones.
+      if (jsonSchema.additionalProperties === false) delete jsonSchema.additionalProperties;
+      // Zod adds JavaScript's own integer limits, and a long pattern beside the date format.
+      if (jsonSchema.maximum === Number.MAX_SAFE_INTEGER) delete jsonSchema.maximum;
+      if (jsonSchema.minimum === Number.MIN_SAFE_INTEGER) delete jsonSchema.minimum;
+      if (jsonSchema.format === "date") delete jsonSchema.pattern;
+      if (jsonSchema.format === "starts_with") delete jsonSchema.format;
+    },
+  });
+  const { $schema: _, $defs, ...own } = JSON.parse(JSON.stringify(converted).replaceAll("#/$defs/", "#/components/schemas/"));
+  for (const [name, { id: _id, ...definition }] of Object.entries<Record<string, unknown>>($defs ?? {})) components[name] = definition;
+  return own;
 }
 
 function describe(path: string, { id, summary, query, body, idempotent, response, status = 200 }: Operation) {
   const parameters = [
     ...[...path.matchAll(/:(\w+)/g)].map(([, name]) => ({ name, in: "path", required: true, schema: { type: "string" } })),
-    ...Object.entries(query?.entries ?? {}).map(([name, schema]) => ({
+    ...Object.entries<WireSchema>(query?.shape ?? {}).map(([name, schema]) => ({
       name,
       in: "query",
-      required: schema.type !== "optional",
-      schema: schemaOf(schema as WireSchema, "input"),
+      required: !schema.safeParse(undefined).success,
+      schema: schemaOf(schema, "input"),
     })),
     ...(idempotent ? [{ name: "Idempotency-Key", in: "header", schema: { type: "string", format: "uuid" } }] : []),
   ];
@@ -57,7 +70,7 @@ function describe(path: string, { id, summary, query, body, idempotent, response
       [status]: { description: summary, ...(content && { content }) },
       default: {
         description: "The request was refused or failed.",
-        content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorBody" } } },
+        content: { "application/json": { schema: schemaOf(z.array(errorBodySchema), "output").items } },
       },
     },
   };
@@ -94,6 +107,6 @@ const document = {
   openapi: "3.1.0",
   info: { title: "Klokkylen API", version: "1" },
   paths,
-  components: { schemas: toJsonSchemaDefs(definitions, { ...conversion, typeMode: "output" }) },
+  components: { schemas: Object.fromEntries(Object.entries(components).sort(([a], [b]) => a.localeCompare(b))) },
 };
 await Bun.write(new URL("../../../contracts/openapi.json", import.meta.url), JSON.stringify(document, null, 2) + "\n");

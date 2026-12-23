@@ -1,4 +1,4 @@
-import type { InferOutput, InferInput } from "valibot";
+import type * as z from "zod";
 import type { ProductDetails } from "./catalogue";
 import type { LedgerErrorCode } from "./ledger";
 import type {
@@ -20,15 +20,15 @@ export function isStockPurchaseProduct({ kind, volumeMl }: Pick<ProductDetails, 
   return kind === "unit" || (volumeMl ?? 0) > 0;
 }
 
-export type StockPurchaseLine = InferOutput<typeof stockPurchaseLineSchema>;
+export type StockPurchaseLine = z.output<typeof stockPurchaseLineSchema>;
 
-export type SaveStockPurchaseBody = InferInput<typeof stockPurchaseBodySchema>;
+export type SaveStockPurchaseBody = z.input<typeof stockPurchaseBodySchema>;
 
-export type StockPurchaseReceipt = InferOutput<typeof stockPurchaseReceiptSchema>;
+export type StockPurchaseReceipt = z.output<typeof stockPurchaseReceiptSchema>;
 
-export type StockPurchaseSummary = InferOutput<typeof stockPurchaseSummarySchema>;
+export type StockPurchaseSummary = z.output<typeof stockPurchaseSummarySchema>;
 
-export type StockPurchase = InferOutput<typeof stockPurchaseSchema>;
+export type StockPurchase = z.output<typeof stockPurchaseSchema>;
 
 export type StockPurchaseErrorCode =
   | "OPERATION_KEY_CONFLICT"

@@ -4,7 +4,7 @@ import { textSchema } from "@klokkylen/contracts/http-values";
 import { heartSchema } from "@klokkylen/contracts/public-wire";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
-import * as v from "valibot";
+import * as z from "zod";
 import { signInRequired, type ViewerEnv } from "../auth/viewer";
 import { setDrinkHeart } from "../hearts/hearts";
 import { routeErrors } from "../http-errors";
@@ -13,7 +13,7 @@ import { operation as describe } from "../openapi";
 import { addEmptyReport } from "../reports/reports";
 import { readFridgeDrinks } from "./drinks";
 
-const fridgeQuerySchema = v.object({ barcode: v.optional(textSchema(128)) });
+const fridgeQuerySchema = z.object({ barcode: textSchema(128).optional() });
 
 export function fridgeRoutes(db: PostgresJsDatabase | undefined) {
   const routes = new Hono<ViewerEnv>();

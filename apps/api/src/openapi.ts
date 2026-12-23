@@ -1,12 +1,12 @@
 import type { WireSchema } from "@klokkylen/contracts/http-values";
 import type { Handler, MiddlewareHandler } from "hono";
 import { findTargetHandler } from "hono/utils/handler";
-import type { ObjectEntries, ObjectSchema } from "valibot";
+import type * as z from "zod";
 
 export type Operation = {
   id: string;
   summary: string;
-  query?: ObjectSchema<ObjectEntries, undefined>;
+  query?: z.ZodObject;
   body?: WireSchema;
   /** The route accepts an `Idempotency-Key`, so a repeated request returns the first result. */
   idempotent?: boolean;

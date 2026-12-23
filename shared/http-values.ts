@@ -1,58 +1,50 @@
-import * as v from "valibot";
+import * as z from "zod";
 
 /** Records per page in the record lists, which page by the ID of the last record shown. */
 export const listPageSize = 50;
 export const maxListPageSize = 500;
 
-export const recordIdSchema = v.pipe(v.string(), v.regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i));
-export const inputIdSchema = v.pipe(recordIdSchema, v.toLowerCase());
+export const recordIdSchema = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+export const inputIdSchema = recordIdSchema.toLowerCase();
 
-export const calendarDateSchema = v.pipe(
-  v.string(),
-  v.isoDate(),
-  v.check((date) => date >= "0001-01-01" && new Date(date).toISOString().slice(0, 10) === date),
-);
+export const calendarDateSchema = z.iso.date().refine((date) => date >= "0001-01-01");
 
-export const timestampSchema = v.pipe(
-  v.string(),
-  v.regex(/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/),
-  v.check((time) => v.is(calendarDateSchema, time.slice(0, 10)) && Number.isFinite(Date.parse(time))),
-);
-export const eventTimeSchema = v.pipe(
-  timestampSchema,
-  v.transform((value) => new Date(value)),
-);
-export const optionalTimeSchema = v.nullish(eventTimeSchema, null);
+export const timestampSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/)
+  .refine((time) => calendarDateSchema.safeParse(time.slice(0, 10)).success && Number.isFinite(Date.parse(time)));
+export const eventTimeSchema = timestampSchema.transform((value) => new Date(value));
+export const optionalTimeSchema = eventTimeSchema.nullable().default(null);
 
 export const textSchema = (limit: number) =>
-  v.pipe(
-    v.string(),
-    v.maxLength(limit),
-    v.check((value) => !value.includes("\0")),
-    v.trim(),
-    v.nonEmpty(),
-  );
+  z
+    .string()
+    .max(limit)
+    .refine((value) => !value.includes("\0"))
+    .trim()
+    .min(1);
 export const optionalTextSchema = (limit: number) =>
-  v.pipe(
-    v.nullish(v.string(), null),
-    v.transform((value) => (value?.trim() ? value : null)),
-    v.nullable(textSchema(limit)),
-  );
-export const integerSchema = v.pipe(v.number(), v.integer());
-export const wholeNumberSchema = (min: number, max: number) => v.pipe(integerSchema, v.minValue(min), v.maxValue(max));
-export const costSchema = v.pipe(v.number(), v.finite(), v.minValue(0));
-export const savedIdSchema = v.object({ id: recordIdSchema });
-export const statusSchema = v.picklist(["saved", "void"]);
+  z
+    .string()
+    .nullable()
+    .default(null)
+    .transform((value) => (value?.trim() ? value : null))
+    .pipe(textSchema(limit).nullable());
+export const integerSchema = z.number().int();
+export const wholeNumberSchema = (min: number, max: number) => integerSchema.min(min).max(max);
+export const costSchema = z.number().min(0);
+export const savedIdSchema = z.object({ id: recordIdSchema });
+export const statusSchema = z.enum(["saved", "void"]);
 export const labelField = (label: string) => `Ogiltigt värde för ${label}.`;
 
-export function matches<S extends v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>>(schema: S) {
-  return (value: unknown) => v.is(schema, value);
+export function matches<S extends z.ZodType>(schema: S) {
+  return (value: unknown): value is z.input<S> => schema.safeParse(value).success;
 }
 export const isRecordId = matches(recordIdSchema);
 
 export function parseEventTime(value: unknown) {
-  const result = v.safeParse(eventTimeSchema, value);
-  return result.success ? result.output : null;
+  const result = eventTimeSchema.safeParse(value);
+  return result.success ? result.data : null;
 }
 
 const fieldLabels: Record<string, string> = {
@@ -121,23 +113,18 @@ const fieldLabels: Record<string, string> = {
   code: "inloggningskoden",
 };
 
-export function inputError(issue: v.BaseIssue<unknown>, fallback = "begäran") {
-  const field = issue.path
-    ?.map(({ key }) => key)
-    .filter((key) => typeof key === "string")
-    .at(-1);
-  return issue.message === "Invalid input" || !issue.message.startsWith("Ange ")
-    ? labelField(typeof field === "string" ? (fieldLabels[field] ?? field) : fallback)
-    : issue.message;
-}
+export type WireSchema = z.ZodType;
 
-export type WireSchema = v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>;
-
-export function parseInput<S extends WireSchema>(schema: S, value: unknown): { value: v.InferOutput<S> } | { error: string; status?: 404 } {
-  const result = v.safeParse(schema, value, { abortEarly: true });
-  if (result.success) return { value: result.output };
-  const issue = result.issues[0].issues?.[0] ?? result.issues[0];
-  const key = issue.path?.at(-1)?.key;
-  const missingId = issue.type === "regex" && (key === "id" || key === "productId");
-  return { error: inputError(issue), ...(missingId && { status: 404 }) };
+export function parseInput<S extends WireSchema>(schema: S, value: unknown): { value: z.output<S> } | { error: string; status?: 404 } {
+  const result = schema.safeParse(value);
+  if (result.success) return { value: result.data };
+  const [first] = result.error.issues;
+  // A union reports what was wrong with each of its options. Explain the first.
+  const issue = (first?.code === "invalid_union" && first.errors[0]?.[0]) || first!;
+  // Our own messages tell the reader what to enter. Zod's are in English, so name the field instead.
+  if (issue.message.startsWith("Ange ")) return { error: issue.message };
+  const field = issue.path.filter((key) => typeof key === "string").at(-1);
+  const key = issue.path.at(-1);
+  const missingId = issue.code === "invalid_format" && (key === "id" || key === "productId");
+  return { error: labelField(field ? (fieldLabels[field] ?? field) : "begäran"), ...(missingId && { status: 404 }) };
 }

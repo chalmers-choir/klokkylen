@@ -1,4 +1,4 @@
-import type { InferOutput, InferInput } from "valibot";
+import type * as z from "zod";
 import type { LedgerErrorCode } from "./ledger";
 import type {
   liquorProductSchema,
@@ -10,22 +10,22 @@ import type {
 } from "./liquor-wire";
 
 /** A liquor product in Sprit with the bottles in stock, that is with liquor left in them. */
-export type LiquorProduct = InferOutput<typeof liquorProductSchema>;
+export type LiquorProduct = z.output<typeof liquorProductSchema>;
 
-export type BottleStatus = InferOutput<typeof bottleStatusSchema>;
+export type BottleStatus = z.output<typeof bottleStatusSchema>;
 
 /** A liquor bottle from an Inköp or Stock count, with how much remains in it. */
-export type LiquorBottle = InferOutput<typeof liquorBottleSchema>;
+export type LiquorBottle = z.output<typeof liquorBottleSchema>;
 
-export type LiquorProductDetail = InferOutput<typeof liquorProductDetailSchema>;
+export type LiquorProductDetail = z.output<typeof liquorProductDetailSchema>;
 
 /** Öppna and Töm take effect now unless an effective time is given. */
-export type BottleActionBody = InferInput<typeof bottleActionBodySchema>;
+export type BottleActionBody = z.input<typeof bottleActionBodySchema>;
 
 export type BottleActionKind = "bottle-opening" | "bottle-emptying";
 
 /** The saved Öppna or Töm record and the bottle as it is afterwards. */
-export type BottleActionResult = InferOutput<typeof bottleActionResultSchema>;
+export type BottleActionResult = z.output<typeof bottleActionResultSchema>;
 
 export type LiquorErrorCode =
   | "OPERATION_KEY_CONFLICT"

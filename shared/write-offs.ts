@@ -1,4 +1,4 @@
-import type { InferOutput, InferInput } from "valibot";
+import type * as z from "zod";
 import type { LedgerErrorCode } from "./ledger";
 import type { writeOffLineSchema, writeOffLineInputSchema, writeOffSummarySchema, writeOffSchema } from "./write-off-wire";
 
@@ -14,9 +14,9 @@ export const wasteReasonLabels: Record<WasteReason, string> = {
   spilt: "Spilld",
 };
 
-export type WriteOffLine = InferOutput<typeof writeOffLineSchema>;
+export type WriteOffLine = z.output<typeof writeOffLineSchema>;
 
-export type SaveWriteOffLine = InferInput<typeof writeOffLineInputSchema>;
+export type SaveWriteOffLine = z.input<typeof writeOffLineInputSchema>;
 
 export type SaveWriteOffBody = {
   effectiveAt: string;
@@ -28,9 +28,9 @@ export type SaveWriteOffBody = {
   backdatingReason?: string | null;
 };
 
-export type WriteOffSummary = InferOutput<typeof writeOffSummarySchema>;
+export type WriteOffSummary = z.output<typeof writeOffSummarySchema>;
 
-export type WriteOff = InferOutput<typeof writeOffSchema>;
+export type WriteOff = z.output<typeof writeOffSchema>;
 
 export type WriteOffErrorCode =
   | "OPERATION_KEY_CONFLICT"

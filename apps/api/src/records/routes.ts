@@ -22,7 +22,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import type postgres from "postgres";
-import * as v from "valibot";
+import * as z from "zod";
 import type { ViewerEnv } from "../auth/viewer";
 import { csvDownload, csvMoney, csvTime } from "../csv";
 import { routeErrors } from "../http-errors";
@@ -47,18 +47,18 @@ type RecordExportRow = Omit<import("@klokkylen/contracts/ledger").RecordSummary,
 };
 
 /** Writes that apply to a record of any kind. */
-const recordFiltersSchema = v.object({
-  kind: v.optional(v.array(recordKindSchema), []),
-  product: v.optional(v.array(inputIdSchema), []),
-  productId: v.optional(v.array(inputIdSchema), []),
-  tag: v.optional(v.array(textSchema(80)), []),
-  by: v.optional(v.array(v.union([inputIdSchema, v.pipe(textSchema(200), v.startsWith("name:"))])), []),
-  q: v.optional(v.string()),
-  status: v.optional(statusSchema),
-  range: v.optional(historyRangeSchema, "all"),
-  from: v.optional(calendarDateSchema),
-  through: v.optional(calendarDateSchema),
-  liquor: v.optional(v.picklist(["0", "1"])),
+const recordFiltersSchema = z.object({
+  kind: z.array(recordKindSchema).default([]),
+  product: z.array(inputIdSchema).default([]),
+  productId: z.array(inputIdSchema).default([]),
+  tag: z.array(textSchema(80)).default([]),
+  by: z.array(z.union([inputIdSchema, textSchema(200).startsWith("name:")])).default([]),
+  q: z.string().optional(),
+  status: statusSchema.optional(),
+  range: historyRangeSchema.default("all"),
+  from: calendarDateSchema.optional(),
+  through: calendarDateSchema.optional(),
+  liquor: z.enum(["0", "1"]).optional(),
 });
 
 export function recordRoutes(db: PostgresJsDatabase | undefined, client?: postgres.Sql) {
@@ -196,7 +196,7 @@ export function recordRoutes(db: PostgresJsDatabase | undefined, client?: postgr
     describe({
       id: "listRecords",
       summary: "Saved records, newest first",
-      query: v.object({ ...recordFiltersSchema.entries, ...pageQuerySchema.entries }),
+      query: z.object({ ...recordFiltersSchema.shape, ...pageQuerySchema.shape }),
       response: recordListSchema,
     }),
     async (c) => c.json(await db.execute(recordsQuery(c, false))),

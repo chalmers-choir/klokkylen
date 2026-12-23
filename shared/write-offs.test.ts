@@ -20,6 +20,12 @@ test("lines need a registered drink ID and a whole positive quantity", () => {
   expect(parseWriteOffBody("waste", { ...body, reason: "broken", lines: [] })).toMatchObject({ error: expect.any(String) });
 });
 
+test("a wrong amount of liquor explains what to enter, and a wrong bottle names the bottle", () => {
+  const line = (change: object) => ({ ...body, reason: "broken", lines: [{ productId, bottleId: productId, amountCl: 4, ...change }] });
+  expect(parseWriteOffBody("waste", line({ amountCl: 0.05 }))).toEqual({ error: "Ange en positiv mängd i cl med högst en decimal." });
+  expect(parseWriteOffBody("waste", line({ bottleId: "nope" }))).toEqual({ error: "Ogiltigt värde för flaskan." });
+});
+
 test("a malformed response is not a write-off", () => {
   expect(isWriteOff({ id: productId, kind: "waste" })).toBe(false);
   expect(isWriteOff(null)).toBe(false);

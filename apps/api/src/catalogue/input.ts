@@ -1,10 +1,10 @@
 import { defaultPourMl, productTagKey } from "@klokkylen/contracts/catalogue";
 import { productBodySchema, productImageSchema, productUrlSchema } from "@klokkylen/contracts/catalogue-wire";
-import * as v from "valibot";
+import * as z from "zod";
 import { RequestError, readInput } from "../http-input";
 
 export function readProduct(
-  input: Omit<v.InferOutput<typeof productBodySchema>, "initialPrice" | "confirmDuplicateName">,
+  input: Omit<z.output<typeof productBodySchema>, "initialPrice" | "confirmDuplicateName">,
   existing?: { imageUrl: string | null; defaultPurchasePriceMinor: number | null },
 ) {
   const { tags, kind, imageUrl, productUrl, purchasePriceMinor, container, shelf, pourMl, ...product } = input;

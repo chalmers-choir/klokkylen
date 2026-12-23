@@ -26,6 +26,6 @@
     "./wishes": "./wishes.ts"
   },
   "dependencies": {
-    "valibot": "1.6.0"
+    "zod": "4.6.7"
   }
 }

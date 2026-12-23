@@ -1,4 +1,4 @@
-import * as v from "valibot";
+import * as z from "zod";
 import { productKinds } from "./catalogue";
 import { historyRangeSchema } from "./history";
 import { eventTimeSchema, integerSchema, recordIdSchema, savedIdSchema, timestampSchema } from "./http-values";
@@ -6,103 +6,99 @@ import { pendingReportSchema } from "./stock-count-wire";
 import { inventoryViews } from "./valuation";
 import { parseSystembolagetProduct } from "./wishes";
 
-export const heartSchema = v.object({ hearted: v.boolean() });
-export const wishSavedSchema = v.object({ saved: v.literal(true) });
+export const heartSchema = z.object({ hearted: z.boolean() });
+export const wishSavedSchema = z.object({ saved: z.literal(true) });
 export const wishArchiveSchema = savedIdSchema;
-export const wishGroupSchema = v.object({
+export const wishGroupSchema = z.object({
   id: recordIdSchema,
-  productNumber: v.string(),
-  productUrl: v.string(),
+  productNumber: z.string(),
+  productUrl: z.string(),
   memberCount: integerSchema,
 });
-export const wishGroupsSchema = v.array(wishGroupSchema);
-export const wishBodySchema = v.object({
-  productUrl: v.pipe(
-    v.string(),
-    v.transform((value) => parseSystembolagetProduct(value)),
-    v.check((product) => product !== null, "Ange en produktlänk från Systembolaget."),
-    v.transform((product) => product!),
-  ),
+export const wishGroupsSchema = z.array(wishGroupSchema);
+export const wishBodySchema = z.object({
+  productUrl: z
+    .string()
+    .transform((value) => parseSystembolagetProduct(value))
+    .refine((product) => product !== null, "Ange en produktlänk från Systembolaget.")
+    .transform((product) => product!),
 });
-export const pendingReportsSchema = v.array(pendingReportSchema);
-export const belowMinimumDrinkSchema = v.object({
+export const pendingReportsSchema = z.array(pendingReportSchema);
+export const belowMinimumDrinkSchema = z.object({
   productId: recordIdSchema,
-  name: v.string(),
-  kind: v.picklist(productKinds),
+  name: z.string(),
+  kind: z.enum(productKinds),
   balance: integerSchema,
   minLevel: integerSchema,
-  parLevel: v.nullable(integerSchema),
-  suggestedQuantity: v.nullable(integerSchema),
+  parLevel: integerSchema.nullable(),
+  suggestedQuantity: integerSchema.nullable(),
 });
-export const shoppingListSchema = v.object({ belowMinimum: v.array(belowMinimumDrinkSchema), wishes: wishGroupsSchema });
+export const shoppingListSchema = z.object({ belowMinimum: z.array(belowMinimumDrinkSchema), wishes: wishGroupsSchema });
 
-export const inventoryViewSchema = v.picklist(inventoryViews);
-export const inventoryFiguresSchema = v.object({
-  purchaseValueMinor: v.number(),
-  sellingValueMinor: v.number(),
-  averagePurchasePriceMinor: v.nullable(v.number()),
-  stockSize: v.number(),
-  unknownCost: v.number(),
-  missingSellingPrice: v.number(),
-  unknownMeasurements: v.number(),
+export const inventoryViewSchema = z.enum(inventoryViews);
+export const inventoryFiguresSchema = z.object({
+  purchaseValueMinor: z.number(),
+  sellingValueMinor: z.number(),
+  averagePurchasePriceMinor: z.number().nullable(),
+  stockSize: z.number(),
+  unknownCost: z.number(),
+  missingSellingPrice: z.number(),
+  unknownMeasurements: z.number(),
 });
-const byInventoryView = <T extends v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>>(schema: T) =>
-  v.object({ drinks: schema, liquor: schema });
+const byInventoryView = <T extends z.ZodType>(schema: T) => z.object({ drinks: schema, liquor: schema });
 const totals = {
-  knownPurchaseValueMinor: v.number(),
-  sellingValueMinor: v.number(),
-  unknownCostUnits: v.number(),
-  unknownCostBottles: v.number(),
+  knownPurchaseValueMinor: z.number(),
+  sellingValueMinor: z.number(),
+  unknownCostUnits: z.number(),
+  unknownCostBottles: z.number(),
   inventory: byInventoryView(inventoryFiguresSchema),
 };
-export const valuationSchema = v.object({
+export const valuationSchema = z.object({
   ...totals,
   at: timestampSchema,
-  drinkPurchaseValueMinor: v.number(),
-  liquorPurchaseValueMinor: v.number(),
-  negativeBalances: v.array(
-    v.object({ productId: recordIdSchema, name: v.string(), kind: v.picklist(productKinds), quantity: v.number() }),
-  ),
-  uncostedDrinks: v.array(
-    v.object({ productId: recordIdSchema, name: v.string(), quantity: integerSchema, countId: v.nullable(recordIdSchema) }),
+  drinkPurchaseValueMinor: z.number(),
+  liquorPurchaseValueMinor: z.number(),
+  negativeBalances: z.array(z.object({ productId: recordIdSchema, name: z.string(), kind: z.enum(productKinds), quantity: z.number() })),
+  uncostedDrinks: z.array(
+    z.object({ productId: recordIdSchema, name: z.string(), quantity: integerSchema, countId: recordIdSchema.nullable() }),
   ),
 });
-export const historyTotalsSchema = v.object({ ...totals, sellableUnits: v.number(), presentLiquorBottles: v.number() });
-export const historyPointSchema = v.object({ ...historyTotalsSchema.entries, at: timestampSchema, hasEvent: v.boolean() });
-export const estimatedProfitSchema = v.object({ amountMinor: v.nullable(v.number()), unrecordedSales: v.number(), unvalued: v.number() });
-export const topSellerSchema = v.object({ productId: recordIdSchema, name: v.string(), quantity: v.number() });
-export const historySchema = v.object({
+export const historyTotalsSchema = z.object({ ...totals, sellableUnits: z.number(), presentLiquorBottles: z.number() });
+export const historyPointSchema = z.object({ ...historyTotalsSchema.shape, at: timestampSchema, hasEvent: z.boolean() });
+export const estimatedProfitSchema = z.object({ amountMinor: z.number().nullable(), unrecordedSales: z.number(), unvalued: z.number() });
+export const topSellerSchema = z.object({ productId: recordIdSchema, name: z.string(), quantity: z.number() });
+export const historySchema = z.object({
   from: timestampSchema,
   through: timestampSchema,
-  points: v.array(historyPointSchema),
+  points: z.array(historyPointSchema),
   estimatedProfit: byInventoryView(estimatedProfitSchema),
-  topSellers: byInventoryView(v.array(topSellerSchema)),
+  topSellers: byInventoryView(z.array(topSellerSchema)),
 });
 export { historyRangeSchema };
-export const historyQuerySchema = v.object({
-  range: v.optional(historyRangeSchema, "30"),
-  view: v.optional(inventoryViewSchema, "drinks"),
+export const historyQuerySchema = z.object({
+  range: historyRangeSchema.default("30"),
+  view: inventoryViewSchema.default("drinks"),
 });
-export const valuationQuerySchema = v.object({
-  at: v.optional(eventTimeSchema),
-  view: v.optional(inventoryViewSchema, "drinks"),
+export const valuationQuerySchema = z.object({
+  at: eventTimeSchema.optional(),
+  view: inventoryViewSchema.default("drinks"),
 });
 
-export const signInRoleSchema = v.object({ role: v.picklist(["admin", "member"]) });
-export const sessionSchema = v.object({
+export const signInRoleSchema = z.object({ role: z.enum(["admin", "member"]) });
+export const sessionSchema = z.object({
   accountId: recordIdSchema,
-  name: v.nullable(v.string()),
-  admin: v.boolean(),
-  renewalRequired: v.boolean(),
+  name: z.string().nullable(),
+  admin: z.boolean(),
+  renewalRequired: z.boolean(),
 });
-export const signInMethodsSchema = v.object({ hub: v.boolean(), local: v.boolean() });
+export const signInMethodsSchema = z.object({ hub: z.boolean(), local: z.boolean() });
 
 /** The deployments CSK's runtime contract names. */
 export const environments = ["development", "test", "preview", "staging", "production"] as const;
 export type Environment = (typeof environments)[number];
-export const healthSchema = v.object({
-  status: v.literal("ok"),
-  version: v.string(),
-  environment: v.optional(v.picklist(environments)),
+export const healthSchema = z.object({
+  status: z.literal("ok"),
+  version: z.string(),
+  environment: z.enum(environments).optional(),
 });
-export const errorBodySchema = v.object({ code: v.optional(v.string()), error: v.optional(v.string()) });
+export const errorBodySchema = z.object({ code: z.string().optional(), error: z.string().optional() });

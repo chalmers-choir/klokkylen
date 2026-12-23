@@ -1,4 +1,4 @@
-import { ValiError } from "valibot";
+import * as z from "zod";
 import { client } from "./generated/client.gen";
 import type { ErrorBody } from "./generated/types.gen";
 
@@ -45,6 +45,9 @@ class Refusal {
     readonly body: ErrorBody,
   ) {}
 }
+
+// Zod otherwise tries to compile its validators with eval, which our Content-Security-Policy blocks and reports.
+z.config({ jitless: true });
 
 // parseAs makes a reply that isn't JSON, such as a proxy's error page, fail instead of passing as text.
 client.setConfig({ baseUrl: globalThis.location?.origin ?? "http://localhost", cache: "no-store", parseAs: "json" });
@@ -100,5 +103,5 @@ function readableError(error: unknown, { fallback, invalid = fallback, messages 
 }
 
 export function isInvalidReply(error: unknown) {
-  return error instanceof ValiError || error instanceof SyntaxError;
+  return error instanceof z.ZodError || error instanceof SyntaxError;
 }

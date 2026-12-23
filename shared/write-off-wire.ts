@@ -1,70 +1,63 @@
-import * as v from "valibot";
+import * as z from "zod";
 import { eventTimeSchema, inputIdSchema, matches, optionalTextSchema, parseInput, recordIdSchema } from "./http-values";
 import { auditFields, movementSchema, positiveQuantitySchema, quantitySchema, reasonSchema, recordHeader } from "./ledger-wire";
 import { maxStockQuantity } from "./stock-counts";
 import { wasteReasons, type WriteOffKind } from "./write-offs";
 
-const writeOffKindSchema = v.picklist(["waste", "representation"]);
-const wasteReasonSchema = v.picklist(wasteReasons);
+const writeOffKindSchema = z.enum(["waste", "representation"]);
+const wasteReasonSchema = z.enum(wasteReasons);
 const lineInputFields = { productId: inputIdSchema, note: optionalTextSchema(1000) };
-const unitLineSchema = v.object({
+const unitLineSchema = z.object({
   ...lineInputFields,
   quantity: positiveQuantitySchema,
-  bottleId: v.optional(v.never()),
-  amountCl: v.optional(v.never()),
+  bottleId: z.never().optional(),
+  amountCl: z.never().optional(),
 });
-const liquorLineSchema = v.object({
+const liquorLineSchema = z.object({
   ...lineInputFields,
   bottleId: inputIdSchema,
-  quantity: v.optional(v.never()),
-  amountCl: v.pipe(
-    v.number(),
-    v.check((cl) => {
-      const ml = Math.round(cl * 10);
-      return ml / 10 === cl && ml >= 1 && ml <= maxStockQuantity;
-    }, "Ange en positiv mängd i cl med högst en decimal."),
-  ),
+  quantity: z.never().optional(),
+  amountCl: z.number().refine((cl) => {
+    const ml = Math.round(cl * 10);
+    return ml / 10 === cl && ml >= 1 && ml <= maxStockQuantity;
+  }, "Ange en positiv mängd i cl med högst en decimal."),
 });
-export const writeOffLineInputSchema = v.union([unitLineSchema, liquorLineSchema]);
+export const writeOffLineInputSchema = z.union([unitLineSchema, liquorLineSchema]);
 const baseFields = {
   effectiveAt: eventTimeSchema,
-  lines: v.pipe(
-    v.array(
-      v.pipe(
-        writeOffLineInputSchema,
-        v.transform((line) =>
-          line.amountCl === undefined
-            ? { productId: line.productId, note: line.note, quantity: line.quantity }
-            : { productId: line.productId, note: line.note, bottleId: line.bottleId, quantity: Math.round(line.amountCl * 10) },
-        ),
+  lines: z
+    .array(
+      writeOffLineInputSchema.transform((line) =>
+        line.amountCl === undefined
+          ? { productId: line.productId, note: line.note, quantity: line.quantity }
+          : { productId: line.productId, note: line.note, bottleId: line.bottleId, quantity: Math.round(line.amountCl * 10) },
       ),
-    ),
-    v.minLength(1),
-    v.maxLength(100),
-  ),
+    )
+    .min(1)
+    .max(100),
   note: optionalTextSchema(1000),
   backdatingReason: reasonSchema,
 };
-export const wasteBodySchema = v.object({ ...baseFields, reason: wasteReasonSchema });
-export const representationBodySchema = v.object({ ...baseFields, reason: v.optional(v.null(), null) });
-export type WriteOffInput = v.InferOutput<typeof wasteBodySchema | typeof representationBodySchema>;
+export const wasteBodySchema = z.object({ ...baseFields, reason: wasteReasonSchema });
+export const representationBodySchema = z.object({ ...baseFields, reason: z.null().default(null) });
+export type WriteOffInput = z.output<typeof wasteBodySchema | typeof representationBodySchema>;
 export const parseWriteOffBody = (kind: WriteOffKind, body: unknown) =>
   parseInput(kind === "waste" ? wasteBodySchema : representationBodySchema, body);
 
-export const writeOffLineSchema = v.object({
+export const writeOffLineSchema = z.object({
   productId: recordIdSchema,
   quantity: quantitySchema,
-  note: v.nullable(v.string()),
-  bottleId: v.optional(recordIdSchema),
+  note: z.string().nullable(),
+  bottleId: recordIdSchema.optional(),
 });
-export const writeOffSummarySchema = v.object({ ...recordHeader, kind: writeOffKindSchema, reason: v.nullable(wasteReasonSchema) });
-export const writeOffSchema = v.object({
-  ...writeOffSummarySchema.entries,
+export const writeOffSummarySchema = z.object({ ...recordHeader, kind: writeOffKindSchema, reason: wasteReasonSchema.nullable() });
+export const writeOffSchema = z.object({
+  ...writeOffSummarySchema.shape,
   ...auditFields,
-  accountId: v.nullable(recordIdSchema),
-  note: v.nullable(v.string()),
-  lines: v.array(v.object({ ...writeOffLineSchema.entries, id: recordIdSchema })),
-  movements: v.array(movementSchema),
+  accountId: recordIdSchema.nullable(),
+  note: z.string().nullable(),
+  lines: z.array(z.object({ ...writeOffLineSchema.shape, id: recordIdSchema })),
+  movements: z.array(movementSchema),
 });
 export const isWriteOff = matches(writeOffSchema);
-export const writeOffListSchema = v.array(writeOffSummarySchema);
+export const writeOffListSchema = z.array(writeOffSummarySchema);

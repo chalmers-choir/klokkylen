@@ -2,7 +2,7 @@ import { parseInput } from "@klokkylen/contracts/http-values";
 import { sessionSchema, signInMethodsSchema, signInRoleSchema } from "@klokkylen/contracts/public-wire";
 import { Hono, type Context } from "hono";
 import { deleteCookie, getSignedCookie, setCookie, setSignedCookie } from "hono/cookie";
-import * as v from "valibot";
+import * as z from "zod";
 import { operation as describe } from "../openapi";
 import { signal } from "../telemetry";
 import type { HubSignIn } from "./hub";
@@ -36,7 +36,7 @@ export type AuthRouteOptions = {
   localSignIn: boolean;
 };
 
-const signInQuerySchema = v.object({ returnTo: v.optional(v.string()) });
+const signInQuerySchema = z.object({ returnTo: z.string().optional() });
 
 export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
   const secure = hub?.secure ?? false;
@@ -146,11 +146,8 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
       }
 
       const returnTo = localPath(decodeURIComponent(returnPath.join(".")));
-      const query = v.safeParse(
-        v.object({ state: v.string(), code: v.pipe(v.string(), v.nonEmpty()), error: v.optional(v.never()) }),
-        c.req.query(),
-      );
-      if (!query.success || query.output.state !== state) {
+      const query = z.object({ state: z.string(), code: z.string().min(1), error: z.never().optional() }).safeParse(c.req.query());
+      if (!query.success || query.data.state !== state) {
         signal("hub-callback-failed");
         return hubFailed(c, returnTo);
       }

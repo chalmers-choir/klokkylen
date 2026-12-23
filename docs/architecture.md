@@ -65,7 +65,7 @@ Every minute the API deletes images that were replaced or removed, and uploads a
 
 Reviewed in December 2026 against Hub, Bookie and the organization's [runtime contract](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md). The runtime contract, release process and shared packages are followed as they are. These differences are deliberate:
 
-- **Valibot, where Hub and Bookie use Zod.** The API's error messages and conversions build on it. Other apps meet only the OpenAPI contract, so changing would be a large rewrite with no gain for them.
+- **Routes are described with a small `operation()` helper**, where Hub and Bookie use `@hono/zod-openapi`. The schemas are Zod in all three. The helper is about 30 lines, and Zod writes the JSON Schema itself.
 - **`shared/` holds the contracts package**, imported as `@klokkylen/contracts`. Generated contracts are in `contracts/`, as in Bookie.
 - **Feature folders sit directly in `src/`**, and tests sit beside the code, as in Hub.
 
