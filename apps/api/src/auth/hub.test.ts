@@ -1,5 +1,6 @@
-import { expect, test } from "bun:test";
-import { hubStatus, readHubConfig } from "./hub";
+import { expect, spyOn, test } from "bun:test";
+import { withLogContext } from "@chalmers-choir/logging";
+import { createHubSignIn, hubStatus, readHubConfig } from "./hub";
 
 const complete = {
   KLOKKYLEN_HUB_ISSUER: "https://hub.example",
@@ -30,4 +31,19 @@ test("requires a separate 256-bit Hub token key", () => {
   expect(readHubConfig(withoutKey)).toBeUndefined();
   expect(() => readHubConfig({ ...complete, KLOKKYLEN_HUB_TOKEN_KEY: "short" })).toThrow("KLOKKYLEN_HUB_TOKEN_KEY");
   expect(() => readHubConfig({ ...complete, KLOKKYLEN_COOKIE_SECRET: key })).toThrow("KLOKKYLEN_HUB_TOKEN_KEY");
+});
+
+test("calls Hub with the current request ID", async () => {
+  const settings = readHubConfig(complete)!;
+  const sent: (string | null)[] = [];
+  const hub = spyOn(globalThis, "fetch").mockImplementation((async (_url: string, init?: RequestInit) => {
+    sent.push(new Headers(init?.headers).get("x-request-id"));
+    return Response.json({ issuer: settings.expectedIssuer, authorization_endpoint: "https://hub.example/authorize" });
+  }) as typeof fetch);
+  try {
+    await withLogContext({ requestId: "r1" }, () => createHubSignIn(settings).begin());
+  } finally {
+    hub.mockRestore();
+  }
+  expect(sent).toEqual(["r1"]);
 });
