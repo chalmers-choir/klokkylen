@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
-    "@chalmers-choir/release-notes": "0.1.2",
+    "@chalmers-choir/release-notes": "0.2.0",
     "@klokkylen/contracts": "workspace:*",
     "@tanstack/charts": "1.5.0",
     "@tanstack/react-form": "1.33.6",
