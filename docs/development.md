@@ -26,7 +26,7 @@ An empty database is fine for most work. For a year of realistic history, fill a
 DEMO_DATABASE_URL=postgres://user:password@localhost:5432/klokkylen_demo bun run db:seed:demo
 ```
 
-It saves records through the same code as the app, including voids, backdated records and part-full bottles, and refuses a database that already has inventory. `REFERENCE_DATABASE_URL=… bun run db:seed:reference` adds only a product catalogue and can be run again.
+It saves records through the same code as the app, including voids, backdated records and part-full bottles, and refuses a database that already has inventory. Shared dev runs the same command in the API image, where `ENVIRONMENT=development` lets it use `DATABASE_URL`. `REFERENCE_DATABASE_URL=… bun run db:seed:reference` adds only a product catalogue and can be run again.
 
 Receipt images need S3 settings (see `.env.example`). Everything else works without them.
 
