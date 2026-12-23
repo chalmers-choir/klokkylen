@@ -25,14 +25,14 @@ jobs:
       - run: bun run lint
       - run: bun run format:check
       - run: git diff --exit-code -- apps/web/src/routeTree.gen.ts
-      - run: bun test apps/web shared
+      - run: bun run test:unit
 
-  # The API, ledger and contract suites need PostgreSQL; without a database they skip and pass.
+  # The database suites. test:integration creates, migrates and drops its own database on this server.
   api:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgres://klokkylen:ci-only@127.0.0.1:5432/klokkylen_test
-      CATALOGUE_TEST_DATABASE_URL: postgres://klokkylen:ci-only@127.0.0.1:5432/klokkylen_test
+      TEST_DATABASE_URL: postgres://klokkylen:ci-only@127.0.0.1:5432/klokkylen_test
     steps:
       # Start the disposable database while checkout and Bun setup run.
       - name: Start PostgreSQL
@@ -47,18 +47,18 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bun run check:generated
-      - name: Migrate database
-        run: &migrate |
+      - name: Wait for PostgreSQL
+        run: &wait-for-postgres |
           for _ in {1..60}; do
             if docker exec ci-postgres pg_isready -q -d "$DATABASE_URL" 2>/dev/null; then
-              exec bun run --cwd apps/api db:migrate
+              exit 0
             fi
             sleep 0.5
           done
           cat "$RUNNER_TEMP/postgres.log"
           docker logs ci-postgres
           exit 1
-      - run: bun run test:db
+      - run: bun run test:integration
       - run: bun run --cwd apps/api build
 
   browser:
@@ -81,9 +81,10 @@ jobs:
           install_pid=$!
           bun run --cwd apps/web build
           wait "$install_pid"
-      - name: Migrate database
-        run: *migrate
-      - run: BROWSER_DATABASE_URL="$DATABASE_URL" bun run playwright test
+      - name: Wait for PostgreSQL
+        run: *wait-for-postgres
+      - run: bun run --cwd apps/api db:migrate
+      - run: BROWSER_DATABASE_URL="$DATABASE_URL" bun run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

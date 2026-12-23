@@ -1,13 +1,11 @@
 import { afterAll, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+import { testDatabase } from "../db/test-database";
 import { klokkylenRolesClaim } from "./hub-roles";
 import { createSessions, pruneExpiredSessions, sessionCookie } from "./sessions";
 
-const url = process.env.CATALOGUE_TEST_DATABASE_URL;
-const client = url ? postgres(url) : undefined;
-const integrationTest = test.skipIf(!client);
-afterAll(async () => client?.end());
+const client = testDatabase();
+afterAll(async () => client.end());
 
 const minute = 60 * 1000;
 const adminClaims = { [klokkylenRolesClaim]: ["klokkyl_admin"] };
@@ -15,7 +13,7 @@ const adminClaims = { [klokkylenRolesClaim]: ["klokkyl_admin"] };
 function setup(userInfo: (accessToken: string, subject: string) => Promise<Record<string, unknown>>) {
   let now = new Date("2026-12-07T12:00:00Z");
   const calls: string[] = [];
-  const sessions = createSessions(drizzle({ client: client! }), {
+  const sessions = createSessions(drizzle({ client: client }), {
     tokenKey: Buffer.alloc(32, 1),
     now: () => now,
     fetchUserInfo: async (accessToken, subject) => {
@@ -43,7 +41,7 @@ function setup(userInfo: (accessToken: string, subject: string) => Promise<Recor
 
 const headers = (token: string) => new Headers({ cookie: `${sessionCookie(false)}=${token}` });
 
-integrationTest("rechecks the admin claim at most every five minutes", async () => {
+test("rechecks the admin claim at most every five minutes", async () => {
   let claims: Record<string, unknown> = adminClaims;
   const t = setup(async () => claims);
   const { token } = await t.signIn(true);
@@ -66,7 +64,7 @@ integrationTest("rechecks the admin claim at most every five minutes", async () 
   expect(await t.sessions.resolveViewer(headers(token))).not.toBeNull();
 });
 
-integrationTest("denies admin work when a due check fails, and retries on the next request", async () => {
+test("denies admin work when a due check fails, and retries on the next request", async () => {
   let fail = true;
   const t = setup(async () => {
     if (fail) throw new Error("Hub is down");
@@ -79,7 +77,7 @@ integrationTest("denies admin work when a due check fails, and retries on the ne
   expect(await (await t.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("granted");
 });
 
-integrationTest("concurrent requests share a due role check and observe the downgrade", async () => {
+test("concurrent requests share a due role check and observe the downgrade", async () => {
   const entered = Promise.withResolvers<void>();
   const claims = Promise.withResolvers<Record<string, unknown>>();
   const t = setup(() => {
@@ -97,7 +95,7 @@ integrationTest("concurrent requests share a due role check and observe the down
   expect(t.calls).toHaveLength(1);
 });
 
-integrationTest("a late result cannot overwrite a newer role check from another process", async () => {
+test("a late result cannot overwrite a newer role check from another process", async () => {
   const entered = Promise.withResolvers<void>();
   const claims = Promise.withResolvers<Record<string, unknown>>();
   const earlier = setup(() => {
@@ -120,7 +118,7 @@ integrationTest("a late result cannot overwrite a newer role check from another 
   expect(await (await later.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("denied");
 });
 
-integrationTest("sign-out during a due role check prevents the stale grant", async () => {
+test("sign-out during a due role check prevents the stale grant", async () => {
   const entered = Promise.withResolvers<void>();
   const claims = Promise.withResolvers<Record<string, unknown>>();
   const t = setup(() => {
@@ -140,7 +138,7 @@ integrationTest("sign-out during a due role check prevents the stale grant", asy
   expect(await pending).toBe("denied");
 });
 
-integrationTest("asks for Hub renewal as soon as the Hub token expires", async () => {
+test("asks for Hub renewal as soon as the Hub token expires", async () => {
   const t = setup(async () => adminClaims);
   const { token } = await t.signIn(true, 3 * minute);
   t.advance(3 * minute - 1);
@@ -150,7 +148,7 @@ integrationTest("asks for Hub renewal as soon as the Hub token expires", async (
   expect(t.calls).toHaveLength(0);
 });
 
-integrationTest("never grants admin to a member, even when the Hub check is due", async () => {
+test("never grants admin to a member, even when the Hub check is due", async () => {
   const t = setup(async () => adminClaims);
   const { token } = await t.signIn(false);
   expect(await (await t.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("denied");
@@ -159,7 +157,7 @@ integrationTest("never grants admin to a member, even when the Hub check is due"
   expect(await (await t.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("granted");
 });
 
-integrationTest("ends sessions after four hours or on sign-out", async () => {
+test("ends sessions after four hours or on sign-out", async () => {
   const t = setup(async () => adminClaims);
   const first = await t.signIn(false);
   const second = await t.signIn(false);
@@ -175,7 +173,7 @@ integrationTest("ends sessions after four hours or on sign-out", async () => {
   expect(await t.sessions.resolveViewer(new Headers({ cookie: `${sessionCookie(false)}=forged` }))).toBeNull();
 });
 
-integrationTest("keys accounts by issuer and subject and keeps the latest name", async () => {
+test("keys accounts by issuer and subject and keeps the latest name", async () => {
   const t = setup(async () => adminClaims);
   const identity = { issuer: "https://hub.test", subject: crypto.randomUUID(), hubAccessToken: "x", admin: false };
   const hubTokenExpiresAt = new Date("2026-12-07T13:00:00Z");
@@ -187,8 +185,8 @@ integrationTest("keys accounts by issuer and subject and keeps the latest name",
   expect(other.accountId).not.toBe(first.accountId);
 });
 
-integrationTest("pruning removes expired credentials and preserves unexpired sessions", async () => {
-  const db = drizzle({ client: client! });
+test("pruning removes expired credentials and preserves unexpired sessions", async () => {
+  const db = drizzle({ client: client });
   const now = new Date("2001-01-01T00:00:00.000Z");
   const sessions = createSessions(db, { now: () => now, fetchUserInfo: async () => ({}) });
   const expired = await sessions.issueLocal("member");
@@ -203,10 +201,10 @@ integrationTest("pruning removes expired credentials and preserves unexpired ses
   await sessions.end(headers(active.token));
 });
 
-integrationTest("rejects existing cookies after the configured Hub issuer changes", async () => {
+test("rejects existing cookies after the configured Hub issuer changes", async () => {
   const original = setup(async () => adminClaims);
   const { token } = await original.signIn(true);
-  const sessions = createSessions(drizzle({ client: client! }), {
+  const sessions = createSessions(drizzle({ client: client }), {
     now: () => new Date("2026-12-07T12:00:00Z"),
     tokenKey: Buffer.alloc(32, 1),
     acceptsIssuer: (issuer) => issuer === "https://new-issuer.test",
@@ -216,14 +214,14 @@ integrationTest("rejects existing cookies after the configured Hub issuer change
   expect(await sessions.resolveViewer(headers(token))).toBeNull();
 });
 
-integrationTest("stores encrypted Hub tokens and ends Hub sessions when the key rotates", async () => {
+test("stores encrypted Hub tokens and ends Hub sessions when the key rotates", async () => {
   const original = setup(async () => adminClaims);
   const { token, accountId } = await original.signIn(true);
   const local = await original.sessions.issueLocal("admin");
-  const [stored] = await client!`select encrypted_hub_token from klokkylen.sessions where account_id = ${accountId}`;
+  const [stored] = await client`select encrypted_hub_token from klokkylen.sessions where account_id = ${accountId}`;
   expect(stored!.encrypted_hub_token).not.toContain("hub-token-");
 
-  const rotated = createSessions(drizzle({ client: client! }), {
+  const rotated = createSessions(drizzle({ client: client }), {
     tokenKey: Buffer.alloc(32, 2),
     now: () => new Date("2026-12-07T12:00:00Z"),
     fetchUserInfo: async () => adminClaims,

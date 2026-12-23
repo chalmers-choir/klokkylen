@@ -2,15 +2,13 @@ import { afterAll, expect, test } from "bun:test";
 import type { BottleActionResult, LiquorBottle, LiquorProduct } from "@klokkylen/contracts/liquor";
 import { isBottleActionResult, isLiquorProductDetail, isLiquorProductList } from "@klokkylen/contracts/liquor-wire";
 import type { StockPurchase } from "@klokkylen/contracts/stock-purchases";
-import postgres from "postgres";
 import { createApp } from "../app";
 import { signedInAsAdmin } from "../auth/test-access";
+import { testDatabase } from "../db/test-database";
 
-const url = process.env.CATALOGUE_TEST_DATABASE_URL;
-const client = url ? postgres(url) : undefined;
+const client = testDatabase();
 const app = createApp(client, signedInAsAdmin);
-const integrationTest = test.skipIf(!client);
-afterAll(async () => client?.end());
+afterAll(async () => client.end());
 
 function request(path: string, method = "GET", body?: unknown, key?: string) {
   return app.request("/api" + path, {
@@ -68,7 +66,7 @@ function voidRecord(id: string) {
   return request(`/records/${id}/void`, "POST", { reason: "Pressed the wrong bottle" });
 }
 
-integrationTest("a voided bottle action retains its bottle and can be entered again at the original time", async () => {
+test("a voided bottle action retains its bottle and can be entered again at the original time", async () => {
   const product = await register();
   await buy(product, 2, 40000);
   const stock = await bottles(product);
@@ -98,7 +96,7 @@ integrationTest("a voided bottle action retains its bottle and can be entered ag
   }
 });
 
-integrationTest("an Inköp of 2 bottles of a 70 cl product creates 2 bottles of 700 ml, each at its own cost", async () => {
+test("an Inköp of 2 bottles of a 70 cl product creates 2 bottles of 700 ml, each at its own cost", async () => {
   const gin = await register();
   const purchase = await buy(gin, 2, 59800);
   expect(purchase.movements).toEqual([
@@ -118,7 +116,7 @@ integrationTest("an Inköp of 2 bottles of a 70 cl product creates 2 bottles of 
   expect(await liquorProduct(gin)).toMatchObject({ remainingMl: 2100, opened: 0, unopened: 3, hasPastStock: false, volumeMl: 700 });
 });
 
-integrationTest("Töm brings a bottle to 0 ml and voiding it restores the remaining volume", async () => {
+test("Töm brings a bottle to 0 ml and voiding it restores the remaining volume", async () => {
   const rum = await register();
   await buy(rum, 2, 40000);
   const [first] = await bottles(rum);
@@ -135,7 +133,7 @@ integrationTest("Töm brings a bottle to 0 ml and voiding it restores the remain
   expect(await liquorProduct(rum)).toMatchObject({ remainingMl: 1400, unopened: 2, hasPastStock: false });
 });
 
-integrationTest("Öppna sets opened without changing stock and voiding it clears the status", async () => {
+test("Öppna sets opened without changing stock and voiding it clears the status", async () => {
   const vodka = await register();
   await buy(vodka, 1, 20000);
   const [bottle] = await bottles(vodka);
@@ -152,7 +150,7 @@ integrationTest("Öppna sets opened without changing stock and voiding it clears
   expect((await act(bottle!, "opening")).status).toBe(201);
 });
 
-integrationTest("a retried Töm returns the original result and posts once", async () => {
+test("a retried Töm returns the original result and posts once", async () => {
   const whisky = await register();
   await buy(whisky, 1, 50000);
   const [bottle] = await bottles(whisky);
@@ -164,7 +162,7 @@ integrationTest("a retried Töm returns the original result and posts once", asy
   expect((await act(bottle!, "opening", {}, key)).status).toBe(409);
 });
 
-integrationTest("Töm takes a backdated time, needs liquor in the bottle then, and voiding the Inköp removes its bottles", async () => {
+test("Töm takes a backdated time, needs liquor in the bottle then, and voiding the Inköp removes its bottles", async () => {
   const brandy = await register();
   const purchase = await buy(brandy, 1, 30000, minutesAgo(60));
   const [bottle] = await bottles(brandy);
@@ -181,7 +179,7 @@ integrationTest("Töm takes a backdated time, needs liquor in the bottle then, a
   expect(await liquorProduct(brandy)).toMatchObject({ remainingMl: 700, hasPastStock: false });
 });
 
-integrationTest("Sprit lists liquor only and refuses actions on unknown bottles", async () => {
+test("Sprit lists liquor only and refuses actions on unknown bottles", async () => {
   const beer = await register("unit");
   expect((await request(`/liquor/${beer}`)).status).toBe(404);
   expect(await liquorProduct(beer)).toBeUndefined();
@@ -189,7 +187,7 @@ integrationTest("Sprit lists liquor only and refuses actions on unknown bottles"
   expect((await request(`/liquor/bottles/${crypto.randomUUID()}/emptying`, "POST", { effectiveAt: "yesterday" })).status).toBe(400);
 });
 
-integrationTest("bottle actions validate and clamp the effective time before checking the bottle", async () => {
+test("bottle actions validate and clamp the effective time before checking the bottle", async () => {
   const gin = await register();
   await buy(gin, 1, 20000);
   const [bottle] = await bottles(gin);

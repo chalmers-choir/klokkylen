@@ -2,15 +2,13 @@ import { afterAll, expect, test } from "bun:test";
 import type { LiquorProductDetail } from "@klokkylen/contracts/liquor";
 import type { StockPurchase } from "@klokkylen/contracts/stock-purchases";
 import type { WriteOff, WriteOffSummary } from "@klokkylen/contracts/write-offs";
-import postgres from "postgres";
 import { createApp } from "../app";
 import { signedInAsAdmin } from "../auth/test-access";
+import { testDatabase } from "../db/test-database";
 
-const url = process.env.CATALOGUE_TEST_DATABASE_URL;
-const client = url ? postgres(url) : undefined;
+const client = testDatabase();
 const app = createApp(client, signedInAsAdmin);
-const integrationTest = test.skipIf(!client);
-afterAll(async () => client?.end());
+afterAll(async () => client.end());
 
 function request(path: string, method = "GET", body?: unknown, key?: string) {
   return app.request("/api" + path, {
@@ -43,14 +41,14 @@ async function purchase(productId: string, quantity: number, netAmountMinor: num
 }
 
 async function balance(productId: string) {
-  const [row] = await client!<{ quantity: number; average: number }[]>`
+  const [row] = await client<{ quantity: number; average: number }[]>`
     select quantity, average_cost_minor::float as average from klokkylen.product_balances where product_id = ${productId}`;
   return row ?? { quantity: 0, average: 0 };
 }
 
 const save = (kind: "waste" | "representation", body: object, key?: string) => request("/" + kind, "POST", body, key);
 
-integrationTest("Svinn lowers the balance and is valued at the average cost on hand", async () => {
+test("Svinn lowers the balance and is valued at the average cost on hand", async () => {
   const beer = await register();
   await purchase(beer, 2, 2000, minutesAgo(30));
   await purchase(beer, 2, 6000, minutesAgo(20));
@@ -78,7 +76,7 @@ integrationTest("Svinn lowers the balance and is valued at the average cost on h
   expect(listed.find(({ id }) => id === saved.id)).toMatchObject({ kind: "waste", reason: "broken" });
 });
 
-integrationTest("Representation posts the same way without a reason category, and the kinds stay apart", async () => {
+test("Representation posts the same way without a reason category, and the kinds stay apart", async () => {
   const beer = await register();
   await purchase(beer, 5, 5000);
   const response = await save("representation", { effectiveAt: minutesAgo(1), lines: [{ productId: beer, quantity: 2 }] });
@@ -96,7 +94,7 @@ integrationTest("Representation posts the same way without a reason category, an
   expect(((await (await request("/waste")).json()) as WriteOffSummary[]).some(({ id }) => id === saved.id)).toBe(false);
 });
 
-integrationTest("validates the reason category and the lines", async () => {
+test("validates the reason category and the lines", async () => {
   const beer = await register();
   const gin = await register("liquor");
   await purchase(beer, 5, 5000);
@@ -129,7 +127,7 @@ integrationTest("validates the reason category and the lines", async () => {
   expect(old.status).toBe(201);
 });
 
-integrationTest("voiding restores the balance and the write-off can be entered again", async () => {
+test("voiding restores the balance and the write-off can be entered again", async () => {
   const beer = await register();
   await purchase(beer, 4, 4000);
   const body = { effectiveAt: minutesAgo(5), reason: "spilt", lines: [{ productId: beer, quantity: 3 }] };
@@ -148,7 +146,7 @@ integrationTest("voiding restores the balance and the write-off can be entered a
   expect(await balance(beer)).toEqual({ quantity: 2, average: 1000 });
 });
 
-integrationTest("an earlier change re-posts a later write-off at the new average cost", async () => {
+test("an earlier change re-posts a later write-off at the new average cost", async () => {
   const beer = await register();
   await purchase(beer, 2, 2000, minutesAgo(30));
   const dear = await purchase(beer, 2, 6000, minutesAgo(20));
@@ -174,7 +172,7 @@ integrationTest("an earlier change re-posts a later write-off at the new average
   expect(await balance(beer)).toEqual({ quantity: -1, average: 1000 });
 });
 
-integrationTest("replaying an Idempotency-Key returns the original write-off and posts nothing new", async () => {
+test("replaying an Idempotency-Key returns the original write-off and posts nothing new", async () => {
   const beer = await register();
   await purchase(beer, 5, 5000);
   const body = { effectiveAt: minutesAgo(1), reason: "expired", lines: [{ productId: beer, quantity: 2 }] };
@@ -194,7 +192,7 @@ integrationTest("replaying an Idempotency-Key returns the original write-off and
 });
 
 for (const kind of ["waste", "representation"] as const) {
-  integrationTest(`${kind} records 20 cl from an individual bottle at its own cost and opens it`, async () => {
+  test(`${kind} records 20 cl from an individual bottle at its own cost and opens it`, async () => {
     const gin = await register("liquor");
     await purchase(gin, 1, 21000);
     const stock = async () => (await (await request(`/liquor/${gin}`)).json()) as LiquorProductDetail;
@@ -220,7 +218,7 @@ for (const kind of ["waste", "representation"] as const) {
   });
 }
 
-integrationTest("an outflow beyond the expected fill can be resolved by counting that bottle at zero", async () => {
+test("an outflow beyond the expected fill can be resolved by counting that bottle at zero", async () => {
   const gin = await register("liquor");
   await purchase(gin, 1, 7000, minutesAgo(40));
   await purchase(gin, 1, 70000, minutesAgo(35));
@@ -249,7 +247,7 @@ integrationTest("an outflow beyond the expected fill can be resolved by counting
   expect(await resolved.json()).toMatchObject({ bottles: [{ bottleId, differenceMl: 130, remainingMl: 0 }] });
 });
 
-integrationTest("the Svinn, Inköp and count lists page after the last record of each page", async () => {
+test("the Svinn, Inköp and count lists page after the last record of each page", async () => {
   const beer = await register();
   const times = [minutesAgo(3), minutesAgo(2), minutesAgo(1)];
   await purchase(beer, 9, 9000, minutesAgo(4));

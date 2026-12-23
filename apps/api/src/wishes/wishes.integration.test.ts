@@ -1,14 +1,13 @@
 import { afterAll, expect, test } from "bun:test";
 import type { WishGroup } from "@klokkylen/contracts/wishes";
-import postgres from "postgres";
 import { memberTestApp } from "../auth/member-test-app";
+import { testDatabase } from "../db/test-database";
 
-const url = process.env.CATALOGUE_TEST_DATABASE_URL;
-const client = url ? postgres(url) : undefined;
-afterAll(async () => client?.end());
+const client = testDatabase();
+afterAll(async () => client.end());
 
-test.skipIf(!client)("groups Systembolaget links by product, counts each member once, and starts fresh after archive", async () => {
-  const { app, signIn } = memberTestApp(client!);
+test("groups Systembolaget links by product, counts each member once, and starts fresh after archive", async () => {
+  const { app, signIn } = memberTestApp(client);
   const admin = await signIn({ admin: true });
   const first = await signIn();
   const second = await signIn();

@@ -3,16 +3,14 @@ import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
 import type { VoidedRecord } from "@klokkylen/contracts/ledger";
 import { isRecordDetail, isRecordList } from "@klokkylen/contracts/ledger-wire";
 import type { StockPurchase } from "@klokkylen/contracts/stock-purchases";
-import postgres from "postgres";
 import { createApp } from "../app";
 import { memberTestApp } from "../auth/member-test-app";
 import { signedInAsAdmin } from "../auth/test-access";
+import { testDatabase } from "../db/test-database";
 
-const url = process.env.CATALOGUE_TEST_DATABASE_URL;
-const client = url ? postgres(url) : undefined;
+const client = testDatabase();
 const app = createApp(client, signedInAsAdmin);
-const integrationTest = test.skipIf(!client);
-afterAll(async () => client?.end());
+afterAll(async () => client.end());
 
 function request(path: string, method = "GET", body?: unknown, key?: string) {
   return app.request("/api" + path, {
@@ -37,7 +35,7 @@ async function register() {
 }
 
 async function availability(productId: string) {
-  const member = await memberTestApp(client!).signIn();
+  const member = await memberTestApp(client).signIn();
   const response = await member.request("/products/fridge");
   expect(response.status).toBe(200);
   return ((await response.json()) as FridgeDrink[]).find(({ id }) => id === productId)?.availability;
@@ -66,7 +64,7 @@ function voidRecord(id: string, body: unknown, key?: string) {
   return request(`/records/${id}/void`, "POST", body, key);
 }
 
-integrationTest("voiding an Inköp reverses its effect on balances and average cost and keeps it visible", async () => {
+test("voiding an Inköp reverses its effect on balances and average cost and keeps it visible", async () => {
   const beer = await register();
   const first = await savePurchase(beer, minutesAgo(30), 10, 8000);
   const second = await savePurchase(beer, minutesAgo(20), 2, 2800);
@@ -96,7 +94,7 @@ integrationTest("voiding an Inköp reverses its effect on balances and average c
   expect(await availability(beer)).toBe("Low stock");
 });
 
-integrationTest("the record log shows movements, filters by drink, and retains voided records", async () => {
+test("the record log shows movements, filters by drink, and retains voided records", async () => {
   const beer = await register();
   const other = await register();
   const saved = await savePurchase(beer, minutesAgo(5), 4, 4000, { supplier: { name: "Record log supplier" } });
@@ -133,7 +131,7 @@ integrationTest("the record log shows movements, filters by drink, and retains v
   ]);
 });
 
-integrationTest("a backdated Inköp recalculates the later running balances and costs of the drinks it touches", async () => {
+test("a backdated Inköp recalculates the later running balances and costs of the drinks it touches", async () => {
   const beer = await register();
   const other = await register();
   const first = await savePurchase(beer, minutesAgo(10), 10, 10000);
@@ -157,7 +155,7 @@ integrationTest("a backdated Inköp recalculates the later running balances and 
   expect(await availability(beer)).toBe("In stock");
 });
 
-integrationTest("voiding without a reason, or backdating more than 7 days without one, is rejected", async () => {
+test("voiding without a reason, or backdating more than 7 days without one, is rejected", async () => {
   const beer = await register();
   const recent = await savePurchase(beer, daysAgo(6), 2, 2000);
   expect(recent.backdatingReason).toBeNull();
@@ -181,7 +179,7 @@ integrationTest("voiding without a reason, or backdating more than 7 days withou
   expect((await stockPurchase(recent.id)).status).toBe("saved");
 });
 
-integrationTest("a retried void returns the original result and a second void is refused", async () => {
+test("a retried void returns the original result and a second void is refused", async () => {
   const beer = await register();
   const saved = await savePurchase(beer, minutesAgo(3), 4, 4000);
   const key = crypto.randomUUID();
@@ -199,11 +197,11 @@ integrationTest("a retried void returns the original result and a second void is
   expect(await availability(beer)).toBe("Sold out");
 });
 
-integrationTest("the log includes all record kinds and the removed event endpoints return 404", async () => {
+test("the log includes all record kinds and the removed event endpoints return 404", async () => {
   const kinds = ["stock-purchase", "stock-count", "waste", "representation", "bottle-opening", "bottle-emptying", "price", "sale"] as const;
   const ids: string[] = [];
   for (const kind of kinds) {
-    const rows = await client!`insert into klokkylen.records (kind, effective_at, recorded_at, waste_reason)
+    const rows = await client`insert into klokkylen.records (kind, effective_at, recorded_at, waste_reason)
       values (${kind}, now() - interval '1 hour', now(), ${kind === "waste" ? "broken" : null}) returning id`;
     ids.push(rows[0]!.id);
   }
@@ -222,7 +220,7 @@ integrationTest("the log includes all record kinds and the removed event endpoin
   expect((await request("/history/events/actors")).status).toBe(404);
 });
 
-integrationTest("price records display the Oslo effective day independently of when they are recorded", async () => {
+test("price records display the Oslo effective day independently of when they are recorded", async () => {
   const product = await register();
   const response = await request(`/products/${product}/prices`, "POST", { effectiveDate: "2099-07-01", amountMinor: 3500 });
   expect(response.status).toBe(201);
@@ -245,7 +243,7 @@ integrationTest("price records display the Oslo effective day independently of w
   expect(listed.find((record: { id: string }) => record.id === id)).toMatchObject({ effectiveAt: detail.effectiveAt });
 });
 
-integrationTest("pages through the record log after the last record of each page", async () => {
+test("pages through the record log after the last record of each page", async () => {
   const product = await register();
   for (const day of ["2030-01-01", "2030-02-01", "2030-03-01", "2030-04-01"]) {
     expect((await request(`/products/${product}/prices`, "POST", { amountMinor: 3000, effectiveDate: day })).status).toBe(201);
@@ -267,10 +265,10 @@ integrationTest("pages through the record log after the last record of each page
   expect((await request("/records?before=not-a-record")).status).toBe(404);
 });
 
-integrationTest("downloads every matching record as Swedish Excel CSV despite list pagination", async () => {
+test("downloads every matching record as Swedish Excel CSV despite list pagination", async () => {
   const note = '=Klok;"CSV"';
   const day = "2000-01-02";
-  const rows = await client!`
+  const rows = await client`
     insert into klokkylen.records (kind, effective_at, recorded_at, note)
     select 'price', '2000-01-02T00:00:00Z', '2000-01-02T00:00:00Z', ${note}
     from generate_series(1, 130)
@@ -292,6 +290,6 @@ integrationTest("downloads every matching record as Swedish Excel CSV despite li
       expect(await download.text()).toContain(";Sprit;");
     }
   } finally {
-    await client!`delete from klokkylen.records where id in ${client!(rows.map(({ id }) => id))}`;
+    await client`delete from klokkylen.records where id in ${client(rows.map(({ id }) => id))}`;
   }
 });
