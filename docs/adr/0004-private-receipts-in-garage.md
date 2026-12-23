@@ -1,6 +1,6 @@
 # 4. Store private receipt images in Garage
 
-Accepted 2026-12-21. Supersedes [ADR 0002](0002-store-receipt-images-in-postgresql.md).
+Accepted 2026-12-21. Supersedes [ADR 0002](0002-store-receipt-images-in-postgresql.md). See [architecture](../architecture.md#receipt-images) and [operations](../operations.md#receipt-images) for how it works today.
 
 CSK now operates a shared private S3 service. Keeping photos in Garage lets browsers upload directly and keeps binary data out of inventory queries and database backups.
 
@@ -14,4 +14,4 @@ Commit an upload row before issuing a five-minute PUT for a random staging key. 
 
 There is no atomic commit across PostgreSQL and Garage. A minute-by-minute API task retries outstanding deletes using the upload rows. Removal and replacement clear the old position. Physical deletion of a purchase receipt clears its foreign key. Voiding keeps evidence with the historical record. Clean staging objects and abandoned uploads after 30 minutes, allowing for in-flight transfers. An interrupted final write is covered by the pre-existing upload row.
 
-Back up and restore PostgreSQL and Garage together. Verify that every active attachment resolves after a restore before resuming cleanup. See the [storage setup](../../README.md#receipt-storage).
+Back up and restore PostgreSQL and Garage together. Verify that every active attachment resolves after a restore before resuming cleanup.

@@ -1,8 +1,6 @@
-# Klokkylen
+# Glossary
 
-Klokkylen tracks drinks kept at Klok and shows members what is available to buy.
-
-## Language
+The words Klokkylen uses, with the Swedish term from the app in parentheses. Use them in code, tests and issues.
 
 **Stock**
 

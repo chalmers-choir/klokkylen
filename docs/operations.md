@@ -1,0 +1,90 @@
+# Operations
+
+[csk-infra](https://github.com/chalmers-choir/csk-infra) runs Klokkylen: its [stack](https://github.com/chalmers-choir/csk-infra/blob/main/base/klokkylen/compose.yml), secrets, database and storage are set up there. This page covers what is specific to the app.
+
+## What runs
+
+[deploy/Dockerfile](../deploy/Dockerfile) builds two images.
+
+| Image           | Runs                                                                               | Port |
+| --------------- | ---------------------------------------------------------------------------------- | ---- |
+| `klokkylen-api` | The API. The same image applies migrations with `bun run db:migrate` and exits.    | 3000 |
+| `klokkylen-web` | Caddy with the web app, the security headers and `/api/*` forwarded to `api:3000`. | 8080 |
+
+Run the migration as a one-off job before the API starts, from the same image. The API connects as a database user that can only read and write rows; only the migration job gets the owner's password.
+
+On SIGTERM the API finishes open requests and closes the database before exiting. It gives up after 8 seconds.
+
+## Configuration
+
+The API checks its settings at startup and stops if one is set but invalid. The startup log lists which features are on and what is missing.
+
+| Setting                                                                     | Purpose                                                                                 |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                              | Required. Klokkylen's own PostgreSQL database.                                          |
+| `ENVIRONMENT`                                                               | `development`, `test`, `preview`, `staging` or `production`, reported by `/api/health`. |
+| `KLOKKYLEN_ORIGIN`                                                          | The public address, such as `https://klokkylen.chalmerssangkor.se`.                     |
+| `KLOKKYLEN_HUB_*`, `KLOKKYLEN_COOKIE_SECRET`                                | [Hub sign-in](#hub-sign-in).                                                            |
+| `S3_*`                                                                      | [Receipt images](#receipt-images). Without them receipts are off and the rest works.    |
+| `KLOKKYLEN_DB_POOL_MAX`                                                     | Connections per API process, 2 by default.                                              |
+| `KLOKKYLEN_DB_CONNECT_TIMEOUT_SECONDS`, `KLOKKYLEN_DB_IDLE_TIMEOUT_SECONDS` | 5 and 20 by default.                                                                    |
+| `KLOKKYLEN_DB_STATEMENT_TIMEOUT_MS`                                         | Optional limit for each statement.                                                      |
+| `API_HOST`, `API_PORT`                                                      | Set by the image.                                                                       |
+| `TRUSTED_PROXIES` (web)                                                     | The HTTPS proxy's network, so rate limits see the visitor's address.                    |
+
+The image sets `APP_VERSION`; a value from Compose is ignored.
+
+## Hub sign-in
+
+Register a Login Client in Hub with the redirect URI `<KLOKKYLEN_ORIGIN>/api/auth/callback`, the scopes `openid profile` and the `klokkylen-access` claim group. Then set these together. While any is missing, Hub sign-in is off.
+
+| Setting                                                  | Value                                                                                                           |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `KLOKKYLEN_HUB_ISSUER`                                   | Hub's issuer address                                                                                            |
+| `KLOKKYLEN_HUB_CLIENT_ID`, `KLOKKYLEN_HUB_CLIENT_SECRET` | From the Login Client                                                                                           |
+| `KLOKKYLEN_COOKIE_SECRET`                                | `openssl rand -base64 32`. Signs the short-lived sign-in cookie. Changing it only cancels sign-ins in progress. |
+| `KLOKKYLEN_HUB_TOKEN_KEY`                                | Another `openssl rand -base64 32`. Encrypts stored Hub tokens. Changing it signs Hub members out.               |
+
+[Who may do what](architecture.md#sign-in-and-access) is described in the architecture guide. When switching to another Hub issuer, empty `klokkylen.sessions` before letting people in.
+
+## Receipt images
+
+Each environment has a private `klokkylen` bucket and its own key. [CSK's storage guide](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md) covers buckets, keys and CORS. Klokkylen adds these requirements:
+
+- `S3_ENDPOINT` must be the public hostname, because browsers upload straight to it. If that hostname changes, also change `connect-src` in [deploy/Caddyfile](../deploy/Caddyfile).
+- The key needs read and write access to its own bucket only.
+- Keep signed query strings out of access logs. They give access to the image until they expire.
+
+After a storage change, upload, replace and remove a receipt from the web app.
+
+## Health and logs
+
+`GET /api/health` answers 200 with `status`, `version` and `environment` when the database responds and has Klokkylen's schema, and 503 otherwise.
+
+The API writes one JSON line per request to stdout, with the route pattern, status and duration. Every response has an `X-Request-ID` that matches its log lines, including those about the database, Hub sign-in and unexpected errors. Errors are logged by class and PostgreSQL error code only. Addresses, headers, bodies and error messages are left out because they can hold personal data.
+
+Look out for 5xx responses, health answering 503 and repeated `hub-…-failed` events.
+
+A visitor may send 1,200 requests and 240 changes a minute to each API process, and gets 429 after that. Request bodies may be at most 1 MiB. Changes sent from another website are refused; if a proxy rewrites `Host`, `KLOKKYLEN_ORIGIN` must be set for older browsers to get through.
+
+## Maintenance menu
+
+Open a console in the `api` container and run `bun cli.ts`, or `bun cli.ts --simple` for numbered choices. Check that the banner names the environment you meant. Single checks exit with 1 on failure:
+
+```sh
+bun cli.ts health
+bun cli.ts db check
+```
+
+`db check` proves the tables can be read, not that every migration has run.
+
+## Sessions
+
+Expired sessions are refused at once and removed when someone signs in. To clear them during quiet periods as well, schedule `bun run sessions:prune` in the `api` image every hour.
+
+## Backup and restore
+
+- Back up PostgreSQL and the receipt bucket together. Purchases point to images by key.
+- Leave sessions out of database dumps: `pg_dump --exclude-table-data=klokkylen.sessions`. They hold encrypted Hub tokens.
+- After a restore, run `TRUNCATE TABLE klokkylen.sessions` before letting people in, and keep `klokkylen.accounts`, which the audit trail refers to. Check that an old cookie gets 401 from `/api/auth/session`.
+- Check that every receipt image opens before the API runs with S3 settings again. Its clean-up deletes images that the restored database marks as removed.
