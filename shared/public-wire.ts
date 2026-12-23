@@ -101,4 +101,5 @@ export const healthSchema = z.object({
   version: z.string(),
   environment: z.enum(environments).optional(),
 });
+export const unavailableSchema = healthSchema.extend({ status: z.literal("unavailable") });
 export const errorBodySchema = z.object({ code: z.string().optional(), error: z.string().optional() });

@@ -13,6 +13,8 @@ export type Operation = {
   /** The JSON of a successful reply, `"csv"` for a download, or nothing for an empty or redirecting one. */
   response?: WireSchema | "csv";
   status?: 200 | 201 | 204 | 303;
+  /** Failures whose JSON isn't the usual error body, by status. */
+  failures?: Record<number, { description: string; response: WireSchema }>;
 };
 
 const operations = new WeakMap<object, Operation>();
