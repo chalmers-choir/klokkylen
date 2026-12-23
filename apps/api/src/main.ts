@@ -1,10 +1,12 @@
 import { withLogContext } from "@chalmers-choir/logging";
+import { reportChecks } from "@chalmers-choir/maintenance/checks";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { createApp } from "./app";
 import { createAccess } from "./auth";
-import { hubStatus } from "./auth/hub";
+import { hubStatus, readHubConfig } from "./auth/hub";
 import { openDatabase } from "./db/connection";
 import { readEnv } from "./env";
+import { createFeatureChecks } from "./feature-checks";
 import { log } from "./log";
 import { readPort, readRelease } from "./runtime";
 import { cleanReceipts, receiptStatus, receiptStorage } from "./stock-purchases/receipt-storage";
@@ -43,12 +45,27 @@ if (storage) {
   sweep();
 }
 
+// Deployed stacks only: the health page in Grafana reads these.
+const stopChecks =
+  env.NODE_ENV === "production"
+    ? reportChecks(
+        createFeatureChecks({
+          database: () => client`select 1`,
+          origin: env.APP_ORIGIN,
+          issuer: readHubConfig(env)?.expectedIssuer,
+          storage,
+        }),
+        (result) => log.info("feature.checked", result),
+      )
+    : undefined;
+
 /** Finishes requests and work in progress, then closes the database. */
 async function shutdown() {
   if (stopping) return;
   stopping = true;
   setTimeout(() => process.exit(1), shutdownLimitMs).unref();
   clearTimeout(nextSweep);
+  stopChecks?.();
   await Promise.all([server.stop(), sweeping]);
   await client!.end();
   process.exit(0);
