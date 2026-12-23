@@ -30,5 +30,11 @@
     "db:migrate": "bun --env-file=../../.env run --cwd apps/api db:migrate",
     "db:seed:demo": "bun apps/api/src/db/seed-demo.ts",
     "db:seed:reference": "bun apps/api/src/db/seed-reference.ts"
+  },
+  "overrides": {
+    "@hey-api/shared/semver": "7.8.6",
+    "cross-spawn": "7.1.2",
+    "esbuild": "0.28.2",
+    "js-yaml": "4.3.3"
   }
 }
