@@ -1,0 +1,72 @@
+# Architecture
+
+Klokkylen is a web app and an API on one address, with one PostgreSQL database. It uses the same building blocks as CSK Bookie ([ADR 0001](adr/0001-follow-bookie-stack-on-csk-hosting.md)): Bun, Hono, Drizzle, React, Vite and TanStack Router and Query.
+
+| Where                    | What                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| `apps/web/src/<feature>` | Pages, components and API calls for one feature. `routes/` maps addresses to them. |
+| `apps/web/src/api`       | Request handling, and the client generated from the contract.                      |
+| `apps/api/src/<feature>` | Routes, queries and commands for one feature.                                      |
+| `apps/api/src/ledger`    | The only code that posts stock movements.                                          |
+| `apps/api/src/inventory` | The transaction and the safe retries that every stock write uses.                  |
+| `apps/api/src/auth`      | Hub sign-in, sessions and access rules.                                            |
+| `shared/`                | `@klokkylen/contracts`: wire schemas, labels, limits and types used on both sides. |
+| `contracts/openapi.json` | The published API contract, generated from the routes.                             |
+| `deploy/`                | Release images, the Caddy configuration and the development database.              |
+
+A request goes from a web feature's `api.ts` through the generated client to a route, which parses the input with a schema from `shared/`, runs a query or command and answers with that route's reply schema. The browser checks the reply against the contract as well.
+
+## Sign-in and access
+
+Every page needs sign-in, and the API enforces access itself; hiding something in the web app isn't enough. Only sign-in and the health check are public.
+
+|                                                                         | Member | Admin |
+| ----------------------------------------------------------------------- | ------ | ----- |
+| Fridge, hearts, empty reports, sending wishes                           | ✓      | ✓     |
+| Liquor, catalogue, records, receipts, shopping list, values and history |        | ✓     |
+
+Hub decides who is an admin: active Hub administrators and current members of Sexmästeriet have `klokkyl_admin` in the `https://chalmerssangkor.se/claims/klokkylen-roles` claim. Hub keeps the membership rules. Klokkylen only reads the claim.
+
+- A session lasts four hours. The browser holds a random token; the database stores its digest and the Hub token, encrypted with a key kept outside the database.
+- During admin work the API asks Hub for the claim again at least every five minutes. If the check fails or the claim is gone, admin access is refused and the fridge still works.
+- When the Hub token expires, admin work waits until the person renews their Hub sign-in.
+
+## Stock writes
+
+[The inventory guide](domain/inventory.md) explains the rules. In code:
+
+- **One at a time.** Everything that changes stock, prices or what the fridge shows runs in the [inventory transaction](../apps/api/src/inventory/transaction.ts), which takes one database-wide lock first. Take it before any row lock and before reading anything the write depends on, and keep those reads in the transaction. This includes voids and catalogue changes that affect existing stock.
+- **Database time.** A record's saved time is read from PostgreSQL after taking the lock, so the order of saved records is the order they happened in.
+- **Safe retries.** A write may carry an `Idempotency-Key`. For 24 hours, the same account repeating the same request with that key gets the first answer back, and a different request with it gets 409. The key is saved in the same transaction as the record. The web app reuses its key until it gets a definite answer.
+- **Consistent reads.** A page built from several queries reads them from one repeatable-read snapshot.
+
+## Receipt images
+
+Images are in a private Garage bucket, and PostgreSQL holds their details and order ([why](adr/0004-private-receipts-in-garage.md)).
+
+1. The browser compresses the photo to at most 150,000 bytes. The API saves a row and returns a link that allows one upload to a temporary key for five minutes.
+2. The browser uploads straight to Garage and tells the API within 15 minutes.
+3. The API downloads the file, checks its size, type and that it decodes as an image, and writes those exact bytes to a new key. The upload link never points at the published image, so it can't be used to change it.
+4. Admins view an image through a link that works for two minutes.
+
+Every minute the API deletes images that were replaced or removed, and uploads abandoned for 30 minutes. Failed deletes are tried again. Voiding a purchase keeps its images.
+
+## Change map
+
+| Change          | Start here                                                                                                                                                                                                                                                  | Verify                                                                                          |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Stock rule      | [Posting rules](../apps/api/src/ledger/rules.ts), [posting](../apps/api/src/ledger/posting.ts), [re-posting](../apps/api/src/ledger/repost.ts), then [counts](../apps/api/src/stock-counts/save.ts) or [purchases](../apps/api/src/stock-purchases/save.ts) | `bun run test:integration apps/api/src/{ledger,stock-counts,stock-purchases,records,valuation}` |
+| Value or profit | [Valuation](../apps/api/src/valuation/queries.ts), [profit](../apps/api/src/history/profit.ts), [history](../apps/api/src/history/inventory.ts)                                                                                                             | `bun run test:integration apps/api/src/valuation`                                               |
+| API contract    | The schemas in [`shared/`](../shared) and `operation()` beside the route. Then [generate the client](development.md#change-the-api).                                                                                                                        | `bun run check:generated && bun run test:unit`                                                  |
+| Route           | [API routes](../apps/api/src/app.ts) and the feature's `routes.ts`, or [web routes](../apps/web/src/routes). Say in `app.ts` if members may use it.                                                                                                         | `bun test apps/api/src/auth/access.test.ts` and the feature's suites                            |
+| Database        | [Schema](../apps/api/src/db/schema.ts), then [generate a migration](development.md#change-the-database)                                                                                                                                                     | `bun run check:generated && bun run test:integration`                                           |
+
+## Where Klokkylen differs from other CSK apps
+
+Reviewed in December 2026 against Hub, Bookie and the organization's [runtime contract](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md). The runtime contract, release process and shared packages are followed as they are. These differences are deliberate:
+
+- **Valibot, where Hub and Bookie use Zod.** The API's error messages and conversions build on it. Other apps meet only the OpenAPI contract, so changing would be a large rewrite with no gain for them.
+- **`shared/` holds the contracts package**, imported as `@klokkylen/contracts`. Generated contracts are in `contracts/`, as in Bookie.
+- **Feature folders sit directly in `src/`**, and tests sit beside the code, as in Hub.
+
+Some code looks like code in Hub or Bookie. The steps for signing in with Hub are nearly the same in Bookie and could become a shared package. Sessions, admin checks, local sign-in and log events depend on each app's rules and stay here.

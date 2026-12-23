@@ -1,5 +1,7 @@
 # Stock is a posted ledger, and mistakes are voided rather than corrected
 
+Accepted. See [inventory](../domain/inventory.md) for how it works today.
+
 Stock used to be recalculated on every read from the last stock count plus later arrivals, and any saved record could be corrected in place, restating all later history. Reads got slower as history grew, there was no place for a recorded sale, and corrections needed revision snapshots and audit tables. We replaced this with a ledger: saving a record posts append-only stock movements carrying a running balance and cost, and the current balance is cached per drink. Saved records are immutable. A mistake is fixed by voiding the record, which reverses its movements, and entering it again. A stock count asserts the quantity found, so when earlier history changes the count's movement is recalculated and the balance after the count stays as counted. Re-posting a drink therefore stops at its next count.
 
 ## Considered options

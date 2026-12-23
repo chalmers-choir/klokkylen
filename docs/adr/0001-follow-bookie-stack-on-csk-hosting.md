@@ -4,7 +4,7 @@ Date: 2026-12-06
 
 ## Status
 
-Accepted
+Accepted. Vercel support was removed in v0.1.3 (2026-12-19), so the Vercel points below no longer apply. See [architecture](../architecture.md) and [operations](../operations.md) for how Klokkylen runs today.
 
 ## Context
 
