@@ -56,7 +56,7 @@ bun run typecheck && bun run lint && bun run test:unit
 bun run test:integration
 ```
 
-Also run `bun run check:generated` after an API or schema change, on a clean working tree. See [testing](testing.md) for running single suites and the browser tests. Maintainers can put a pull request on the shared dev server by commenting `/deploy`, or `main` or the latest stable release; see [shared dev](https://github.com/chalmers-choir/.github/blob/main/docs/shared-dev.md).
+Also run `bun run check:generated` after an API or schema change, on a clean working tree. See [testing](testing.md) for running single suites and the browser tests. Maintainers can put a pull request on the shared dev server by commenting `/deploy`, and `main` or the latest stable release from Actions; see [shared dev](https://github.com/chalmers-choir/.github/blob/main/docs/shared-dev.md).
 
 ## Releases
 
