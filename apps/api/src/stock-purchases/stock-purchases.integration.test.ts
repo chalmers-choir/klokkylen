@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
+import { resolve } from "node:path";
 import type { FridgeDrink } from "@klokkylen/contracts/catalogue";
 import type { StockPurchase, StockPurchaseSummary } from "@klokkylen/contracts/stock-purchases";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -273,7 +274,21 @@ test("receipt uploads verify bytes, isolate PUT replays, order versions and retr
     hostname: "127.0.0.1",
     port: 0,
     async fetch(req) {
-      const key = new URL(req.url).pathname;
+      const { pathname: key, searchParams } = new URL(req.url);
+      if (searchParams.has("list-type")) {
+        // One object a page, so that listing has to follow the pages.
+        const keys = [...objects.keys()].map((path) => path.slice("/klokkylen/".length));
+        const matching = keys.filter((name) => name.startsWith(searchParams.get("prefix") ?? ""));
+        const page = Number(searchParams.get("continuation-token") ?? 0);
+        const more = page + 1 < matching.length;
+        return new Response(
+          `<ListBucketResult><Name>klokkylen</Name><IsTruncated>${more}</IsTruncated>` +
+            (more ? `<NextContinuationToken>${page + 1}</NextContinuationToken>` : "") +
+            (matching[page] ? `<Contents><Key>${matching[page]}</Key><Size>1</Size></Contents>` : "") +
+            "</ListBucketResult>",
+          { headers: { "Content-Type": "application/xml" } },
+        );
+      }
       if (req.method === "PUT") {
         objects.set(key, new Blob([await req.arrayBuffer()], { type: req.headers.get("content-type")! }));
         return new Response(null);
@@ -288,13 +303,21 @@ test("receipt uploads verify bytes, isolate PUT replays, order versions and retr
     },
   });
   try {
-    const storage = receiptStorage({
+    const settings = {
       S3_ENDPOINT: server.url.origin,
       S3_REGION: "garage",
       S3_BUCKET: "klokkylen",
       S3_ACCESS_KEY_ID: "test",
       S3_SECRET_ACCESS_KEY: "test",
-    })!;
+    };
+    const storage = receiptStorage(settings)!;
+    async function checkStorage() {
+      const cli = Bun.spawn([process.execPath, "cli.ts", "storage", "check"], {
+        cwd: resolve(import.meta.dir, "../.."),
+        env: { PATH: process.env.PATH, DATABASE_URL: process.env.TEST_DATABASE_URL, ...settings },
+      });
+      return { output: await new Response(cli.stdout).text(), code: await cli.exited };
+    }
     const api = createApp(client, {
       receiptStorage: storage,
       resolveViewer: async () => ({ accountId: account!.id, name: "Test", adminAccess: async () => "granted" }),
@@ -332,6 +355,21 @@ test("receipt uploads verify bytes, isolate PUT replays, order versions and retr
     expect((await api.request(path + "/" + second)).status).toBe(404);
     const download = (await (await api.request(path + "/" + replacement)).json()) as { url: string };
     expect(Buffer.from(await (await fetch(download.url)).bytes())).toEqual(png);
+
+    const before = [...objects.keys()];
+    const complete = await checkStorage();
+    expect(complete.output).toContain("Receipt images: 2. Missing from storage: 0.");
+    expect(complete.code).toBe(0);
+    expect([...objects.keys()]).toEqual(before);
+    const lostKey = new URL(download.url).pathname;
+    const lost = objects.get(lostKey)!;
+    objects.delete(lostKey);
+    const incomplete = await checkStorage();
+    expect(incomplete.output).toContain("Receipt images: 2. Missing from storage: 1.");
+    expect(incomplete.output).toContain(`purchase ${id}: ${lostKey.slice("/klokkylen/".length)}`);
+    expect(incomplete.code).toBe(1);
+    objects.set(lostKey, lost);
+
     await post({ action: "remove", id: first });
     const db = drizzle({ client: client });
     await cleanReceipts(db, storage);

@@ -1,6 +1,9 @@
 import { type Command, maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { openDatabase } from "./src/db/connection";
 import { readPort } from "./src/runtime";
+import { findMissingReceipts, receiptStatus, receiptStorage } from "./src/stock-purchases/receipt-storage";
 
 const { env } = process;
 
@@ -25,6 +28,26 @@ async function database() {
   }
 }
 
+async function storage() {
+  const bucket = receiptStorage(env);
+  if (!bucket) console.log(receiptStatus(env));
+  const client = openDatabase(env);
+  if (!bucket || !client) throw new Error();
+  try {
+    const { count, missing } = await findMissingReceipts(drizzle({ client }), bucket);
+    console.log(
+      [
+        "File storage answers. Uploading was not checked.",
+        `Receipt images: ${count}. Missing from storage: ${missing.length}.`,
+        ...missing.map(({ purchaseId, objectKey }) => `  purchase ${purchaseId}: ${objectKey}`),
+      ].join("\n"),
+    );
+    if (missing.length) throw new Error();
+  } finally {
+    await client.end();
+  }
+}
+
 function migrations() {
   console.log(
     "Check the migrate service logs and exit status for this release in Portainer. " +
@@ -37,6 +60,7 @@ const commands: Command[] = [
   { group: "Diagnostics", id: "health", label: "Check API health", effect: "read", run: health },
   { group: "Database", id: "db check", label: "Check table access", effect: "read", run: database },
   { group: "Database", id: "db migration-help", label: "Show migration instructions", effect: "read", run: migrations },
+  { group: "Storage", id: "storage check", label: "Check file storage and find missing receipt images", effect: "read", run: storage },
 ];
 
 const target = targetLabel(env.APP_ORIGIN, ["klokkylen.chalmerssangkor.se"], "staging-klokkylen.chalmerssangkor.se");

@@ -70,6 +70,23 @@ export async function storeVerified(storage: Storage, image: ImageRow, bytes: Ui
   if (!response.ok) throw new Error(`Receipt storage answered ${response.status}`);
 }
 
+/** Compares the receipt images that purchases show with the files in storage. Reads only. */
+export async function findMissingReceipts(db: PostgresJsDatabase, storage: Pick<Bun.S3Client, "list">) {
+  // Rows first: a file is stored before its row becomes active.
+  const active = await db
+    .select({ purchaseId: images.purchaseId, objectKey: images.objectKey })
+    .from(images)
+    .where(and(isNotNull(images.purchaseId), isNotNull(images.position)));
+  const stored = new Set<string>();
+  let continuationToken: string | undefined;
+  do {
+    const page = await storage.list({ prefix: "receipts/", continuationToken });
+    for (const { key } of page.contents ?? []) stored.add(key);
+    continuationToken = page.isTruncated ? page.nextContinuationToken : undefined;
+  } while (continuationToken);
+  return { count: active.length, missing: active.filter((image) => !stored.has(image.objectKey)) };
+}
+
 // A row is committed before signing. Failed deletes leave the corresponding flag clear for retry.
 // Allow time for in-flight PUTs after the five-minute signature has expired.
 export async function cleanReceipts(db: PostgresJsDatabase, storage: Storage) {

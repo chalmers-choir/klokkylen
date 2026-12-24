@@ -80,9 +80,10 @@ Open a console in the `api` container and run `bun cli.ts`, or `bun cli.ts --sim
 ```sh
 bun cli.ts health
 bun cli.ts db check
+bun cli.ts storage check
 ```
 
-`db check` proves the tables can be read, not that every migration has run.
+`db check` proves the tables can be read, not that every migration has run. `storage check` lists the receipt images that purchases show but storage has lost. It changes nothing, so it doesn't prove that uploads work.
 
 ## Sessions
 
@@ -93,4 +94,4 @@ Expired sessions are refused at once and removed when someone signs in. To clear
 - Back up PostgreSQL and the receipt bucket together. Purchases point to images by key.
 - Leave sessions out of database dumps: `pg_dump --exclude-table-data=klokkylen.sessions`. They hold encrypted Hub tokens.
 - After a restore, run `TRUNCATE TABLE klokkylen.sessions` before letting people in, and keep `klokkylen.accounts`, which the audit trail refers to. Check that an old cookie gets 401 from `/api/auth/session`.
-- Check that every receipt image opens before the API runs with S3 settings again. Its clean-up deletes images that the restored database marks as removed.
+- Before the API runs with S3 settings again, run `bun cli.ts storage check` with them. It must find no missing receipt images. The API's clean-up deletes images that the restored database marks as removed.

@@ -9,6 +9,8 @@ function run(args: string[], input = "") {
       APP_ORIGIN: "https://klokkylen.chalmerssangkor.se",
       DATABASE_URL: "",
       PORT: "secret-invalid-port",
+      S3_ENDPOINT: "",
+      S3_SECRET_ACCESS_KEY: "secret-key",
     },
   });
   return { code: result.exitCode, output: result.stdout.toString() + result.stderr.toString() };
@@ -23,7 +25,7 @@ test("non-interactive help lists commands and warns about production", () => {
 });
 
 test("simple input retries invalid choices and stops on cancellation or EOF", () => {
-  const { output, code } = run(["--simple"], "bad\r\n2\r\n2\r\n3\r\n1\r\n");
+  const { output, code } = run(["--simple"], "bad\r\n2\r\n2\r\n4\r\n1\r\n");
   expect(code).toBe(0);
   expect(output).toContain("Enter a number");
   expect(output).toContain("migrate service");
@@ -34,6 +36,10 @@ test("simple input retries invalid choices and stops on cancellation or EOF", ()
 
 test("failed checks return nonzero without exposing configuration", () => {
   expect(run(["db", "check"]).code).toBe(1);
+  const storage = run(["storage", "check"]);
+  expect(storage.code).toBe(1);
+  expect(storage.output).toContain("missing S3_ENDPOINT");
+  expect(storage.output).not.toContain("secret-key");
   const { output, code } = run(["health"]);
   expect(code).toBe(1);
   expect(output).not.toContain("secret-invalid-port");
