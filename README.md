@@ -14,7 +14,7 @@ cp .env.example .env
 bun run dev
 ```
 
-Open <http://127.0.0.1:5173> and sign in as **Lokal admin** or **Lokal medlem**. The [development guide](docs/development.md) covers the rest.
+Open <http://127.0.0.1:5175> and sign in as **Lokal admin** or **Lokal medlem**. The [development guide](docs/development.md) covers the rest.
 
 ## Where to go next
 
