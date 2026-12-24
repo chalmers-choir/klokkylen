@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Button } from "~/shared/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "~/shared/ui/card";
+import { EnvironmentBadge } from "~/shared/ui/environment-badge";
 import { PageHeader } from "~/shared/ui/page-header";
 import { Spinner } from "~/shared/ui/spinner";
 import { hubSignInHref, signInLocally, signInMethodsQuery } from "./api";
@@ -54,6 +55,7 @@ export function SignInPage() {
             <span className="flex items-center gap-3">
               <img src="/icon-192.png?v=2" width={44} height={44} alt="" className="size-11 shrink-0" />
               Klokkylen
+              <EnvironmentBadge />
             </span>
           }
         />

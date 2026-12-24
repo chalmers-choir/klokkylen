@@ -22,6 +22,7 @@ import { pendingReportsQuery } from "~/reports/api";
 import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Badge } from "~/shared/ui/badge";
 import { Button } from "~/shared/ui/button";
+import { EnvironmentBadge } from "~/shared/ui/environment-badge";
 import { cn } from "~/shared/utils";
 import { shoppingListQuery } from "~/shopping-list/api";
 import { ThemePicker } from "./theme/theme-picker";
@@ -174,7 +175,7 @@ function SideNav({ accountActions }: { accountActions: ReactNode }) {
     <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r bg-card md:flex lg:w-64">
       <div className="flex items-center gap-2 px-5 pt-5 pb-4">
         <BrandLink />
-        <Badge variant="secondary">Beta</Badge>
+        <EnvironmentBadge production={<Badge variant="secondary">Beta</Badge>} />
       </div>
       <nav aria-label="Huvudmeny" className="min-h-0 flex-1 overflow-y-auto overscroll-none px-3 pb-3">
         <ul className="grid gap-1">{primaryLinks.map(renderLink)}</ul>
@@ -269,7 +270,7 @@ export function AppLayout() {
           <div className="layout-width flex items-center justify-between gap-2 py-2">
             <div className="flex min-w-0 items-center gap-2">
               <BrandLink />
-              <Badge variant="secondary">Beta</Badge>
+              <EnvironmentBadge production={<Badge variant="secondary">Beta</Badge>} />
             </div>
             {!session.admin && accountActions}
           </div>
