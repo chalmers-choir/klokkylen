@@ -10,7 +10,7 @@ cp .env.example .env
 bun run dev
 ```
 
-`bun run dev` starts PostgreSQL on `127.0.0.1:5547`, applies migrations and starts the API on `127.0.0.1:3000` and the web app on <http://127.0.0.1:5173>. Ctrl+C stops the API and web app. To stop PostgreSQL and keep its data, run `docker compose -f deploy/compose.dev.yaml down`.
+`bun run dev` starts PostgreSQL on `127.0.0.1:5547`, applies migrations and starts the API on `127.0.0.1:3103` and the web app on <http://127.0.0.1:5175>. Ctrl+C stops the API and web app. To stop PostgreSQL and keep its data, run `docker compose -f deploy/compose.dev.yaml down`.
 
 ## Sign in
 
