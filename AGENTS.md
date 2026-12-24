@@ -1,11 +1,23 @@
-Read the same documentation as everyone else, starting from the [README](README.md):
+# Agent instructions
 
-- Before exploring the domain or changing its terms or rules: [docs/domain](docs/domain/README.md) and any decision in [docs/adr](docs/adr) that bears on the work. Use the [glossary](docs/domain/glossary.md)'s terms in code, tests, tickets and proposals. If a proposal conflicts with a decision, name the decision and say why it may need revisiting.
-- Before changing stock rules, HTTP contracts, routes or migrations: the [change map](docs/architecture.md#change-map).
-- Before handing off: the [checks](docs/development.md#before-you-open-a-pull-request).
+## Shared instructions
 
-Only for agents:
+Before you start, read the instructions that all CSK repositories share. They aren't in this repository, so
+fetch them:
 
-- [Issue tracker](https://github.com/chalmers-choir/.github/blob/main/docs/issue-tracker.md): how to fetch and publish tickets, and what the triage labels mean.
+```sh
+curl -fsSL https://raw.githubusercontent.com/chalmers-choir/.github/main/AGENTS.md
+```
 
-Ordinary pull requests need no release edits. To declare a release or write its notes, follow [releases](docs/development.md#releases).
+If the network is blocked, ask for permission to run it. If you still can't read them, say so and continue
+with this file.
+
+## This repository
+
+- Start from the [README](README.md).
+- Read the [domain](docs/domain/README.md) before exploring it or changing its terms or rules.
+- Domain docs: the [glossary](docs/domain/glossary.md) and [docs/adr](docs/adr).
+- Read the [change map](docs/architecture.md#change-map) before changing stock rules, HTTP contracts, routes
+  or migrations.
+- Run the [checks](docs/development.md#before-you-open-a-pull-request) before handing off.
+- To declare a release or write its notes, follow [releases](docs/development.md#releases).
