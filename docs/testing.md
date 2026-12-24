@@ -22,6 +22,17 @@ New suites connect with `testDatabase()` from `apps/api/src/db/test-database.ts`
 
 Install the browser once with `bun run playwright install --only-shell chromium`. `bun run test:e2e` then builds the web app and runs the tests in a database of its own, on the same server as the integration tests. Arguments go to Playwright, such as `bun run test:e2e receipts`.
 
+These flows are covered, because they would hurt most if they broke. Rules and edge cases belong in the faster suites.
+
+| File               | Flow                                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| `catalogue.e2e.ts` | Sign in, add a drink, and find it as a member on a phone. Members can't open the admin pages        |
+| `inventory.e2e.ts` | Buy, count, write off and void, then report a drink as empty                                        |
+| `stock.e2e.ts`     | Resume a stock count and save it once on a bad connection, open and empty a bottle, answer a report |
+| `receipts.e2e.ts`  | Add a picture of a receipt, with simulated storage                                                  |
+
+The tests share a database and run side by side, so give every drink a unique name. `support.ts` signs in and adds drinks.
+
 Playwright starts the API on port 3411 and the built web app on 4173. After a failure, open the trace with `bun run playwright show-trace test-results/*/trace.zip`. CI keeps it for seven days as `browser-test-results`.
 
 ## What inventory changes must keep true
