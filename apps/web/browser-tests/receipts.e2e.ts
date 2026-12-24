@@ -1,20 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { addDrink, signIn } from "./support";
 
 test("compresses a receipt before direct upload and requests a preview only when opened", async ({ page }) => {
   const name = "Kvitto " + crypto.randomUUID();
-  await expect(await page.request.post("/api/auth/dev/sign-in", { data: { role: "admin" } })).toBeOK();
-  const product = await page.request.post("/api/products", {
-    data: {
-      name,
-      kind: "unit",
-      container: "can",
-      shelf: "beer",
-      barcodes: [],
-      purchasePriceMinor: 1200,
-      initialPrice: { effectiveDate: "2025-01-01", amountMinor: 2500 },
-    },
-  });
-  const { id: productId } = await product.json();
+  await signIn(page, "admin");
+  const productId = await addDrink(page, name);
   const purchase = await page.request.post("/api/stock-purchases", {
     data: {
       effectiveAt: new Date().toISOString(),

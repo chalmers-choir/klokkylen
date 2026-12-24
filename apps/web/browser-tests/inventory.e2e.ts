@@ -1,12 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { addDrink, signIn } from "./support";
 
 test("admin buys, counts and writes off drinks, voids the waste, then a member reports the drink empty", async ({ page }) => {
   const name = "Testöl " + crypto.randomUUID();
   const button = (name: string) => page.getByRole("button", { name, exact: true }).click();
-  async function login(role: "admin" | "member") {
-    const response = await page.request.post("/api/auth/dev/sign-in", { data: { role } });
-    await expect(response).toBeOK();
-  }
   async function pickDrink() {
     await page.getByPlaceholder("Namn eller streckkod").fill(name);
     await page.getByRole("option", { name }).click();
@@ -18,20 +15,8 @@ test("admin buys, counts and writes off drinks, voids the waste, then a member r
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   }
-  await login("admin");
-  const product = await page.request.post("/api/products", {
-    data: {
-      name,
-      kind: "unit",
-      container: "can",
-      shelf: "beer",
-      barcodes: [],
-      purchasePriceMinor: 1200,
-      initialPrice: { effectiveDate: "2025-01-01", amountMinor: 2500 },
-    },
-  });
-  await expect(product).toBeOK();
-  const { id: productId } = await product.json();
+  await signIn(page, "admin");
+  const productId = await addDrink(page, name);
   await test.step("Register Inköp", async () => {
     await page.goto("/admin/stock");
     await button("Registrera inköp");
@@ -78,7 +63,7 @@ test("admin buys, counts and writes off drinks, voids the waste, then a member r
   });
   await test.step("Report an empty drink as a member", async () => {
     await page.context().clearCookies();
-    await login("member");
+    await signIn(page, "member");
     await page.goto("/");
     await button("Visa " + name);
     await button("Inga kvar");
