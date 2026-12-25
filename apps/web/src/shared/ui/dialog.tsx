@@ -45,8 +45,8 @@ export function AppDialog({
           className={cn(
             "fixed z-40 flex flex-col overflow-hidden bg-card outline-none",
             centered
-              ? "inset-x-4 top-1/2 max-h-[calc(100dvh-2rem)] -translate-y-1/2 rounded-2xl border shadow-xl"
-              : "inset-x-0 top-0 h-dvh",
+              ? "inset-x-4 top-1/2 max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] -translate-y-1/2 rounded-2xl border shadow-xl"
+              : "inset-x-0 top-0 h-dvh max-sm:pt-[env(safe-area-inset-top)] max-sm:[--dialog-inset-bottom:env(safe-area-inset-bottom)]",
             "sm:inset-x-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] sm:max-w-xl sm:-translate-1/2 sm:rounded-2xl sm:border sm:shadow-xl",
             wide && "sm:max-w-3xl",
           )}
