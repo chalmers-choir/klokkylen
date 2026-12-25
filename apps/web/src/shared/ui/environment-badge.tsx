@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { type Environment, useEnvironment } from "~/api/environment";
 import { cn } from "~/shared/utils";
 import { Badge } from "./badge";
@@ -15,12 +14,11 @@ export function badgeFor(environment: Environment, devServer: boolean) {
 }
 
 /**
- * Says that this is not production, where `production` shows instead. The CSK apps share its look; the names are not
- * translated.
+ * Says that this is not production, where nothing shows. The CSK apps share its look; the names are not translated.
  */
-export function EnvironmentBadge({ production }: { production?: ReactNode }) {
+export function EnvironmentBadge() {
   const badge = badgeFor(useEnvironment(), import.meta.env.DEV);
-  if (!badge) return production;
+  if (!badge) return null;
   return (
     <Badge role="img" aria-label={badge.name} title={badge.name} className={cn("font-semibold", badge.className)}>
       {badge.text}
