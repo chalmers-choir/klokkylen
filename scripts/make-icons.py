@@ -1,5 +1,8 @@
 """Draw the Klokkylen beer glass on a flat blue tile.
 
+The mouth in the beer comes from the choir's logo in CSK Hub. The browser tab gets the plain glass, because the
+mouth can't be made out there. White in mouth.png is what gets drawn.
+
 Run with Pillow: python3 scripts/make-icons.py apps/web/public
 """
 from pathlib import Path
@@ -10,9 +13,10 @@ from PIL import Image, ImageDraw
 BLUE = "#1d567a"
 FOAM = "#fff3da"
 BEER = "#fab84b"
+MOUTH = Image.open(Path(__file__).with_name("mouth.png")).convert("L")
 
 
-def tile(size, scale=1, rounded=True):
+def tile(size, scale=1.16, rounded=True, mouth=True):
     """Draw at high resolution so the same shapes read cleanly on a 16 px tab."""
     canvas = 1024
     image = Image.new("RGBA", (canvas, canvas))
@@ -36,7 +40,13 @@ def tile(size, scale=1, rounded=True):
     draw.ellipse(box(24, 23, 47, 42), fill=FOAM)
     draw.ellipse(box(36, 18, 62, 43), fill=FOAM)
     draw.ellipse(box(54, 24, 76, 42), fill=FOAM)
-    draw.rounded_rectangle(box(39, 50, 44, 65), radius=round(2.5 * scale * canvas / 100), fill=FOAM)
+    if mouth:
+        left, top, right, bottom = box(40, 45.8, 60, 71.8)
+        height = bottom - top
+        shape = MOUTH.resize((round(height * MOUTH.width / MOUTH.height), height), Image.Resampling.LANCZOS)
+        image.paste(BLUE, ((left + right - shape.width) // 2, top), shape)
+    else:
+        draw.rounded_rectangle(box(39, 50, 44, 65), radius=round(2.5 * scale * canvas / 100), fill=FOAM)
     return image.resize((size, size), Image.Resampling.LANCZOS)
 
 
@@ -44,7 +54,7 @@ out = Path(sys.argv[1])
 tile(512).save(out / "icon-512.png", optimize=True)
 tile(192).save(out / "icon-192.png", optimize=True)
 # Keep the mark inside the circular maskable safe zone. iOS applies its own rounding.
-tile(512, scale=0.9, rounded=False).convert("RGB").save(out / "icon-maskable-512.png", optimize=True)
+tile(512, rounded=False).convert("RGB").save(out / "icon-maskable-512.png", optimize=True)
 tile(180, rounded=False).convert("RGB").save(out / "apple-touch-icon.png", optimize=True)
-tile(32, scale=1.17).save(out / "favicon-32.png", optimize=True)
-tile(64, scale=1.17).save(out / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
+tile(32, scale=1.17, mouth=False).save(out / "favicon-32.png", optimize=True)
+tile(64, scale=1.17, mouth=False).save(out / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])

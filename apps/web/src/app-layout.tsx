@@ -190,7 +190,7 @@ function SideNav({ accountActions }: { accountActions: ReactNode }) {
 function BrandLink() {
   return (
     <Link to="/" className="flex min-w-0 items-center gap-2 font-semibold tracking-tight md:text-lg">
-      <img src="/icon-192.png?v=2" width={28} height={28} alt="" className="size-7 shrink-0" />
+      <img src="/icon-192.png?v=3" width={28} height={28} alt="" className="size-7 shrink-0" />
       <span className="truncate">Klokkylen</span>
     </Link>
   );

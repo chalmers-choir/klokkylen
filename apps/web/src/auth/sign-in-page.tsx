@@ -53,7 +53,7 @@ export function SignInPage() {
           className="mb-2"
           title={
             <span className="flex items-center gap-3">
-              <img src="/icon-192.png?v=2" width={44} height={44} alt="" className="size-11 shrink-0" />
+              <img src="/icon-192.png?v=3" width={44} height={44} alt="" className="size-11 shrink-0" />
               Klokkylen
               <EnvironmentBadge />
             </span>
