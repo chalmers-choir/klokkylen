@@ -346,7 +346,9 @@ test("values cans and glass bottles together and estimates their profit separate
   expect(history.estimatedProfit.liquor).toEqual(expectedLiquorProfit);
 
   const atEmptying = await valuation(closedAt);
-  await post(`/products/${liquor}/prices`, { effectiveDate: daysAgo(1).slice(0, 10), amountMinor: 2500 });
+  // A price applies from midnight in Oslo, which can be earlier than the UTC date suggests.
+  const osloToday = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Oslo" }).format(now);
+  await post(`/products/${liquor}/prices`, { effectiveDate: osloToday, amountMinor: 2500 });
   expect((await valuation()).inventory.liquor.sellingValueMinor).toBe(after.inventory.liquor.sellingValueMinor + 1000);
   expect((await valuation(closedAt)).inventory.liquor.sellingValueMinor).toBe(atEmptying.inventory.liquor.sellingValueMinor);
   expect((await recent()).estimatedProfit.liquor).toEqual(expectedLiquorProfit);
