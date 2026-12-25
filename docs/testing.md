@@ -30,6 +30,7 @@ These flows are covered, because they would hurt most if they broke. Rules and e
 | `inventory.e2e.ts` | Buy, count, write off and void, then report a drink as empty                                        |
 | `stock.e2e.ts`     | Resume a stock count and save it once on a bad connection, open and empty a bottle, answer a report |
 | `receipts.e2e.ts`  | Add a picture of a receipt, with simulated storage                                                  |
+| `phone.e2e.ts`     | Keep the menu clear of an iPhone's status bar, rounded corners and home indicator                   |
 
 The tests share a database and run side by side, so give every drink a unique name. `support.ts` signs in and adds drinks.
 

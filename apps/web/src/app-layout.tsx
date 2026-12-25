@@ -172,7 +172,7 @@ function SideNav({ accountActions }: { accountActions: ReactNode }) {
     );
   };
   return (
-    <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r bg-card md:flex lg:w-64">
+    <aside className="behind-status-bar sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r bg-card md:flex lg:w-64">
       <div className="flex items-center gap-2 px-5 pt-5 pb-4">
         <BrandLink />
         <EnvironmentBadge production={<Badge variant="secondary">Beta</Badge>} />
@@ -182,7 +182,7 @@ function SideNav({ accountActions }: { accountActions: ReactNode }) {
         <hr className="my-3" />
         <ul className="grid gap-1">{moreLinks.map(renderLink)}</ul>
       </nav>
-      <div className="border-t px-4 py-3">{accountActions}</div>
+      <div className="border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{accountActions}</div>
     </aside>
   );
 }
@@ -266,7 +266,7 @@ export function AppLayout() {
     <div className={session.admin ? "md:flex" : undefined}>
       {session.admin && <SideNav accountActions={accountActions} />}
       <div className="min-w-0 flex-1">
-        <header className={cn("sticky top-0 z-20 border-b bg-card", session.admin && "md:hidden")}>
+        <header className={cn("behind-status-bar sticky top-0 z-20 border-b bg-card", session.admin && "md:hidden")}>
           <div className="layout-width flex items-center justify-between gap-2 py-2">
             <div className="flex min-w-0 items-center gap-2">
               <BrandLink />
@@ -275,7 +275,9 @@ export function AppLayout() {
             {!session.admin && accountActions}
           </div>
         </header>
-        <main className={cn("layout-width pt-6 sm:pt-10", session.admin ? "pb-28 md:pb-10" : "pb-10")}>
+        <main
+          className={cn("layout-width pt-6 sm:pt-10", session.admin ? "pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-10" : "pb-10")}
+        >
           {session.renewalRequired && (
             <Alert className="mb-6">
               <AlertTitle>Din CSK Hub-inloggning har gått ut. Förnya den för att fortsätta administrera.</AlertTitle>
