@@ -1,3 +1,4 @@
+import { createAuthCookies } from "@chalmers-choir/auth";
 // Writes contracts/openapi.json from the route descriptions. The app is only read: the database is never contacted.
 import { productSchema } from "@klokkylen/contracts/catalogue-wire";
 import type { WireSchema } from "@klokkylen/contracts/http-values";
@@ -98,7 +99,7 @@ const hub: HubSignIn = {
   fetchUserInfo: metadataOnly,
   issuer: "https://hub.invalid",
   secure: true,
-  cookieSecret: "",
+  cookies: createAuthCookies({ origin: new URL("https://app.invalid"), repository: "klokkylen", cookieSecret: "x".repeat(32) }),
 };
 const client = postgres("postgres://openapi.invalid/none");
 const app = createApp(client, accessWith(client, { hub, localSignIn: true, tokenKey: Buffer.alloc(32) }));

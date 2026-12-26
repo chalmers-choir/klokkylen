@@ -30,7 +30,11 @@ export function localSignInEnabled(env: NodeJS.ProcessEnv) {
 /** How requests are signed in: CSK Hub when its Login Client is configured, and local sign-in when enabled. */
 export function createAccess(client: ReturnType<typeof postgres> | undefined, env: NodeJS.ProcessEnv): AppOptions {
   const hub = readHubConfig(env);
-  return accessWith(client, { hub: hub && createHubSignIn(hub), tokenKey: hub?.tokenKey, localSignIn: localSignInEnabled(env) });
+  return accessWith(client, {
+    hub: hub && createHubSignIn(hub),
+    tokenKey: hub?.tokenKey,
+    localSignIn: localSignInEnabled(env),
+  });
 }
 
 export function accessWith(
@@ -46,6 +50,7 @@ export function accessWith(
             throw new Error("CSK Hub sign-in is not configured");
           }),
         secure: hub?.secure ?? false,
+        authCookies: hub?.cookies,
         acceptsIssuer: (issuer) => issuer === hub?.issuer || (localSignIn && issuer === localIssuer),
       })
     : undefined;

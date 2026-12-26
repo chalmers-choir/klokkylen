@@ -21,7 +21,7 @@ test("signs the sign-in cookie with its own key, not the Hub client secret", () 
   expect(readHubConfig(withoutKey)).toBeUndefined();
   expect(() => readHubConfig({ ...complete, COOKIE_SECRET: "short" })).toThrow("at least 32");
   const reused = "s".repeat(40);
-  expect(() => readHubConfig({ ...complete, OIDC_CLIENT_SECRET: reused, COOKIE_SECRET: reused })).toThrow("not the Hub client secret");
+  expect(() => readHubConfig({ ...complete, OIDC_CLIENT_SECRET: reused, COOKIE_SECRET: reused })).toThrow("separate random secret");
 });
 
 test("requires a separate 256-bit Hub token key", () => {

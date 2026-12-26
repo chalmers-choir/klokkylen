@@ -1,21 +1,18 @@
+import {
+  createAuthCookies,
+  createHubSignIn as createSharedSignIn,
+  readHubConfig as readSharedConfig,
+  type LoginTransaction,
+} from "@chalmers-choir/auth";
 import { fetchWithRequestId } from "@chalmers-choir/logging";
-import * as oidc from "openid-client";
 import { hasKlokkylAdminRole } from "./hub-roles";
 import type { FetchUserInfo, SignedInMember } from "./sessions";
 
 export const hubCallbackPath = "/api/auth/callback";
 
-/** Shortest accepted key for signing the sign-in cookie: 32 characters, such as `openssl rand -base64 32`. */
-export const minCookieSecretLength = 32;
-
-/** Reads the CSK Hub Login Client settings. Undefined when incomplete. */
 export function readHubConfig(env: NodeJS.ProcessEnv) {
-  const { OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, APP_ORIGIN, COOKIE_SECRET, HUB_TOKEN_KEY } = env;
-  // The cookie key is separate from the Hub client secret so either can be rotated without the other.
-  if (COOKIE_SECRET && (COOKIE_SECRET.length < minCookieSecretLength || COOKIE_SECRET === OIDC_CLIENT_SECRET)) {
-    throw new Error(`Set COOKIE_SECRET to a random value of at least ${minCookieSecretLength} characters, not the Hub client secret`);
-  }
-
+  const settings = readSharedConfig(env);
+  const { HUB_TOKEN_KEY, COOKIE_SECRET, OIDC_CLIENT_SECRET } = env;
   const tokenKey = HUB_TOKEN_KEY ? Buffer.from(HUB_TOKEN_KEY, "base64") : undefined;
   if (
     tokenKey &&
@@ -27,111 +24,42 @@ export function readHubConfig(env: NodeJS.ProcessEnv) {
   ) {
     throw new Error("Set HUB_TOKEN_KEY to a separate random key generated with openssl rand -base64 32");
   }
-
-  const issuer = OIDC_ISSUER ? URL.parse(OIDC_ISSUER) : null;
-  const origin = APP_ORIGIN ? URL.parse(APP_ORIGIN) : null;
-  const localOrigin =
-    env.NODE_ENV === "development" && origin?.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
-  if (OIDC_ISSUER && (!issuer || issuer.protocol !== "https:" || issuer.username || issuer.password || issuer.search || issuer.hash))
-    throw new Error("Invalid OIDC_ISSUER");
-  if (APP_ORIGIN && (!origin || (origin.protocol !== "https:" && !localOrigin) || origin.href !== origin.origin + "/"))
-    throw new Error("Invalid APP_ORIGIN");
-  if (!issuer || !origin || !OIDC_ISSUER || !OIDC_CLIENT_ID || !OIDC_CLIENT_SECRET || !tokenKey || !COOKIE_SECRET) return undefined;
-  return {
-    tokenKey,
-    issuer,
-    expectedIssuer: OIDC_ISSUER,
-    origin,
-    clientId: OIDC_CLIENT_ID,
-    clientSecret: OIDC_CLIENT_SECRET,
-    cookieSecret: COOKIE_SECRET,
-  };
+  return settings && tokenKey ? { ...settings, tokenKey } : undefined;
 }
 
 export type HubConfig = NonNullable<ReturnType<typeof readHubConfig>>;
-export type SignInTransaction = { verifier: string; state: string; nonce: string };
+type SharedOptions = Parameters<typeof createSharedSignIn>[1];
 
 export function createHubSignIn(settings: HubConfig) {
-  const redirectUri = new URL(hubCallbackPath, settings.origin).href;
-  let discovery: Promise<oidc.Configuration> | undefined;
+  const hub = createSharedSignIn(settings, {
+    callbackPath: hubCallbackPath,
+    fetchHub: fetchWithRequestId as SharedOptions["fetchHub"],
+  });
+  const cookies = createAuthCookies({ ...settings, repository: "klokkylen" });
 
-  function discover() {
-    discovery ??= oidc
-      .discovery(
-        settings.issuer,
-        settings.clientId,
-        { token_endpoint_auth_method: "client_secret_basic" },
-        oidc.ClientSecretBasic(settings.clientSecret),
-        {
-          timeout: 10,
-          execute: [oidc.enableNonRepudiationChecks],
-          [oidc.customFetch]: fetchWithRequestId as oidc.CustomFetch,
-        },
-      )
-      .then((config) => {
-        if (config.serverMetadata().issuer !== settings.expectedIssuer) throw new Error("CSK Hub discovery issuer mismatch");
-        return config;
-      })
-      .catch((error: unknown) => {
-        discovery = undefined;
-        throw error;
-      });
-    return discovery;
-  }
-
-  async function begin() {
-    const config = await discover();
-    const transaction: SignInTransaction = {
-      verifier: oidc.randomPKCECodeVerifier(),
-      state: oidc.randomState(),
-      nonce: oidc.randomNonce(),
-    };
-    const authorization = oidc.buildAuthorizationUrl(config, {
-      redirect_uri: redirectUri,
-      scope: "openid profile",
-      code_challenge: await oidc.calculatePKCECodeChallenge(transaction.verifier),
-      code_challenge_method: "S256",
-      state: transaction.state,
-      nonce: transaction.nonce,
-    });
-    return { authorization, transaction };
-  }
-
-  async function finish(search: string, transaction: SignInTransaction): Promise<SignedInMember> {
-    const callback = new URL(redirectUri);
-    callback.search = search;
-    const config = await discover();
-    const tokens = await oidc.authorizationCodeGrant(config, callback, {
-      pkceCodeVerifier: transaction.verifier,
-      expectedState: transaction.state,
-      expectedNonce: transaction.nonce,
-    });
-    const claims = tokens.claims();
-    if (!claims?.sub) throw new Error("Missing Hub subject");
-    const profile = await oidc.fetchUserInfo(config, tokens.access_token, claims.sub);
+  async function finish(search: string, transaction: LoginTransaction): Promise<SignedInMember> {
+    const { identity, profile, accessToken, accessTokenExpiresAt } = await hub.finish(search, transaction);
+    if (!profile) throw new Error("Invalid Hub sign-in");
     return {
-      issuer: claims.iss,
-      subject: claims.sub,
+      issuer: identity.issuer,
+      subject: identity.subject,
       displayName: typeof profile.name === "string" ? profile.name.trim() || null : null,
-      hubAccessToken: tokens.access_token,
-      // Without a stated lifetime, admin work needs renewal once the sign-in check is due again.
-      hubTokenExpiresAt: new Date(Date.now() + (tokens.expiresIn() ?? 0) * 1000),
+      hubAccessToken: accessToken,
+      hubTokenExpiresAt: accessTokenExpiresAt,
       admin: hasKlokkylAdminRole(profile),
     };
   }
 
-  const fetchUserInfo: FetchUserInfo = async (accessToken, subject) => oidc.fetchUserInfo(await discover(), accessToken, subject);
-
+  const fetchUserInfo: FetchUserInfo = hub.fetchUserInfo;
   return {
-    begin,
+    begin: hub.begin,
     finish,
     fetchUserInfo,
     issuer: settings.expectedIssuer,
     secure: settings.origin.protocol === "https:",
-    cookieSecret: settings.cookieSecret,
+    cookies,
   };
 }
-
 export type HubSignIn = ReturnType<typeof createHubSignIn>;
 
 export function hubStatus(env: NodeJS.ProcessEnv) {

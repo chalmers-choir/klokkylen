@@ -40,14 +40,14 @@ The image sets `APP_VERSION`; a value from Compose is ignored.
 
 Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/callback`, the scopes `openid profile` and the `klokkylen-access` claim group. Then set these together. While any is missing, Hub sign-in is off.
 
-| Setting                                | Value                                                                                                           |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `OIDC_ISSUER`                          | Hub's issuer address                                                                                            |
-| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | From the Login Client                                                                                           |
-| `COOKIE_SECRET`                        | `openssl rand -base64 32`. Signs the short-lived sign-in cookie. Changing it only cancels sign-ins in progress. |
-| `HUB_TOKEN_KEY`                        | Another `openssl rand -base64 32`. Encrypts stored Hub tokens. Changing it signs Hub members out.               |
+| Setting                                | Value                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `OIDC_ISSUER`                          | Hub's issuer address                                                                              |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | From the Login Client                                                                             |
+| `COOKIE_SECRET`                        | `openssl rand -base64 32`. Signs sign-in and session cookies. Changing it signs users out.        |
+| `HUB_TOKEN_KEY`                        | Another `openssl rand -base64 32`. Encrypts stored Hub tokens. Changing it signs Hub members out. |
 
-[Who may do what](architecture.md#sign-in-and-access) is described in the architecture guide. When switching to another Hub issuer, empty `klokkylen.sessions` before letting people in.
+[Who may do what](architecture.md#sign-in-and-access) is described in the architecture guide. Adopting shared cookie signing requires one new login. Back-channel logout remains deferred; keep admin renewal and the four-hour session limit until end-to-end revocation is verified. When switching to another Hub issuer, empty `klokkylen.sessions` before letting people in.
 
 ## Receipt images
 

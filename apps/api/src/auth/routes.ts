@@ -1,7 +1,8 @@
+import { isLoginTransaction, type LoginTransaction } from "@chalmers-choir/auth";
 import { parseInput } from "@klokkylen/contracts/http-values";
 import { sessionSchema, signInMethodsSchema, signInRoleSchema } from "@klokkylen/contracts/public-wire";
 import { Hono, type Context } from "hono";
-import { deleteCookie, getSignedCookie, setCookie, setSignedCookie } from "hono/cookie";
+import { deleteCookie, setCookie } from "hono/cookie";
 import * as z from "zod";
 import { log } from "../log";
 import { operation as describe } from "../openapi";
@@ -9,7 +10,12 @@ import type { HubSignIn } from "./hub";
 import type { Sessions } from "./sessions";
 import { signInRequired } from "./viewer";
 
-const transactionAgeSeconds = 600;
+type Login = { transaction: LoginTransaction; returnTo: string };
+function isLogin(value: unknown): value is Login {
+  if (!value || typeof value !== "object") return false;
+  const login = value as Partial<Login>;
+  return isLoginTransaction(login.transaction) && typeof login.returnTo === "string" && localPath(login.returnTo) === login.returnTo;
+}
 
 /** A same-origin path to return to after sign-in. Anything else returns to the fridge. */
 export function localPath(value: string | undefined) {
@@ -40,7 +46,6 @@ const signInQuerySchema = z.object({ returnTo: z.string().optional() });
 
 export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
   const secure = hub?.secure ?? false;
-  const transactionCookie = secure ? "__Host-klokkylen_hub" : "klokkylen_hub";
   const cookie = { path: "/", httpOnly: true, sameSite: "Lax", secure } as const;
   const routes = new Hono();
   routes.use("*", async (c, next) => {
@@ -48,8 +53,8 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
     await next();
   });
 
-  function startSession(c: Context, session: { token: string; expiresAt: Date }) {
-    setCookie(c, sessions!.cookieName, session.token, {
+  function startSession(c: Context, session: { cookieValue: string; expiresAt: Date }) {
+    setCookie(c, sessions!.cookieName, session.cookieValue, {
       ...cookie,
       maxAge: Math.floor((session.expiresAt.getTime() - Date.now()) / 1000),
     });
@@ -116,17 +121,11 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
       const returnTo = localPath(query.value.returnTo);
       try {
         const { authorization, transaction } = await hub.begin();
-        const expires = Date.now() + transactionAgeSeconds * 1000;
-        await setSignedCookie(
-          c,
-          transactionCookie,
-          [transaction.verifier, transaction.state, transaction.nonce, expires, encodeURIComponent(returnTo)].join("."),
-          hub.cookieSecret,
-          { ...cookie, maxAge: transactionAgeSeconds },
-        );
+        const value = hub.cookies.seal("login", { transaction, returnTo }, transaction.startedAt);
+        c.header("Set-Cookie", hub.cookies.set("login", value, transaction.startedAt), { append: true });
         return c.redirect(authorization.href, 303);
-      } catch (error) {
-        log.error("auth.sign_in_failed", { method: "hub", reason: "start_failed", err: error });
+      } catch {
+        log.error("auth.sign_in_failed", { method: "hub", reason: "start_failed" });
         return hubFailed(c, returnTo);
       }
     },
@@ -136,37 +135,36 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
     "/callback",
     describe({ id: "finishHubSignIn", summary: "Return from CSK Hub and start a session", status: 303 }),
     async (c) => {
-      const signed = await getSignedCookie(c, hub.cookieSecret, transactionCookie);
-      deleteCookie(c, transactionCookie, cookie);
-      // The PKCE values are base64url, so only the trailing return path can contain dots.
-      const [verifier, state, nonce, expires, ...returnPath] = signed ? signed.split(".") : [];
-      if (!verifier || !state || !nonce || !(Number(expires) > Date.now())) {
+      const signed = hub.cookies.read("login", c.req.header("cookie"));
+      c.header("Set-Cookie", hub.cookies.clear("login"), { append: true });
+      const login = hub.cookies.open("login", signed, isLogin);
+      if (!login) {
         log.warn("auth.sign_in_failed", { method: "hub", reason: "expired" });
         return hubFailed(c);
       }
 
-      const returnTo = localPath(decodeURIComponent(returnPath.join(".")));
+      const { transaction, returnTo } = login.data;
+      const { state } = transaction;
       const query = z.object({ state: z.string(), code: z.string().min(1), error: z.never().optional() }).safeParse(c.req.query());
       if (!query.success || query.data.state !== state) {
         const hubError = c.req.query("state") === state ? c.req.query("error") : undefined;
         log.warn("auth.sign_in_failed", {
           method: "hub",
           reason: hubError ? "refused_by_hub" : "state_mismatch",
-          hubError: hubError?.slice(0, 50),
         });
         return hubFailed(c, returnTo);
       }
 
       try {
-        const member = await hub.finish(new URL(c.req.url).search, { verifier, state, nonce });
+        const member = await hub.finish(new URL(c.req.url).search, transaction);
         // Renewal replaces the session it renews.
         await sessions.end(c.req.raw.headers);
         const session = await sessions.issue(member);
         startSession(c, session);
         log.audit("auth.signed_in", { method: "hub", actorId: session.accountId, admin: member.admin });
         return c.redirect(returnTo, 303);
-      } catch (error) {
-        log.error("auth.sign_in_failed", { method: "hub", reason: "exchange_failed", err: error });
+      } catch {
+        log.error("auth.sign_in_failed", { method: "hub", reason: "exchange_failed" });
         return hubFailed(c, returnTo);
       }
     },

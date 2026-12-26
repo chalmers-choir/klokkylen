@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
+import { createAuthCookies } from "@chalmers-choir/auth";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { testDatabase } from "../db/test-database";
 import { klokkylenRolesClaim } from "./hub-roles";
@@ -229,4 +230,36 @@ test("stores encrypted Hub tokens and ends Hub sessions when the key rotates", a
   expect(await original.sessions.resolveViewer(headers(token))).not.toBeNull();
   expect(await rotated.resolveViewer(headers(token))).toBeNull();
   expect(await rotated.resolveViewer(headers(local.token))).not.toBeNull();
+});
+
+test("purpose-bound session cookies cannot be forged or replay old raw cookies; four-hour expiry remains", async () => {
+  let now = Date.now();
+  const cookies = createAuthCookies(
+    { origin: new URL("https://app.test"), cookieSecret: "s".repeat(32), repository: "klokkylen" },
+    () => now,
+  );
+  const sessions = createSessions(drizzle({ client }), {
+    tokenKey: Buffer.alloc(32, 1),
+    now: () => new Date(now),
+    fetchUserInfo: async () => adminClaims,
+    authCookies: cookies,
+    secure: true,
+  });
+  const member = await sessions.issue({
+    issuer: "https://hub.test",
+    subject: crypto.randomUUID(),
+    displayName: "Member",
+    hubAccessToken: "synthetic",
+    hubTokenExpiresAt: new Date(now + 10 * minute),
+    admin: true,
+  });
+  const header = (value: string) => new Headers({ cookie: cookies.name("session") + "=" + value });
+  expect(await sessions.resolveViewer(header(member.cookieValue))).not.toBeNull();
+  expect(await sessions.resolveViewer(header(member.token))).toBeNull();
+  expect(await sessions.resolveViewer(header(member.cookieValue + "a"))).toBeNull();
+  expect(await (await sessions.resolveViewer(header(member.cookieValue)))!.adminAccess()).toBe("granted");
+  now += 10 * minute;
+  expect(await (await sessions.resolveViewer(header(member.cookieValue)))!.adminAccess()).toBe("renewal-required");
+  now += 230 * minute;
+  expect(await sessions.resolveViewer(header(member.cookieValue))).toBeNull();
 });

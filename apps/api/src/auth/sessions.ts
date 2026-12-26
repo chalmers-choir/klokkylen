@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { sessionToken, sessionDigest, type createAuthCookies } from "@chalmers-choir/auth";
 import { and, eq, gt, lt, lte, sql, type SQL } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { parse } from "hono/utils/cookie";
@@ -29,8 +29,7 @@ export type SignedInMember = {
   admin: boolean;
 };
 
-/** Stored form of a session token. Raw tokens are never persisted. */
-const digest = (token: string) => createHash("sha256").update(token).digest("hex");
+const isToken = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 
 export function pruneExpiredSessions(db: PostgresJsDatabase, through: Date | SQL = sql`statement_timestamp()`) {
   return db.delete(sessions).where(lte(sessions.expiresAt, through));
@@ -43,26 +42,32 @@ export function createSessions(
     tokenKey,
     now = () => new Date(),
     secure = false,
+    authCookies,
     acceptsIssuer = () => true,
   }: {
     fetchUserInfo: FetchUserInfo;
     tokenKey?: Buffer;
     now?: () => Date;
     secure?: boolean;
+    authCookies?: ReturnType<typeof createAuthCookies>;
     acceptsIssuer?: (issuer: string) => boolean;
   },
 ) {
-  const cookieName = sessionCookie(secure);
+  const cookieName = authCookies?.name("session") ?? sessionCookie(secure);
   const roleChecks = new Map<string, Promise<AdminAccess>>();
   const presentedToken = (headers: Headers) => {
+    if (authCookies) {
+      const value = authCookies.read("session", headers.get("cookie"));
+      return authCookies.open("session", value, isToken)?.data ?? null;
+    }
     const token = parse(headers.get("cookie") ?? "", cookieName)[cookieName];
-    return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : null;
+    return isToken(token) ? token : null;
   };
 
   async function issue(member: SignedInMember) {
     const signedInAt = now();
-    const token = randomBytes(32).toString("base64url");
-    const tokenDigest = digest(token);
+    const token = sessionToken();
+    const tokenDigest = sessionDigest(token);
     let encryptedHubToken: string | null = null;
     if (member.issuer !== localIssuer) {
       if (!tokenKey || !member.hubAccessToken) throw new Error("A Hub session requires a token and encryption key");
@@ -95,7 +100,7 @@ export function createSessions(
       });
       return account!.id;
     });
-    return { token, expiresAt, accountId };
+    return { token, cookieValue: authCookies ? authCookies.seal("session", token, signedInAt.getTime()) : token, expiresAt, accountId };
   }
 
   async function findSession(tokenDigest: string, reader = db) {
@@ -141,9 +146,9 @@ export function createSessions(
     try {
       admin = hasKlokkylAdminRole(await fetchUserInfo(session.hubAccessToken, session.subject));
       log.debug("auth.role_checked", { actorId: session.accountId, admin });
-    } catch (error) {
+    } catch {
       // A failed check denies admin work now and is retried on the next admin request.
-      log.warn("auth.role_check_failed", { actorId: session.accountId, err: error });
+      log.warn("auth.role_check_failed", { reason: "userinfo_unavailable" });
       return "denied";
     }
 
@@ -170,7 +175,7 @@ export function createSessions(
   async function resolveViewer(headers: Headers): Promise<Viewer | null> {
     const token = presentedToken(headers);
     if (!token) return null;
-    const tokenDigest = digest(token);
+    const tokenDigest = sessionDigest(token);
     const session = await findSession(tokenDigest);
     if (!session) return null;
 
@@ -202,7 +207,13 @@ export function createSessions(
 
   async function end(headers: Headers) {
     const token = presentedToken(headers);
-    if (token) await db.delete(sessions).where(eq(sessions.tokenDigest, digest(token)));
+    if (token) {
+      const deleted = await db
+        .delete(sessions)
+        .where(eq(sessions.tokenDigest, sessionDigest(token)))
+        .returning({ accountId: sessions.accountId });
+      if (deleted.length) log.audit("auth.signed_out", { method: "local_logout", actorId: deleted[0]!.accountId });
+    }
   }
 
   return { issue, issueLocal, resolveViewer, end, cookieName };
