@@ -20,9 +20,6 @@ test("logs request, database, and Hub outcomes without request data", async () =
     issuer: "https://hub.test",
     secure: true,
     cookies: createAuthCookies({ origin: new URL("https://app.invalid"), repository: "klokkylen", cookieSecret: secret.repeat(3) }),
-    verifyLogout: async () => {
-      throw failure;
-    },
     begin: async () => {
       throw failure;
     },

@@ -18,7 +18,7 @@ A request goes from a web feature's `api.ts` through the generated client to a r
 
 ## Sign-in and access
 
-Every page needs sign-in, and the API enforces access itself; hiding something in the web app isn't enough. Only the sign-in routes, verified server-to-server logout endpoint and health check are public.
+Every page needs sign-in, and the API enforces access itself; hiding something in the web app isn't enough. Only sign-in and the health check are public.
 
 |                                                                         | Member | Admin |
 | ----------------------------------------------------------------------- | ------ | ----- |
@@ -68,4 +68,4 @@ Reviewed in December 2026 against Hub, Bookie and the organization's [runtime co
 - **`shared/` holds the contracts package**, imported as `@klokkylen/contracts`. Generated contracts are in `contracts/`, as in Bookie.
 - **Feature folders sit directly in `src/`**, and tests sit beside the code, as in Hub.
 
-Hub discovery, login exchange, token verification and cookie/token primitives use [CSK Shared auth](https://github.com/chalmers-choir/csk-shared/tree/main/packages/auth). Klokkylen owns the session data, four-hour expiry, encrypted Hub token, admin checks, local sign-in and audit events. The receiver stores one-use logout IDs and revokes by verified issuer, subject and/or Hub session ID.
+Hub discovery, login exchange and cookie/token primitives use [CSK Shared auth](https://github.com/chalmers-choir/csk-shared/tree/main/packages/auth). Klokkylen owns the session data, four-hour expiry, encrypted Hub token, admin checks, local sign-in and audit events. OIDC back-channel logout and longer sessions remain separate work (#80).

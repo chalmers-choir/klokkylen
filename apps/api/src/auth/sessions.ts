@@ -1,8 +1,8 @@
-import { sessionToken, sessionDigest, type createAuthCookies, type LogoutEvent } from "@chalmers-choir/auth";
-import { and, eq, gt, gte, inArray, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm";
+import { sessionToken, sessionDigest, type createAuthCookies } from "@chalmers-choir/auth";
+import { and, eq, gt, lt, lte, sql, type SQL } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { parse } from "hono/utils/cookie";
-import { accounts, hubLoginConsumptions, hubLogoutEvents, sessions } from "../db/schema";
+import { accounts, sessions } from "../db/schema";
 import { log } from "../log";
 import { hasKlokkylAdminRole } from "./hub-roles";
 import { openHubToken, sealHubToken } from "./hub-token";
@@ -23,31 +23,11 @@ export type SignedInMember = {
   issuer: string;
   subject: string;
   displayName: string | null;
-  hubSessionId?: string;
-  hubTokenIssuedAt?: Date;
   hubAccessToken: string;
   hubTokenExpiresAt: Date;
   /** Whether the UserInfo read at sign-in carried the admin claim. */
   admin: boolean;
 };
-
-/** Consume a login transaction before exchanging its code. The unique digest rejects races, even across replicas. */
-export async function consumeHubLogin(db: PostgresJsDatabase, digest: string, expiresAt: number) {
-  return db.transaction(async (tx) => {
-    await tx.delete(hubLoginConsumptions).where(lte(hubLoginConsumptions.expiresAt, sql`statement_timestamp()`));
-    const inserted = await tx
-      .insert(hubLoginConsumptions)
-      .values({ digest, expiresAt: new Date(expiresAt) })
-      .onConflictDoNothing()
-      .returning({ digest: hubLoginConsumptions.digest });
-    return inserted.length === 1;
-  });
-}
-
-export async function pruneExpiredAuthEvents(db: PostgresJsDatabase, through: Date | SQL = sql`statement_timestamp()`) {
-  await db.delete(hubLoginConsumptions).where(lte(hubLoginConsumptions.expiresAt, through));
-  await db.delete(hubLogoutEvents).where(lte(hubLogoutEvents.expiresAt, through));
-}
 
 const isToken = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 
@@ -94,30 +74,7 @@ export function createSessions(
       encryptedHubToken = sealHubToken(tokenKey, member.hubAccessToken, tokenDigest);
     }
     const expiresAt = new Date(signedInAt.getTime() + sessionLifetimeMs);
-    const hubTokenIssuedAt =
-      member.issuer === localIssuer ? null : (member.hubTokenIssuedAt ?? new Date(Math.floor(signedInAt.getTime() / 1000) * 1000));
     const accountId = await db.transaction(async (tx) => {
-      if (hubTokenIssuedAt) {
-        // Serialize issuance and revocation for the issuer. An in-flight pre-logout exchange cannot
-        // create a surviving stale session if its notification arrives while we sign in.
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"klokkylen:hub-logout:" + member.issuer}, 0))`);
-        const [revoked] = await tx
-          .select({ jti: hubLogoutEvents.jti })
-          .from(hubLogoutEvents)
-          .where(
-            and(
-              eq(hubLogoutEvents.issuer, member.issuer),
-              gte(hubLogoutEvents.issuedAt, hubTokenIssuedAt),
-              gt(hubLogoutEvents.expiresAt, signedInAt),
-              or(isNull(hubLogoutEvents.subject), eq(hubLogoutEvents.subject, member.subject)),
-              member.hubSessionId
-                ? or(isNull(hubLogoutEvents.sid), eq(hubLogoutEvents.sid, member.hubSessionId))
-                : isNull(hubLogoutEvents.sid),
-            ),
-          )
-          .limit(1);
-        if (revoked) throw new Error("Hub login was revoked");
-      }
       const [account] = await tx
         .insert(accounts)
         .values({
@@ -136,8 +93,6 @@ export function createSessions(
         tokenDigest,
         accountId: account!.id,
         expiresAt,
-        hubSessionId: member.hubSessionId,
-        hubTokenIssuedAt,
         encryptedHubToken,
         hubTokenExpiresAt: member.hubTokenExpiresAt,
         admin: member.admin,
@@ -261,46 +216,7 @@ export function createSessions(
     }
   }
 
-  /** Accept only a cryptographically verified event from the configured Hub client. */
-  async function revokeFromHub(event: LogoutEvent) {
-    if (!acceptsIssuer(event.issuer) || event.issuer === localIssuer || (!event.subject && !event.sid))
-      throw new Error("Wrong logout identity");
-    return db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"klokkylen:hub-logout:" + event.issuer}, 0))`);
-      const time = now();
-      await tx.delete(hubLogoutEvents).where(lte(hubLogoutEvents.expiresAt, time));
-      const inserted = await tx
-        .insert(hubLogoutEvents)
-        .values({
-          issuer: event.issuer,
-          jti: event.jti,
-          subject: event.subject,
-          sid: event.sid,
-          issuedAt: new Date(event.issuedAt),
-          expiresAt: new Date(time.getTime() + 24 * 60 * 60 * 1000),
-        })
-        .onConflictDoNothing()
-        .returning({ jti: hubLogoutEvents.jti });
-      if (!inserted.length) return 0;
-      const accountIds = tx
-        .select({ id: accounts.id })
-        .from(accounts)
-        .where(and(eq(accounts.issuer, event.issuer), event.subject ? eq(accounts.subject, event.subject) : undefined));
-      const deleted = await tx
-        .delete(sessions)
-        .where(
-          and(
-            inArray(sessions.accountId, accountIds),
-            event.sid ? eq(sessions.hubSessionId, event.sid) : undefined,
-            lte(sessions.hubTokenIssuedAt, new Date(event.issuedAt)),
-          ),
-        )
-        .returning({ accountId: sessions.accountId });
-      return deleted.length;
-    });
-  }
-
-  return { issue, issueLocal, resolveViewer, end, cookieName, revokeFromHub };
+  return { issue, issueLocal, resolveViewer, end, cookieName };
 }
 
 export type Sessions = ReturnType<typeof createSessions>;

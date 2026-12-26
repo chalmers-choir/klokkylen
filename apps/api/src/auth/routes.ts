@@ -6,7 +6,7 @@ import { deleteCookie, setCookie } from "hono/cookie";
 import * as z from "zod";
 import { log } from "../log";
 import { operation as describe } from "../openapi";
-import { LogoutVerificationUnavailable, type HubSignIn } from "./hub";
+import type { HubSignIn } from "./hub";
 import type { Sessions } from "./sessions";
 import { signInRequired } from "./viewer";
 
@@ -16,7 +16,6 @@ function isLogin(value: unknown): value is Login {
   const login = value as Partial<Login>;
   return isLoginTransaction(login.transaction) && typeof login.returnTo === "string" && localPath(login.returnTo) === login.returnTo;
 }
-const logoutSchema = z.object({ logout_token: z.string().min(1).max(16384) });
 
 /** A same-origin path to return to after sign-in. Anything else returns to the fridge. */
 export function localPath(value: string | undefined) {
@@ -168,41 +167,6 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
         log.error("auth.sign_in_failed", { method: "hub", reason: "exchange_failed" });
         return hubFailed(c, returnTo);
       }
-    },
-  );
-
-  // Server-to-server OIDC back-channel logout. Session cookies provide no authority here.
-  routes.post(
-    "/backchannel-logout",
-    describe({
-      id: "hubBackchannelLogout",
-      summary: "End sessions named by a verified Hub logout token",
-      body: logoutSchema,
-      bodyContentType: "application/x-www-form-urlencoded",
-      status: 200,
-    }),
-    async (c) => {
-      if (c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/x-www-form-urlencoded")
-        return c.json({ error: "Invalid logout token" }, 400);
-      const text = await c.req.text();
-      const form = new URLSearchParams(text);
-      const parsed = logoutSchema.safeParse(Object.fromEntries(form));
-      if (text.length > 32768 || form.getAll("logout_token").length !== 1 || !parsed.success)
-        return c.json({ error: "Invalid logout token" }, 400);
-      let event;
-      try {
-        event = await hub.verifyLogout(parsed.data.logout_token);
-      } catch (error) {
-        if (error instanceof LogoutVerificationUnavailable) {
-          log.warn("auth.logout_rejected", { method: "hub", reason: "verification_unavailable" });
-          return c.json({ error: "Logout verification unavailable" }, 503);
-        }
-        log.warn("auth.logout_rejected", { method: "hub", reason: "invalid_token" });
-        return c.json({ error: "Invalid logout token" }, 400);
-      }
-      const ended = await sessions.revokeFromHub(event);
-      log.audit("auth.signed_out", { method: "hub_backchannel", sessions: ended });
-      return c.body(null, 200);
     },
   );
 

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createAuthCookies, type LogoutEvent } from "@chalmers-choir/auth";
+import { createAuthCookies } from "@chalmers-choir/auth";
 import { createAccess, localSignInEnabled } from ".";
 import { createApp } from "../app";
 import type { HubSignIn } from "./hub";
@@ -50,9 +50,6 @@ test("Hub login cookie is bound to the app, state and return path; callbacks cle
       };
     },
     fetchUserInfo: async () => ({}),
-    verifyLogout: async () => {
-      throw new Error("not used");
-    },
     cookies,
     issuer: "https://hub.test",
     secure: true,
@@ -88,45 +85,4 @@ test("Hub login cookie is bound to the app, state and return path; callbacks cle
     ]),
   );
   expect(exchanges).toBe(1);
-});
-
-test("back-channel endpoint accepts a verified token, not cookies, duplicates or invalid tokens", async () => {
-  const cookies = createAuthCookies({ origin: new URL("https://app.test"), cookieSecret: "x".repeat(32), repository: "klokkylen" });
-  const event: LogoutEvent = { issuer: "https://hub.test", subject: "member", jti: "event", issuedAt: Date.now() };
-  const hub: HubSignIn = {
-    begin: async () => {
-      throw new Error("not used");
-    },
-    finish: async () => {
-      throw new Error("not used");
-    },
-    fetchUserInfo: async () => ({}),
-    verifyLogout: async (token) => {
-      if (token !== "verified") throw new Error("bad");
-      return event;
-    },
-    cookies,
-    issuer: event.issuer,
-    secure: true,
-  };
-  const revoked: LogoutEvent[] = [];
-  const sessions = {
-    revokeFromHub: async (value: LogoutEvent) => {
-      revoked.push(value);
-      return 1;
-    },
-  } as unknown as Sessions;
-  const app = createApp(undefined, { resolveViewer: async () => null, authRoutes: authRoutes({ sessions, hub, localSignIn: false }) });
-  const post = (body: string, type = "application/x-www-form-urlencoded") =>
-    app.request("/api/auth/backchannel-logout", {
-      method: "POST",
-      headers: { "content-type": type, Cookie: "__Host-klokkylen_session=any" },
-      body,
-    });
-  expect((await post("logout_token=bad")).status).toBe(400);
-  expect((await post("logout_token=verified&logout_token=bad")).status).toBe(400);
-  expect((await post("logout_token=verified", "application/json")).status).toBe(400);
-  expect(revoked).toHaveLength(0);
-  expect((await post("logout_token=verified")).status).toBe(200);
-  expect(revoked).toEqual([event]);
 });

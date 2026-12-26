@@ -1,9 +1,9 @@
 import { afterAll, expect, test } from "bun:test";
-import { createAuthCookies, type LogoutEvent } from "@chalmers-choir/auth";
+import { createAuthCookies } from "@chalmers-choir/auth";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { testDatabase } from "../db/test-database";
 import { klokkylenRolesClaim } from "./hub-roles";
-import { createSessions, consumeHubLogin, pruneExpiredSessions, sessionCookie } from "./sessions";
+import { createSessions, pruneExpiredSessions, sessionCookie } from "./sessions";
 
 const client = testDatabase();
 afterAll(async () => client.end());
@@ -232,15 +232,6 @@ test("stores encrypted Hub tokens and ends Hub sessions when the key rotates", a
   expect(await rotated.resolveViewer(headers(local.token))).not.toBeNull();
 });
 
-test("one login transaction is consumed across concurrent callbacks", async () => {
-  const digest = crypto.randomUUID().replaceAll("-", "");
-  const db = drizzle({ client });
-  const expiry = Date.now() + 60_000;
-  const consumed = await Promise.all([consumeHubLogin(db, digest, expiry), consumeHubLogin(db, digest, expiry)]);
-  expect(consumed.filter(Boolean)).toHaveLength(1);
-  expect(await consumeHubLogin(db, digest, expiry)).toBe(false);
-});
-
 test("purpose-bound session cookies cannot be forged or replay old raw cookies; four-hour expiry remains", async () => {
   let now = Date.now();
   const cookies = createAuthCookies(
@@ -271,42 +262,4 @@ test("purpose-bound session cookies cannot be forged or replay old raw cookies; 
   expect(await (await sessions.resolveViewer(header(member.cookieValue)))!.adminAccess()).toBe("renewal-required");
   now += 230 * minute;
   expect(await sessions.resolveViewer(header(member.cookieValue))).toBeNull();
-});
-
-test("logout revokes only matching previously issued sessions and replay cannot revoke a new login", async () => {
-  const t = setup(async () => adminClaims);
-  const issuer = "https://hub.test";
-  const subject = crypto.randomUUID();
-  const sid = crypto.randomUUID();
-  const base = Date.parse("2026-12-07T12:00:00Z");
-  const person = {
-    issuer,
-    subject,
-    hubSessionId: sid,
-    hubTokenIssuedAt: new Date(base),
-    displayName: null,
-    hubAccessToken: "synthetic-token",
-    hubTokenExpiresAt: new Date(base + 60 * minute),
-    admin: true,
-  };
-  const old = await t.sessions.issue(person);
-  const otherSid = await t.sessions.issue({ ...person, hubSessionId: sid + "-other" });
-  const otherSubject = await t.sessions.issue({ ...person, subject: subject + "-other" });
-  const otherIssuer = await t.sessions.issue({ ...person, issuer: issuer + "-other" });
-  const event: LogoutEvent = { issuer, subject, sid, jti: crypto.randomUUID(), issuedAt: base + 1000 };
-  t.advance(2000);
-  expect(await t.sessions.revokeFromHub(event)).toBe(1);
-  expect(await t.sessions.resolveViewer(headers(old.token))).toBeNull();
-  expect(await t.sessions.resolveViewer(headers(otherSid.token))).not.toBeNull();
-  expect(await t.sessions.resolveViewer(headers(otherSubject.token))).not.toBeNull();
-  expect(await t.sessions.resolveViewer(headers(otherIssuer.token))).not.toBeNull();
-  await expect(t.sessions.issue(person)).rejects.toThrow("revoked");
-  const newSession = await t.sessions.issue({ ...person, hubTokenIssuedAt: new Date(base + 2000) });
-  expect(await t.sessions.revokeFromHub(event)).toBe(0);
-  expect(await t.sessions.resolveViewer(headers(newSession.token))).not.toBeNull();
-  // A subject-only logout ends all of that person's sessions, regardless of sid.
-  expect(await t.sessions.revokeFromHub({ issuer, subject, jti: crypto.randomUUID(), issuedAt: base + 3000 })).toBe(2);
-  expect(await t.sessions.resolveViewer(headers(newSession.token))).toBeNull();
-  expect(await t.sessions.resolveViewer(headers(otherSid.token))).toBeNull();
-  expect(await t.sessions.resolveViewer(headers(otherSubject.token))).not.toBeNull();
 });

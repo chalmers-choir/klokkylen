@@ -3,7 +3,7 @@ import type postgres from "postgres";
 import type { AppOptions } from "../app";
 import { createHubSignIn, readHubConfig, type HubSignIn } from "./hub";
 import { authRoutes } from "./routes";
-import { createSessions, localIssuer, consumeHubLogin } from "./sessions";
+import { createSessions, localIssuer } from "./sessions";
 
 /** Local sign-in writes sessions only to the local development database from `.env.example`. */
 export function requireLocalDatabase(databaseUrl: string | undefined) {
@@ -31,7 +31,7 @@ export function localSignInEnabled(env: NodeJS.ProcessEnv) {
 export function createAccess(client: ReturnType<typeof postgres> | undefined, env: NodeJS.ProcessEnv): AppOptions {
   const hub = readHubConfig(env);
   return accessWith(client, {
-    hub: hub && createHubSignIn(hub, client ? (digest, expiresAt) => consumeHubLogin(drizzle({ client }), digest, expiresAt) : undefined),
+    hub: hub && createHubSignIn(hub),
     tokenKey: hub?.tokenKey,
     localSignIn: localSignInEnabled(env),
   });
