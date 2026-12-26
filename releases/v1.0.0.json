@@ -1,0 +1,33 @@
+{
+  "version": "1.0.0",
+  "date": "2026-12-26",
+  "locales": {
+    "sv": {
+      "summary": "Klokkylen 1.0 är här, med förbättrad hantering av kvittobilder.",
+      "changes": [
+        {
+          "title": "Kvittobilder",
+          "description": "Du kan ladda upp, ersätta och visa kvittobilder direkt i Klokkylen. Befintliga kvitton och deras ordning bevaras."
+        }
+      ]
+    },
+    "en": {
+      "summary": "Klokkylen 1.0 is here, with improved receipt image handling.",
+      "changes": [
+        {
+          "title": "Receipt images",
+          "description": "Upload, replace and view receipt images directly in Klokkylen. Existing receipts and their order are preserved."
+        }
+      ]
+    },
+    "de": {
+      "summary": "Klokkylen 1.0 ist da, mit einer verbesserten Handhabung von Belegbildern.",
+      "changes": [
+        {
+          "title": "Belegbilder",
+          "description": "Belegbilder können direkt in Klokkylen hochgeladen, ersetzt und angezeigt werden. Vorhandene Belege und ihre Reihenfolge bleiben erhalten."
+        }
+      ]
+    }
+  }
+}
