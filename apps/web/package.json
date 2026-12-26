@@ -10,13 +10,13 @@
     "typecheck": "bun run routes:generate && tsc --noEmit"
   },
   "dependencies": {
-    "@base-ui/react": "1.9.0",
+    "@base-ui/react": "1.10.0",
     "@chalmers-choir/release-notes": "0.2.0",
     "@klokkylen/contracts": "workspace:*",
     "@tanstack/charts": "1.5.0",
     "@tanstack/react-form": "1.33.6",
-    "@tanstack/react-query": "5.108.0",
-    "@tanstack/react-router": "1.170.46",
+    "@tanstack/react-query": "5.108.10",
+    "@tanstack/react-router": "1.172.1",
     "@zxing/browser": "0.2.1",
     "@zxing/library": "0.23.0",
     "class-variance-authority": "0.7.1",
@@ -25,24 +25,24 @@
     "date-fns": "4.4.0",
     "lucide-react": "1.76.0",
     "react": "19.3.1",
-    "react-day-picker": "10.0.2",
+    "react-day-picker": "10.0.3",
     "react-dom": "19.3.1",
-    "tailwind-merge": "3.7.0",
+    "tailwind-merge": "3.7.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
     "@tailwindcss/vite": "4.3.5",
-    "@tanstack/router-generator": "1.169.0",
-    "@tanstack/router-plugin": "1.170.0",
-    "@types/bun": "1.4.4",
+    "@tanstack/router-generator": "1.169.3",
+    "@tanstack/router-plugin": "1.170.3",
+    "@types/bun": "1.5.0",
     "@types/d3-shape": "3.2.0",
     "@types/node": "22.20.5",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "5.1.4",
+    "@vitejs/plugin-react": "6.4.0",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
-    "vite": "7.3.8"
+    "vite": "8.4.6"
   }
 }
