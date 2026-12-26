@@ -18,7 +18,7 @@ A request goes from a web feature's `api.ts` through the generated client to a r
 
 ## Sign-in and access
 
-Every page needs sign-in, and the API enforces access itself; hiding something in the web app isn't enough. Only sign-in and the health check are public.
+Every page needs sign-in, and the API enforces access itself; hiding something in the web app isn't enough. Only the sign-in routes, verified server-to-server logout endpoint and health check are public.
 
 |                                                                         | Member | Admin |
 | ----------------------------------------------------------------------- | ------ | ----- |
@@ -27,7 +27,7 @@ Every page needs sign-in, and the API enforces access itself; hiding something i
 
 Hub decides who is an admin: active Hub administrators and current members of Sexmästeriet have `klokkyl_admin` in the `https://chalmerssangkor.se/claims/klokkylen-roles` claim. Hub keeps the membership rules. Klokkylen only reads the claim.
 
-- A session lasts four hours. The browser holds a random token; the database stores its digest and the Hub token, encrypted with a key kept outside the database.
+- A session continues to last four hours while Hub logout is being proven (#80); do not extend this until end-to-end revocation works. The browser holds a purpose-bound signed random token; the database stores its digest and the Hub token, encrypted with a key kept outside the database.
 - During admin work the API asks Hub for the claim again at least every five minutes. If the check fails or the claim is gone, admin access is refused and the fridge still works.
 - When the Hub token expires, admin work waits until the person renews their Hub sign-in.
 
@@ -68,4 +68,4 @@ Reviewed in December 2026 against Hub, Bookie and the organization's [runtime co
 - **`shared/` holds the contracts package**, imported as `@klokkylen/contracts`. Generated contracts are in `contracts/`, as in Bookie.
 - **Feature folders sit directly in `src/`**, and tests sit beside the code, as in Hub.
 
-Some code looks like code in Hub or Bookie. The steps for signing in with Hub are nearly the same in Bookie and could become a shared package. Sessions, admin checks, local sign-in and which events are logged depend on each app's rules and stay here.
+Hub discovery, login exchange, token verification and cookie/token primitives use [CSK Shared auth](https://github.com/chalmers-choir/csk-shared/tree/main/packages/auth). Klokkylen owns the session data, four-hour expiry, encrypted Hub token, admin checks, local sign-in and audit events. The receiver stores one-use logout IDs and revokes by verified issuer, subject and/or Hub session ID.

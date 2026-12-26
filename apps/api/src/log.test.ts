@@ -1,4 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
+import { createAuthCookies } from "@chalmers-choir/auth";
 import { createApp } from "./app";
 import type { HubSignIn } from "./auth/hub";
 import { authRoutes } from "./auth/routes";
@@ -18,7 +19,10 @@ test("logs request, database, and Hub outcomes without request data", async () =
   const hub: HubSignIn = {
     issuer: "https://hub.test",
     secure: true,
-    cookieSecret: secret,
+    cookies: createAuthCookies({ origin: new URL("https://app.invalid"), repository: "klokkylen", cookieSecret: secret.repeat(3) }),
+    verifyLogout: async () => {
+      throw failure;
+    },
     begin: async () => {
       throw failure;
     },
@@ -43,7 +47,7 @@ test("logs request, database, and Hub outcomes without request data", async () =
   expect(ids.every(Boolean)).toBe(true);
   expect(new Set(ids).size).toBe(3);
   expect(error).toHaveBeenCalledWith("health.failed", { reason: "database_not_configured" });
-  expect(error).toHaveBeenCalledWith("auth.sign_in_failed", { method: "hub", reason: "start_failed", err: failure });
+  expect(error).toHaveBeenCalledWith("auth.sign_in_failed", { method: "hub", reason: "start_failed" });
   expect(error).toHaveBeenCalledWith("request.failed", { err: failure });
   expect(info).toHaveBeenCalledWith("request.completed", expect.objectContaining({ status: 503, route: "/api/health" }));
   expect(info).toHaveBeenCalledWith("request.completed", expect.objectContaining({ status: 303, route: "/api/auth/sign-in" }));

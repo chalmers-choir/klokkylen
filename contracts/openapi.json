@@ -232,6 +232,47 @@
         }
       }
     },
+    "/api/auth/backchannel-logout": {
+      "post": {
+        "operationId": "hubBackchannelLogout",
+        "summary": "End sessions named by a verified Hub logout token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "logout_token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16384
+                  }
+                },
+                "required": [
+                  "logout_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "End sessions named by a verified Hub logout token"
+          },
+          "default": {
+            "description": "The request was refused or failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/products/fridge": {
       "get": {
         "operationId": "listFridgeDrinks",

@@ -247,6 +247,31 @@ export type FinishHubSignInResponses = {
 
 export type FinishHubSignInResponse = FinishHubSignInResponses[keyof FinishHubSignInResponses];
 
+export type HubBackchannelLogoutData = {
+    body: {
+        logout_token: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/auth/backchannel-logout';
+};
+
+export type HubBackchannelLogoutErrors = {
+    /**
+     * The request was refused or failed.
+     */
+    default: ErrorBody;
+};
+
+export type HubBackchannelLogoutError = HubBackchannelLogoutErrors[keyof HubBackchannelLogoutErrors];
+
+export type HubBackchannelLogoutResponses = {
+    /**
+     * End sessions named by a verified Hub logout token
+     */
+    200: unknown;
+};
+
 export type ListFridgeDrinksData = {
     body?: never;
     path?: never;

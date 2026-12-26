@@ -1,4 +1,5 @@
 // Writes contracts/openapi.json from the route descriptions. The app is only read: the database is never contacted.
+import { createAuthCookies } from "@chalmers-choir/auth";
 import { productSchema } from "@klokkylen/contracts/catalogue-wire";
 import type { WireSchema } from "@klokkylen/contracts/http-values";
 import { movementSchema, recordSummarySchema } from "@klokkylen/contracts/ledger-wire";
@@ -46,7 +47,10 @@ function schemaOf(schema: WireSchema, io: "input" | "output") {
   return own;
 }
 
-function describe(path: string, { id, summary, query, body, idempotent, response, status = 200, failures = {} }: Operation) {
+function describe(
+  path: string,
+  { id, summary, query, body, bodyContentType, idempotent, response, status = 200, failures = {} }: Operation,
+) {
   const parameters = [
     ...[...path.matchAll(/:(\w+)/g)].map(([, name]) => ({ name, in: "path", required: true, schema: { type: "string" } })),
     ...Object.entries<WireSchema>(query?.shape ?? {}).map(([name, schema]) => ({
@@ -71,7 +75,10 @@ function describe(path: string, { id, summary, query, body, idempotent, response
     summary,
     ...(parameters.length && { parameters }),
     ...(body && {
-      requestBody: { required: true, content: body === "image" ? image : { "application/json": { schema: schemaOf(body, "input") } } },
+      requestBody: {
+        required: true,
+        content: body === "image" ? image : { [bodyContentType ?? "application/json"]: { schema: schemaOf(body, "input") } },
+      },
     }),
     responses: {
       [status]: { description: summary, ...(content && { content }) },
@@ -98,7 +105,8 @@ const hub: HubSignIn = {
   fetchUserInfo: metadataOnly,
   issuer: "https://hub.invalid",
   secure: true,
-  cookieSecret: "",
+  cookies: createAuthCookies({ origin: new URL("https://app.invalid"), repository: "klokkylen", cookieSecret: "x".repeat(32) }),
+  verifyLogout: metadataOnly,
 };
 const client = postgres("postgres://openapi.invalid/none");
 const app = createApp(client, accessWith(client, { hub, localSignIn: true, tokenKey: Buffer.alloc(32) }));

@@ -8,6 +8,7 @@ export type Operation = {
   summary: string;
   query?: z.ZodObject;
   body?: WireSchema | "image";
+  bodyContentType?: "application/x-www-form-urlencoded";
   /** The route accepts an `Idempotency-Key`, so a repeated request returns the first result. */
   idempotent?: boolean;
   /** The JSON of a successful reply, `"csv"` for a download, or nothing for an empty or redirecting one. */

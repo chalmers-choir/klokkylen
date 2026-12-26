@@ -211,12 +211,41 @@ export const sessions = klokkylen.table(
       .notNull()
       .references(() => accounts.id, { onDelete: "cascade" }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    hubSessionId: text("hub_session_id"),
+    hubTokenIssuedAt: timestamp("hub_token_issued_at", { withTimezone: true }),
     encryptedHubToken: text("encrypted_hub_token"),
     hubTokenExpiresAt: timestamp("hub_token_expires_at", { withTimezone: true }).notNull(),
     admin: boolean().notNull(),
     adminCheckedAt: timestamp("admin_checked_at", { withTimezone: true }).notNull(),
   },
   (table) => [index("sessions_expires_idx").on(table.expiresAt)],
+);
+
+/** One-use OIDC transactions and authenticated logout deliveries, never raw tokens. */
+export const hubLoginConsumptions = klokkylen.table(
+  "hub_login_consumptions",
+  {
+    digest: text().primaryKey(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("hub_login_consumptions_expires_idx").on(table.expiresAt)],
+);
+
+export const hubLogoutEvents = klokkylen.table(
+  "hub_logout_events",
+  {
+    issuer: text().notNull(),
+    jti: text().notNull(),
+    subject: text(),
+    sid: text(),
+    issuedAt: timestamp("issued_at", { withTimezone: true }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.issuer, table.jti] }),
+    index("hub_logout_events_expires_idx").on(table.expiresAt),
+    check("hub_logout_events_has_identity", sql`${table.subject} is not null or ${table.sid} is not null`),
+  ],
 );
 
 export const wishGroups = klokkylen.table(
