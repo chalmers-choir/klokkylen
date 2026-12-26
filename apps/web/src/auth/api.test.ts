@@ -78,7 +78,10 @@ test("an access refusal refreshes the session and discards responses from its ol
       status: 403,
       code: "ADMIN_REQUIRED",
     });
-    expect(await client.fetchQuery(sessionQuery)).toEqual(member);
+    // The watcher must initiate the refresh; reading the fresh cache can return before it finishes.
+    const refresh = client.getQueryCache().find({ queryKey: sessionQuery.queryKey, exact: true })?.promise;
+    if (refresh) expect(await refresh).toEqual(member);
+    expect(client.getQueryData(sessionQuery.queryKey)).toEqual(member);
     expect(client.getQueryData(privateKey)).toBeUndefined();
     expect(signal.aborted).toBe(true);
     response.resolve(Response.json({ total: 100 }));
