@@ -2,7 +2,7 @@
 
 ## Run it
 
-You need [Bun](https://bun.sh/) and Docker with Compose.
+You need [Bun](https://bun.sh/) and Docker with Compose. Use Node.js 26 for Node-based development tooling; the application itself runs on Bun.
 
 ```sh
 bun install --frozen-lockfile
@@ -38,7 +38,7 @@ Receipt images need S3 settings (see `.env.example`). Everything else works with
 
 ## Change the API
 
-Wire schemas live in `shared/`, and each route has an `operation()` description beside it. After changing either, run `bun run generate:api` and commit the updated `contracts/openapi.json` and `apps/web/src/api/generated`. Generation fails if a route has no description.
+Wire schemas live in `shared/`, and each route has an `operation()` description beside it. After changing either, run `bun run generate:api` and commit the updated `contracts/openapi.json` and `apps/web/src/api/generated`. Generation fails if a route has no description. The generator is installed independently in `tools/openapi-client/` with its own frozen lockfile: Hey API uses the TypeScript 6 compiler API, while the application uses TypeScript 7.
 
 ## Conventions
 
