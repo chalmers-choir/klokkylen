@@ -27,7 +27,7 @@ Every page needs sign-in, and the API enforces access itself; hiding something i
 
 Hub decides who is an admin: active Hub administrators and current members of Sexmästeriet have `klokkyl_admin` in the `https://chalmerssangkor.se/claims/klokkylen-roles` claim. Hub keeps the membership rules. Klokkylen only reads the claim.
 
-- A session continues to last four hours while Hub logout is being proven (#80); do not extend this until end-to-end revocation works. The browser holds a purpose-bound signed random token; the database stores its digest and the Hub token, encrypted with a key kept outside the database.
+- A session continues to last four hours while Hub logout is being proven; do not extend this until end-to-end revocation works. The browser holds a purpose-bound signed random token; the database stores its digest and the Hub token, encrypted with a key kept outside the database.
 - During admin work the API asks Hub for the claim again at least every five minutes. If the check fails or the claim is gone, admin access is refused and the fridge still works.
 - When the Hub token expires, admin work waits until the person renews their Hub sign-in.
 
@@ -68,4 +68,4 @@ Reviewed in December 2026 against Hub, Bookie and the organization's [runtime co
 - **`shared/` holds the contracts package**, imported as `@klokkylen/contracts`. Generated contracts are in `contracts/`, as in Bookie.
 - **Feature folders sit directly in `src/`**, and tests sit beside the code, as in Hub.
 
-Hub discovery, login exchange and cookie/token primitives use [CSK Shared auth](https://github.com/chalmers-choir/csk-shared/tree/main/packages/auth). Klokkylen owns the session data, four-hour expiry, encrypted Hub token, admin checks, local sign-in and audit events. OIDC back-channel logout and longer sessions remain separate work (#80).
+Hub discovery, login exchange and cookie/token primitives use [CSK Shared auth](https://github.com/chalmers-choir/csk-shared/tree/main/packages/auth). Klokkylen owns the session data, four-hour expiry, encrypted Hub token, admin checks, local sign-in and audit events. OIDC back-channel logout and longer sessions remain separate work.
