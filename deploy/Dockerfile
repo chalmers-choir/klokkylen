@@ -7,7 +7,7 @@
 #   docker build -f deploy/Dockerfile --target web .
 #       web   Caddy serving the SPA on port 8080, with the API behind it on the same origin.
 
-ARG BUN_VERSION=1.4.5
+ARG BUN_VERSION=1.5.0
 
 FROM oven/bun:${BUN_VERSION} AS deps
 WORKDIR /app

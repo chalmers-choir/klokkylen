@@ -20,7 +20,7 @@
     "@klokkylen/contracts": "workspace:*",
     "drizzle-orm": "1.0.0-rc.6",
     "hono": "4.13.28",
-    "openid-client": "6.8.9",
+    "openid-client": "6.9.1",
     "postgres": "3.4.7",
     "zod": "4.6.7"
   },
