@@ -11,13 +11,15 @@ export function receiptStorage(env: NodeJS.ProcessEnv) {
     return undefined;
   const client = storage(env);
   const prefix = env.ENVIRONMENT === "production" ? "" : env.ENVIRONMENT === "staging" ? "staging-" : "dev-";
-  if (
-    !(
-      /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(env.S3_ENDPOINT ?? "") && !["production", "staging"].includes(env.ENVIRONMENT ?? "")
-    ) &&
-    (env.S3_ENDPOINT !== "https://" + prefix + "s3.chalmerssangkor.se" || env.S3_BUCKET !== "klokkylen" || env.S3_REGION !== "garage")
-  )
-    throw Error("Unexpected receipt storage binding");
+  // storage() validates the URL and uses its origin, including normalization of the default HTTPS port.
+  const endpoint = new URL(env.S3_ENDPOINT!).origin;
+  const fixture =
+    /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(env.S3_ENDPOINT ?? "") && !["production", "staging"].includes(env.ENVIRONMENT ?? "");
+  if (!fixture) {
+    if (endpoint !== "https://" + prefix + "s3.chalmerssangkor.se") throw Error("Unexpected receipt storage binding: S3_ENDPOINT");
+    if (env.S3_BUCKET !== "klokkylen") throw Error("Unexpected receipt storage binding: S3_BUCKET");
+    if (env.S3_REGION !== "garage") throw Error("Unexpected receipt storage binding: S3_REGION");
+  }
   return client;
 }
 
