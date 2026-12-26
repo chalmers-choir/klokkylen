@@ -54,6 +54,7 @@ Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/call
 Each environment has a private `klokkylen` bucket and its own key. [CSK's storage guide](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md) covers buckets, keys and CORS. Klokkylen adds these requirements:
 
 - Configure all five S3 values or omit all five. Only the server connects to Garage.
+- Shared DEV can use `http://csk-dev-garage:3900` over the private network with `ENVIRONMENT=development`, bucket `klokkylen` and region `garage`. The public DEV endpoint `https://dev-s3.chalmerssangkor.se` also works. Staging and production require their own HTTPS endpoints.
 - Drain old clients for 15 minutes before changing upload transport. Leave temporary cleanup running for at least 30 minutes and keep CORS until all apps finish. Confirm paired restore retention fits 90 days.
 - Give the key read/write access only to this bucket.
 
