@@ -8,10 +8,10 @@
   "packageManager": "bun@1.5.0",
   "devDependencies": {
     "@playwright/test": "1.66.1",
-    "@types/bun": "1.4.4",
-    "oxfmt": "0.83.0",
-    "oxlint": "1.98.0",
-    "typescript": "5.9.3"
+    "@types/bun": "1.5.0",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "typescript": "6.0.3"
   },
   "scripts": {
     "dev": "docker compose -f deploy/compose.dev.yaml up -d --wait && env -u DATABASE_URL bun run db:migrate && env -u DATABASE_URL bun --env-file=.env run --parallel --workspaces dev",
