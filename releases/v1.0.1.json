@@ -1,0 +1,33 @@
+{
+  "version": "1.0.1",
+  "date": "2026-12-27",
+  "locales": {
+    "sv": {
+      "summary": "Inloggningen har uppdaterats.",
+      "changes": [
+        {
+          "title": "Inloggning",
+          "description": "Du kan behöva logga in på nytt en gång efter uppdateringen."
+        }
+      ]
+    },
+    "en": {
+      "summary": "The sign-in system has been updated.",
+      "changes": [
+        {
+          "title": "Sign-in",
+          "description": "You may need to sign in again once after the update."
+        }
+      ]
+    },
+    "de": {
+      "summary": "Die Anmeldung wurde aktualisiert.",
+      "changes": [
+        {
+          "title": "Anmeldung",
+          "description": "Nach dem Update musst du dich möglicherweise einmal neu anmelden."
+        }
+      ]
+    }
+  }
+}
