@@ -353,7 +353,8 @@ test("receipt uploads verify bytes, isolate PUT replays, order versions and retr
       await put(Buffer.alloc(png.length));
       expect((await finish()).status).toBe(400);
       await put(png);
-      expect((await finish()).status).toBe(200);
+      // A lost response may cause a second finish while the first one holds the purchase lock.
+      expect((await Promise.all([finish(), finish()])).map((reply) => reply.status)).toEqual([200, 200]);
       expect((await put(png)).status).toBe(404);
       expect((await finish()).status).toBe(200);
       return ticket.id;
@@ -376,7 +377,21 @@ test("receipt uploads verify bytes, isolate PUT replays, order versions and retr
     expect([...objects.keys()]).toEqual(before);
     const lostKey = "/klokkylen/" + (await client`select object_key from klokkylen.receipt_images where id=${replacement}`)[0]!.object_key;
     if (real) {
-      await post({ action: "remove", id: first });
+      const competing = await Promise.all(
+        [0, 1].map(async () => {
+          const reserved = await upload(png.length, "image/png", first);
+          const ticket = (await reserved.json()) as { id: string; url: string };
+          const put = await api.request(ticket.url, { method: "PUT", headers: { "Content-Type": "image/png" }, body: png });
+          expect(put.status).toBe(204);
+          return ticket.id;
+        }),
+      );
+      const results = await Promise.all(competing.map((id) => post({ id, action: "finish" })));
+      expect(results.map((result) => result.status).sort()).toEqual([200, 404]);
+      const winner = competing[results.findIndex((result) => result.status === 200)]!;
+      expect((await api.request(path + "/" + winner)).status).toBe(200);
+      expect((await api.request(path + "/" + first)).status).toBe(404);
+      await post({ action: "remove", id: winner });
       await client`update klokkylen.receipt_images set created_at=now()-interval '1 hour', retired_at=now()-interval '91 days' where purchase_id=${id}`;
       await cleanReceipts(drizzle({ client }), storage);
       expect((await storage.list("receipts/")).keys).toEqual([lostKey.slice("/klokkylen/".length)]);
