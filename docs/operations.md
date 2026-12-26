@@ -53,9 +53,9 @@ Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/call
 
 Each environment has a private `klokkylen` bucket and its own key. [CSK's storage guide](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md) covers buckets, keys and CORS. Klokkylen adds these requirements:
 
-- `S3_ENDPOINT` must be the public hostname, because browsers upload straight to it. If that hostname changes, also change `connect-src` in [deploy/Caddyfile](../deploy/Caddyfile).
-- The key needs read and write access to its own bucket only.
-- Keep signed query strings out of access logs. They give access to the image until they expire.
+- Configure all five S3 values or omit all five. Only the server connects to Garage.
+- Drain old clients for 15 minutes before changing upload transport. Leave temporary cleanup running for at least 30 minutes and keep CORS until all apps finish. Confirm paired restore retention fits 90 days.
+- Give the key read/write access only to this bucket.
 
 After a storage change, upload, replace and remove a receipt from the web app.
 

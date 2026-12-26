@@ -15,4 +15,4 @@ export const imageActionSchema = z.object({
 });
 export const imageActionResultSchema = z.object({ ok: z.literal(true) });
 export const imagesSchema = z.array(z.object({ id: inputIdSchema, size: z.number(), contentType: z.enum(formats) }));
-export const ticketSchema = z.object({ id: inputIdSchema, url: z.url() });
+export const ticketSchema = z.object({ id: inputIdSchema, url: z.string().startsWith("/api/stock-purchases/") });

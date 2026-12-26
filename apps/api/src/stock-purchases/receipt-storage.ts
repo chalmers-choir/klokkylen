@@ -1,3 +1,5 @@
+import { storage, StorageError, type Storage } from "@chalmers-choir/storage";
+export type { Storage } from "@chalmers-choir/storage";
 import { and, isNotNull, isNull, lt, or, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { receiptImages as images } from "../db/schema";
@@ -5,16 +7,18 @@ import { RequestError } from "../http-input";
 import { log } from "../log";
 
 export function receiptStorage(env: NodeJS.ProcessEnv) {
-  const {
-    S3_ENDPOINT: endpoint,
-    S3_BUCKET: bucket,
-    S3_REGION: region,
-    S3_ACCESS_KEY_ID: accessKeyId,
-    S3_SECRET_ACCESS_KEY: secretAccessKey,
-  } = env;
-  if (!endpoint || !bucket || !region || !accessKeyId || !secretAccessKey) return undefined;
-  if (!["http:", "https:"].includes(URL.parse(endpoint)?.protocol ?? "")) throw new Error("Invalid S3_ENDPOINT");
-  return new Bun.S3Client({ endpoint, bucket, region, accessKeyId, secretAccessKey, virtualHostedStyle: false });
+  if (!["S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"].some((name) => env[name] !== undefined))
+    return undefined;
+  const client = storage(env);
+  const prefix = env.ENVIRONMENT === "production" ? "" : env.ENVIRONMENT === "staging" ? "staging-" : "dev-";
+  if (
+    !(
+      /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(env.S3_ENDPOINT ?? "") && !["production", "staging"].includes(env.ENVIRONMENT ?? "")
+    ) &&
+    (env.S3_ENDPOINT !== "https://" + prefix + "s3.chalmerssangkor.se" || env.S3_BUCKET !== "klokkylen" || env.S3_REGION !== "garage")
+  )
+    throw Error("Unexpected receipt storage binding");
+  return client;
 }
 
 export function receiptStatus(env: NodeJS.ProcessEnv) {
@@ -22,32 +26,19 @@ export function receiptStatus(env: NodeJS.ProcessEnv) {
   return missing.length ? "✗ Receipt images missing " + missing.join(", ") : "✓ Receipt images";
 }
 
-export type Storage = Pick<Bun.S3Client, "presign" | "delete">;
 type ImageRow = typeof images.$inferSelect;
 export const stagingKey = (id: string) => "pending/" + id;
 
 // Never publish the PUT target. Even a replay before expiry cannot change the verified image.
 export async function verifyUpload(storage: Storage, image: ImageRow) {
   const invalid = new RequestError("Ogiltig kvittobild.");
-  const response = await fetch(storage.presign(stagingKey(image.id), { expiresIn: 60 }), {
-    signal: AbortSignal.timeout(15000),
-    redirect: "error",
+  const key = stagingKey(image.id);
+  const info = await storage.stat(key).catch((error) => {
+    if (error instanceof StorageError && error.kind === "missing") throw invalid;
+    throw error;
   });
-  // The object is missing when the member never uploaded it. Any other error is the storage's.
-  if (!response.ok && response.status !== 404) {
-    await response.body?.cancel();
-    throw new Error(`Receipt storage answered ${response.status}`);
-  }
-  if (
-    !response.ok ||
-    Number(response.headers.get("content-length")) !== image.size ||
-    response.headers.get("content-type") !== image.contentType ||
-    response.headers.has("content-encoding")
-  ) {
-    await response.body?.cancel();
-    throw invalid;
-  }
-  const bytes = await response.bytes();
+  if (info.size !== image.size || info.type !== image.contentType) throw invalid;
+  const bytes = new Uint8Array(await storage.read(key));
   if (bytes.length !== image.size) throw invalid;
   try {
     const decoded = new Bun.Image(bytes, { maxPixels: 32000000 });
@@ -60,18 +51,18 @@ export async function verifyUpload(storage: Storage, image: ImageRow) {
 }
 
 export async function storeVerified(storage: Storage, image: ImageRow, bytes: Uint8Array<ArrayBuffer>) {
-  const response = await fetch(storage.presign(image.objectKey, { method: "PUT", expiresIn: 60 }), {
-    method: "PUT",
-    headers: { "Content-Type": image.contentType, "Cache-Control": "private, no-store" },
-    body: bytes,
-    signal: AbortSignal.timeout(15000),
-    redirect: "error",
-  });
-  if (!response.ok) throw new Error(`Receipt storage answered ${response.status}`);
+  try {
+    await storage.stat(image.objectKey);
+  } catch (error) {
+    if (!(error instanceof StorageError && error.kind === "missing")) throw error;
+    await storage.write(image.objectKey, bytes, image.contentType);
+  }
+  if ((await storage.stat(image.objectKey)).type !== image.contentType || !Buffer.from(await storage.read(image.objectKey)).equals(bytes))
+    throw Error("Receipt verification failed");
 }
 
 /** Compares the receipt images that purchases show with the files in storage. Reads only. */
-export async function findMissingReceipts(db: PostgresJsDatabase, storage: Pick<Bun.S3Client, "list">) {
+export async function findMissingReceipts(db: PostgresJsDatabase, storage: Pick<Storage, "list">) {
   // Rows first: a file is stored before its row becomes active.
   const active = await db
     .select({ purchaseId: images.purchaseId, objectKey: images.objectKey })
@@ -80,14 +71,14 @@ export async function findMissingReceipts(db: PostgresJsDatabase, storage: Pick<
   const stored = new Set<string>();
   let continuationToken: string | undefined;
   do {
-    const page = await storage.list({ prefix: "receipts/", continuationToken });
-    for (const { key } of page.contents ?? []) stored.add(key);
-    continuationToken = page.isTruncated ? page.nextContinuationToken : undefined;
+    const page = await storage.list("receipts/", 1000, continuationToken);
+    for (const key of page.keys) stored.add(key);
+    continuationToken = page.next;
   } while (continuationToken);
   return { count: active.length, missing: active.filter((image) => !stored.has(image.objectKey)) };
 }
 
-// A row is committed before signing. Failed deletes leave the corresponding flag clear for retry.
+// A row is committed before upload. Failed deletes leave the corresponding flag clear for retry.
 // Allow time for in-flight PUTs after the five-minute signature has expired.
 export async function cleanReceipts(db: PostgresJsDatabase, storage: Storage) {
   const cutoff = new Date(Date.now() - 30 * 60000);
@@ -110,19 +101,26 @@ export async function cleanReceipts(db: PostgresJsDatabase, storage: Storage) {
   if (!due.length) return;
   const started = performance.now();
   let failures = 0;
-  for (const row of due) {
+  for (const candidate of due) {
     try {
-      if (!row.objectDeleted && (!row.purchaseId || row.position === null)) {
-        await storage.delete(row.objectKey);
-        await db.update(images).set({ objectDeleted: true }).where(eq(images.id, row.id));
-      }
-      if (!row.stagingDeleted && row.createdAt < cutoff) {
-        await storage.delete(stagingKey(row.id));
-        await db.update(images).set({ stagingDeleted: true }).where(eq(images.id, row.id));
-      }
+      await db.transaction(async (tx) => {
+        const [row] = await tx.select().from(images).where(eq(images.id, candidate.id)).for("update");
+        if (!row) return;
+        if (!row.objectDeleted && (!row.purchaseId || row.position === null) && row.createdAt < cutoff) {
+          if (row.uploadedAt && !row.retiredAt) await tx.update(images).set({ retiredAt: new Date() }).where(eq(images.id, row.id));
+          else if (!row.uploadedAt || (row.retiredAt && row.retiredAt.getTime() < Date.now() - 90 * 86400000)) {
+            await storage.delete(row.objectKey);
+            await tx.update(images).set({ objectDeleted: true }).where(eq(images.id, row.id));
+          }
+        }
+        if (!row.stagingDeleted && row.createdAt < cutoff) {
+          await storage.delete(stagingKey(row.id));
+          await tx.update(images).set({ stagingDeleted: true }).where(eq(images.id, row.id));
+        }
+      });
     } catch (error) {
       failures++;
-      log.error("receipt.cleanup_failed", { imageId: row.id, err: error });
+      log.error("receipt.cleanup_failed", { imageId: candidate.id, err: error });
     }
   }
   const durationMs = Math.round(performance.now() - started);

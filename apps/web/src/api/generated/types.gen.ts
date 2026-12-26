@@ -1468,15 +1468,40 @@ export type GetReceiptImageError = GetReceiptImageErrors[keyof GetReceiptImageEr
 
 export type GetReceiptImageResponses = {
     /**
-     * A short-lived link to a receipt image
+     * Read an active receipt image
      */
-    200: {
-        id: string;
-        url: string;
-    };
+    200: Blob | File;
 };
 
 export type GetReceiptImageResponse = GetReceiptImageResponses[keyof GetReceiptImageResponses];
+
+export type PutReceiptImageData = {
+    body: Blob | File;
+    path: {
+        id: string;
+        imageId: string;
+    };
+    query?: never;
+    url: '/api/stock-purchases/{id}/images/{imageId}';
+};
+
+export type PutReceiptImageErrors = {
+    /**
+     * The request was refused or failed.
+     */
+    default: ErrorBody;
+};
+
+export type PutReceiptImageError = PutReceiptImageErrors[keyof PutReceiptImageErrors];
+
+export type PutReceiptImageResponses = {
+    /**
+     * Upload a reserved receipt
+     */
+    204: void;
+};
+
+export type PutReceiptImageResponse = PutReceiptImageResponses[keyof PutReceiptImageResponses];
 
 export type StartReceiptUploadData = {
     body: {
@@ -1502,7 +1527,7 @@ export type StartReceiptUploadError = StartReceiptUploadErrors[keyof StartReceip
 
 export type StartReceiptUploadResponses = {
     /**
-     * A short-lived link to upload a receipt image to
+     * Reserve a receipt image
      */
     201: {
         id: string;

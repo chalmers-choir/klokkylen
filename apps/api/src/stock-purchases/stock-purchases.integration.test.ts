@@ -303,13 +303,26 @@ test("receipt uploads verify bytes, isolate PUT replays, order versions and retr
     },
   });
   try {
-    const settings = {
-      S3_ENDPOINT: server.url.origin,
-      S3_REGION: "garage",
-      S3_BUCKET: "klokkylen",
-      S3_ACCESS_KEY_ID: "test",
-      S3_SECRET_ACCESS_KEY: "test",
-    };
+    const real = process.env.TEST_RECEIPT_GARAGE === "1";
+    if (real) {
+      expect(process.env.S3_BUCKET).toMatch(/^fixture-[a-f0-9]{16}$/);
+      expect(process.env.S3_ENDPOINT).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    }
+    const settings = real
+      ? {
+          S3_ENDPOINT: process.env.S3_ENDPOINT,
+          S3_REGION: process.env.S3_REGION,
+          S3_BUCKET: process.env.S3_BUCKET,
+          S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID,
+          S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY,
+        }
+      : {
+          S3_ENDPOINT: server.url.origin,
+          S3_REGION: "garage",
+          S3_BUCKET: "klokkylen",
+          S3_ACCESS_KEY_ID: "test",
+          S3_SECRET_ACCESS_KEY: "test",
+        };
     const storage = receiptStorage(settings)!;
     async function checkStorage() {
       const cli = Bun.spawn([process.execPath, "cli.ts", "storage", "check"], {
@@ -332,18 +345,17 @@ test("receipt uploads verify bytes, isolate PUT replays, order versions and retr
       const response = await upload(png.length, "image/png", replaces);
       expect(response.status).toBe(201);
       const ticket = (await response.json()) as { url: string; id: string };
-      expect(ticket.url).toContain("/klokkylen/pending/");
+      expect(ticket.url).toBe(path + "/" + ticket.id);
       const put = (body: Buffer) =>
-        fetch(ticket.url, { method: "PUT", body: new Uint8Array(body), headers: { "Content-Type": "image/png" } });
+        api.request(ticket.url, { method: "PUT", body: new Uint8Array(body), headers: { "Content-Type": "image/png" } });
       const finish = () => post({ action: "finish", id: ticket.id });
-      await put(Buffer.alloc(150001));
-      expect((await finish()).status).toBe(400);
+      expect((await put(Buffer.alloc(150001))).status).toBe(400);
       await put(Buffer.alloc(png.length));
       expect((await finish()).status).toBe(400);
       await put(png);
       expect((await finish()).status).toBe(200);
-      await put(Buffer.alloc(1));
-      expect((await finish()).status).toBe(404);
+      expect((await put(png)).status).toBe(404);
+      expect((await finish()).status).toBe(200);
       return ticket.id;
     }
     const first = await add();
@@ -353,15 +365,23 @@ test("receipt uploads verify bytes, isolate PUT replays, order versions and retr
     const rows = (await (await api.request(path)).json()) as { id: string }[];
     expect(rows.map((row) => row.id)).toEqual([replacement, first]);
     expect((await api.request(path + "/" + second)).status).toBe(404);
-    const download = (await (await api.request(path + "/" + replacement)).json()) as { url: string };
-    expect(Buffer.from(await (await fetch(download.url)).bytes())).toEqual(png);
-
+    const download = await api.request(path + "/" + replacement);
+    expect(download.headers.get("cache-control")).toBe("private, no-store");
+    expect(download.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(Buffer.from(await download.bytes())).toEqual(png);
     const before = [...objects.keys()];
     const complete = await checkStorage();
     expect(complete.output).toContain("Receipt images: 2. Missing from storage: 0.");
     expect(complete.code).toBe(0);
     expect([...objects.keys()]).toEqual(before);
-    const lostKey = new URL(download.url).pathname;
+    const lostKey = "/klokkylen/" + (await client`select object_key from klokkylen.receipt_images where id=${replacement}`)[0]!.object_key;
+    if (real) {
+      await post({ action: "remove", id: first });
+      await client`update klokkylen.receipt_images set created_at=now()-interval '1 hour', retired_at=now()-interval '91 days' where purchase_id=${id}`;
+      await cleanReceipts(drizzle({ client }), storage);
+      expect((await storage.list("receipts/")).keys).toEqual([lostKey.slice("/klokkylen/".length)]);
+      return;
+    }
     const lost = objects.get(lostKey)!;
     objects.delete(lostKey);
     const incomplete = await checkStorage();
@@ -374,15 +394,22 @@ test("receipt uploads verify bytes, isolate PUT replays, order versions and retr
     const db = drizzle({ client: client });
     await cleanReceipts(db, storage);
     expect(objects.size).toBe(6);
-    rejectDeletes = false;
-    const abandoned = (await (await upload(123)).json()) as { url: string };
-    await fetch(abandoned.url, { method: "PUT", body: "abandoned" });
     await client`update klokkylen.receipt_images set created_at=now()-interval '1 hour' where purchase_id=${id}`;
     await cleanReceipts(db, storage);
-    expect([...objects.keys()]).toEqual([new URL(download.url).pathname]);
+    expect(objects.size).toBe(6);
+    rejectDeletes = false;
+    const abandoned = (await (await upload(123)).json()) as { url: string };
+    await api.request(abandoned.url, { method: "PUT", body: new Uint8Array(123), headers: { "Content-Type": "image/png" } });
+    await client`update klokkylen.receipt_images set created_at=now()-interval '1 hour' where purchase_id=${id}`;
+    await cleanReceipts(db, storage);
+    await client`update klokkylen.receipt_images set retired_at=now()-interval '91 days' where position is null`;
+    await cleanReceipts(db, storage);
+    expect([...objects.keys()]).toEqual([lostKey]);
     const [audit] = await client`select * from klokkylen.receipt_images where id=${replacement}`;
     expect(audit).toMatchObject({ replaces: second, uploaded_by: account!.id, uploaded_at: expect.any(Date) });
     await client`delete from klokkylen.purchase_receipts where record_id=${id}`;
+    await cleanReceipts(db, storage);
+    await client`update klokkylen.receipt_images set retired_at=now()-interval '91 days' where id=${replacement}`;
     await cleanReceipts(db, storage);
     expect(objects.size).toBe(0);
     await client`insert into klokkylen.purchase_receipts(record_id) values (${id})`;

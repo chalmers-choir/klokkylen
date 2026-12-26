@@ -4147,7 +4147,7 @@
     "/api/stock-purchases/{id}/images/{imageId}": {
       "get": {
         "operationId": "getReceiptImage",
-        "summary": "A short-lived link to a receipt image",
+        "summary": "Read an active receipt image",
         "parameters": [
           {
             "name": "id",
@@ -4168,28 +4168,87 @@
         ],
         "responses": {
           "200": {
-            "description": "A short-lived link to a receipt image",
+            "description": "Read an active receipt image",
             "content": {
-              "application/json": {
+              "image/png": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-                    },
-                    "url": {
-                      "type": "string",
-                      "format": "uri"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "url"
-                  ]
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
+          },
+          "default": {
+            "description": "The request was refused or failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putReceiptImage",
+        "summary": "Upload a reserved receipt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Upload a reserved receipt"
           },
           "default": {
             "description": "The request was refused or failed.",
@@ -4207,7 +4266,7 @@
     "/api/stock-purchases/{id}/images/upload": {
       "post": {
         "operationId": "startReceiptUpload",
-        "summary": "A short-lived link to upload a receipt image to",
+        "summary": "Reserve a receipt image",
         "parameters": [
           {
             "name": "id",
@@ -4253,7 +4312,7 @@
         },
         "responses": {
           "201": {
-            "description": "A short-lived link to upload a receipt image to",
+            "description": "Reserve a receipt image",
             "content": {
               "application/json": {
                 "schema": {
@@ -4265,7 +4324,7 @@
                     },
                     "url": {
                       "type": "string",
-                      "format": "uri"
+                      "pattern": "^\\/api\\/stock-purchases\\/.*"
                     }
                   },
                   "required": [

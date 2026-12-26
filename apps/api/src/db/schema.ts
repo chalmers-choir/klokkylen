@@ -507,6 +507,7 @@ export const receiptImages = klokkylen.table("receipt_images", {
     .references(() => accounts.id),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   uploadedAt: timestamp("uploaded_at", { withTimezone: true }),
+  retiredAt: timestamp("retired_at", { withTimezone: true }),
   stagingDeleted: boolean("staging_deleted").notNull().default(false),
   objectDeleted: boolean("object_deleted").notNull().default(false),
 });

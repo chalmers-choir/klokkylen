@@ -13,13 +13,13 @@ export function createFeatureChecks({
   database: () => PromiseLike<unknown>;
   origin?: string;
   issuer?: string;
-  storage?: Pick<Bun.S3Client, "list">;
+  storage?: Pick<import("@chalmers-choir/storage").Storage, "ready">;
 }): Check[] {
   return [
     { feature: "database", run: database },
     // Through the proxy and the web container, as a member would.
     { feature: "public-address", run: origin ? answers(new URL("/api/health", origin)) : undefined },
     { feature: "hub-sign-in", run: issuer ? answers(`${issuer}/.well-known/openid-configuration`) : undefined },
-    { feature: "storage", run: storage && (() => storage.list({ maxKeys: 1 })) },
+    { feature: "storage", run: storage?.ready },
   ];
 }

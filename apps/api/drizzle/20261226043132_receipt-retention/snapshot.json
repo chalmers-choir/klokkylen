@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "276c1854-9fd9-48f8-b9ef-75ee464b60a4",
+  "prevIds": [
+    "9b760a42-25b1-4a26-b028-daf7002055f1"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "klokkylen",
+        "receipt_images",
+        "retired_at"
+      ],
+      "writes": [
+        "s|col|klokkylen.receipt_images.retired_at",
+        "n|col|klokkylen.receipt_images.retired_at",
+        "e|col|klokkylen.receipt_images.retired_at"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.receipt_images",
+        "n|sch|klokkylen"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_images",
+        "name": "retired_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

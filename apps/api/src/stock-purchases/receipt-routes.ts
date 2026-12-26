@@ -40,7 +40,7 @@ export function mountReceiptRoutes(routes: Hono<ViewerEnv>, db: PostgresJsDataba
   const unavailable = { error: "Lagring av kvittobilder är inte konfigurerad." };
   routes.get(
     `${receiptPath}/:imageId`,
-    describe({ id: "getReceiptImage", summary: "A short-lived link to a receipt image", response: ticketSchema }),
+    describe({ id: "getReceiptImage", summary: "Read an active receipt image", response: "image" }),
     async (c) => {
       if (!storage) return c.json(unavailable, 503);
       const id = recordId(c.req.param("imageId"));
@@ -49,14 +49,16 @@ export function mountReceiptRoutes(routes: Hono<ViewerEnv>, db: PostgresJsDataba
         .from(images)
         .where(and(active(recordId(c.req.param("id"))), eq(images.id, id)));
       if (!row) missing();
-      return c.json({ id, url: storage.presign(row.objectKey, { expiresIn: 120 }) });
+      return new Response(await storage.stream(row.objectKey), {
+        headers: { "Content-Type": row.contentType, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" },
+      });
     },
   );
   routes.post(
     `${receiptPath}/upload`,
     describe({
       id: "startReceiptUpload",
-      summary: "A short-lived link to upload a receipt image to",
+      summary: "Reserve a receipt image",
       body: uploadSchema,
       response: ticketSchema,
       status: 201,
@@ -78,7 +80,42 @@ export function mountReceiptRoutes(routes: Hono<ViewerEnv>, db: PostgresJsDataba
       }
       const id = crypto.randomUUID();
       await db.insert(images).values({ ...input, id, purchaseId, uploadedBy, objectKey: "receipts/" + crypto.randomUUID() });
-      return c.json({ id, url: storage.presign(stagingKey(id), { method: "PUT", expiresIn: 300 }) }, 201);
+      return c.json({ id, url: "/api/stock-purchases/" + purchaseId + "/images/" + id }, 201);
+    },
+  );
+  routes.put(
+    `${receiptPath}/:imageId`,
+    describe({ id: "putReceiptImage", summary: "Upload a reserved receipt", body: "image", status: 204 }),
+    async (c) => {
+      if (!storage) return c.json(unavailable, 503);
+      const account = c.get("viewer").accountId;
+      if (!account) missing();
+      const id = recordId(c.req.param("imageId"));
+      const purchase = recordId(c.req.param("id"));
+      if (c.req.header("content-encoding")) throw new RequestError("Ogiltig kvittobild.");
+      const bytes = new Uint8Array(await c.req.arrayBuffer());
+      if (!bytes.length || bytes.length > 150000) throw new RequestError("Ogiltig kvittobild.");
+      await db.transaction(async (tx) => {
+        const [row] = await tx
+          .select()
+          .from(images)
+          .where(
+            and(
+              eq(images.id, id),
+              eq(images.purchaseId, purchase),
+              eq(images.uploadedBy, account),
+              isNull(images.uploadedAt),
+              eq(images.stagingDeleted, false),
+              eq(images.objectDeleted, false),
+              gt(images.createdAt, sql`clock_timestamp()-interval '15 minutes'`),
+            ),
+          )
+          .for("update");
+        if (!row) missing();
+        if (row.size !== bytes.length || row.contentType !== c.req.header("content-type")) throw new RequestError("Ogiltig kvittobild.");
+        await storage.write(stagingKey(id), bytes, row.contentType);
+      });
+      return c.body(null, 204);
     },
   );
   routes.post(
@@ -101,13 +138,7 @@ export function mountReceiptRoutes(routes: Hono<ViewerEnv>, db: PostgresJsDataba
         accountId ? eq(images.uploadedBy, accountId) : sql`false`,
         gt(images.createdAt, sql`clock_timestamp() - interval '15 minutes'`),
       );
-      async function verified() {
-        if (action !== "finish" || !storage) return;
-        const [upload] = await db.select().from(images).where(pending);
-        if (!upload) missing();
-        return verifyUpload(storage, upload);
-      }
-      const bytes = await verified();
+      if (action === "finish" && !storage) return c.json(unavailable, 503);
       // Serialize order changes on this purchase only. Recheck the ticket after decoding.
       await db.transaction(async (tx) => {
         const [purchase] = await tx.select().from(purchaseReceipts).where(eq(purchaseReceipts.recordId, purchaseId)).for("update");
@@ -115,12 +146,13 @@ export function mountReceiptRoutes(routes: Hono<ViewerEnv>, db: PostgresJsDataba
         const rows = await tx.select().from(images).where(active(purchaseId)).orderBy(images.position);
         const setPosition = (key: string, position: number | null) => tx.update(images).set({ position }).where(eq(images.id, key));
         if (action === "finish") {
-          if (!storage || !bytes) missing();
+          if (!storage) missing();
+          if (rows.some((row) => row.id === id && row.uploadedBy === accountId)) return;
           const [upload] = await tx.select().from(images).where(pending).for("update");
           if (!upload) missing();
           const old = rows.find((row) => row.id === upload.replaces);
           if (upload.replaces && !old) missing();
-          await storeVerified(storage, upload, bytes);
+          await storeVerified(storage, upload, await verifyUpload(storage, upload));
           if (old) await setPosition(old.id, null);
           await tx
             .update(images)

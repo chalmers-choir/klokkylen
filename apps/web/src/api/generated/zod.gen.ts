@@ -609,19 +609,21 @@ export const zChangeReceiptImageResponse = z.object({
 });
 
 /**
- * A short-lived link to a receipt image
+ * Read an active receipt image
  */
-export const zGetReceiptImageResponse = z.object({
-    id: z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/),
-    url: z.url()
-});
+export const zGetReceiptImageResponse = z.string();
 
 /**
- * A short-lived link to upload a receipt image to
+ * Upload a reserved receipt
+ */
+export const zPutReceiptImageResponse = z.void();
+
+/**
+ * Reserve a receipt image
  */
 export const zStartReceiptUploadResponse = z.object({
     id: z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/),
-    url: z.url()
+    url: z.string().regex(/^\/api\/stock-purchases\/.*/)
 });
 
 /**
