@@ -1,0 +1,1 @@
+ALTER TABLE "klokkylen"."receipt_images" ADD COLUMN "retired_at" timestamp with time zone;

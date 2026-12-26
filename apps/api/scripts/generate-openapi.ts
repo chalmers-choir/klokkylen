@@ -57,15 +57,22 @@ function describe(path: string, { id, summary, query, body, idempotent, response
     })),
     ...(idempotent ? [{ name: "Idempotency-Key", in: "header", schema: { type: "string", format: "uuid" } }] : []),
   ];
+  const image = Object.fromEntries(
+    ["image/png", "image/jpeg", "image/webp"].map((type) => [type, { schema: { type: "string", format: "binary" } }]),
+  );
   const content =
-    response === "csv"
-      ? { "text/csv": { schema: { type: "string" } } }
-      : response && { "application/json": { schema: schemaOf(response, "output") } };
+    response === "image"
+      ? image
+      : response === "csv"
+        ? { "text/csv": { schema: { type: "string" } } }
+        : response && { "application/json": { schema: schemaOf(response, "output") } };
   return {
     operationId: id,
     summary,
     ...(parameters.length && { parameters }),
-    ...(body && { requestBody: { required: true, content: { "application/json": { schema: schemaOf(body, "input") } } } }),
+    ...(body && {
+      requestBody: { required: true, content: body === "image" ? image : { "application/json": { schema: schemaOf(body, "input") } } },
+    }),
     responses: {
       [status]: { description: summary, ...(content && { content }) },
       ...Object.fromEntries(

@@ -4,7 +4,6 @@ import { ArrowUp, ArrowDown } from "lucide-react";
 import { useRef, useState } from "react";
 import {
   changeReceiptImage,
-  getReceiptImage,
   listReceiptImages,
   startReceiptUpload,
   type ChangeReceiptImageData,
@@ -41,13 +40,7 @@ function FileButton({ label, onFile }: { label: string; onFile: (file: File) => 
 function Preview({ id, imageId, label }: { id: string; imageId: string; label: string }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
-  const ticket = useQuery({
-    queryKey: ["receipt-preview", id, imageId],
-    queryFn: ({ signal }) => apiRequest((options) => getReceiptImage({ path: { id, imageId }, ...options }), failure, signal),
-    enabled: open,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-  });
+  const url = "/api/stock-purchases/" + id + "/images/" + imageId;
   return (
     <>
       <Button
@@ -63,16 +56,14 @@ function Preview({ id, imageId, label }: { id: string; imageId: string; label: s
       </Button>
       {open && (
         <div className="order-last w-full">
-          {ticket.isError || failed ? (
+          {failed ? (
             <p role="alert">{failure}</p>
-          ) : ticket.isFetching || !ticket.data ? (
-            <p role="status">Hämtar bild…</p>
           ) : (
-            <a href={ticket.data.url} target="_blank" rel="noreferrer">
+            <a href={url} target="_blank" rel="noreferrer">
               <img
                 className="mx-auto max-h-96 rounded-lg object-contain"
                 referrerPolicy="no-referrer"
-                src={ticket.data.url}
+                src={url}
                 onError={() => setFailed(true)}
                 alt={label}
               />
@@ -112,7 +103,7 @@ export function ReceiptImages({ id, editable }: { id: string; editable: boolean 
         const put = await fetch(ticket.url, {
           method: "PUT",
           body: file,
-          credentials: "omit",
+          credentials: "same-origin",
           referrerPolicy: "no-referrer",
           redirect: "error",
         });

@@ -7,11 +7,11 @@ export type Operation = {
   id: string;
   summary: string;
   query?: z.ZodObject;
-  body?: WireSchema;
+  body?: WireSchema | "image";
   /** The route accepts an `Idempotency-Key`, so a repeated request returns the first result. */
   idempotent?: boolean;
   /** The JSON of a successful reply, `"csv"` for a download, or nothing for an empty or redirecting one. */
-  response?: WireSchema | "csv";
+  response?: WireSchema | "csv" | "image";
   status?: 200 | 201 | 204 | 303;
   /** Failures whose JSON isn't the usual error body, by status. */
   failures?: Record<number, { description: string; response: WireSchema }>;

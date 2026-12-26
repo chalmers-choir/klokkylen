@@ -44,12 +44,11 @@ Hub decides who is an admin: active Hub administrators and current members of Se
 
 Images are in a private Garage bucket, and PostgreSQL holds their details and order ([why](adr/0004-private-receipts-in-garage.md)).
 
-1. The browser compresses the photo to at most 150,000 bytes. The API saves a row and returns a link that allows one upload to a temporary key for five minutes.
-2. The browser uploads straight to Garage and tells the API within 15 minutes.
-3. The API downloads the file, checks its size, type and that it decodes as an image, and writes those exact bytes to a new key. The upload link never points at the published image, so it can't be used to change it.
-4. Admins view an image through a link that works for two minutes.
+1. Compress to 150,000 bytes, reserve a row and PUT bytes to the authenticated purchase API.
+2. Finish within 15 minutes. The API locks the purchase and intent, decodes and verifies the immutable copy before publication. Repeat finish on the same active ID after a lost response.
+3. Admins request private previews on demand by purchase and image ID. Product photos use separate limits, permissions and metadata. Never give members a receipt route.
 
-Every minute the API deletes images that were replaced or removed, and uploads abandoned for 30 minutes. Failed deletes are tried again. Voiding a purchase keeps its images.
+Cleanup retries every minute. It rechecks the locked row, waits 30 minutes for abandoned uploads and retains retired evidence for 90 days after detection. Voiding keeps evidence.
 
 ## Change map
 

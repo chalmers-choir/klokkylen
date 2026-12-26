@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { addDrink, signIn } from "./support";
 
-test("compresses a receipt before direct upload and requests a preview only when opened", async ({ page }) => {
+test("compresses a receipt before API upload and requests a preview only when opened", async ({ page }) => {
   const name = "Kvitto " + crypto.randomUUID();
   await signIn(page, "admin");
   const productId = await addDrink(page, name);
@@ -14,7 +14,8 @@ test("compresses a receipt before direct upload and requests a preview only when
   await expect(purchase).toBeOK();
   const { id } = await purchase.json();
   const path = "/api/stock-purchases/" + id + "/images";
-  const ticket = { id: crypto.randomUUID(), url: "https://storage.test/receipt" };
+  const imageId = crypto.randomUUID();
+  const ticket = { id: imageId, url: path + "/" + imageId };
   let uploaded: Buffer | null = null;
   let published = false;
   let previews = 0;
@@ -28,14 +29,11 @@ test("compresses a receipt before direct upload and requests a preview only when
   });
   await page.route("**" + path + "/upload", (route) => route.fulfill({ json: ticket }));
   await page.route("**" + path + "/" + ticket.id, (route) => {
-    previews++;
-    return route.fulfill({ json: ticket });
-  });
-  await page.route(ticket.url, (route) => {
     if (route.request().method() === "PUT") {
       uploaded = route.request().postDataBuffer();
       return route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" } });
     }
+    previews++;
     return route.fulfill({ body: uploaded!, contentType: "image/jpeg" });
   });
   await page.goto("/admin/records");
