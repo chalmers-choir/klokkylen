@@ -38,7 +38,7 @@ test("failed checks return nonzero without exposing configuration", () => {
   expect(run(["db", "check"]).code).toBe(1);
   const storage = run(["storage", "check"]);
   expect(storage.code).toBe(1);
-  expect(storage.output).toContain("missing S3_ENDPOINT");
+  expect(storage.output).toContain("Check service status and configuration");
   expect(storage.output).not.toContain("secret-key");
   const { output, code } = run(["health"]);
   expect(code).toBe(1);

@@ -6,12 +6,11 @@ import { receiptAttachments as images } from "../db/schema";
 import { log } from "../log";
 
 type Image = typeof images.$inferSelect;
-type Transaction = Parameters<ReturnType<typeof fileStorage>["retire"]>[0];
 export type ReceiptFiles = ReturnType<typeof receiptFiles>;
 
 export function receiptFiles(db: PostgresJsDatabase, objects: Storage) {
   const files = fileStorage(db, objects, { retentionDays: 90 });
-  async function remove(tx: Transaction, row: Image) {
+  async function remove(tx: Parameters<typeof files.retire>[0], row: Image) {
     await tx
       .update(images)
       .set({ position: null, fileId: null, retiredAt: sql`now()` })

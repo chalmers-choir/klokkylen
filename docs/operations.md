@@ -53,7 +53,7 @@ Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/call
 
 Each environment has a private `klokkylen` bucket and its own key. [CSK's storage guide](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md) covers buckets, keys and CORS. Klokkylen adds these requirements:
 
-- Configure all five S3 values on deployed stacks. Local development can omit storage. Only the server connects to Garage.
+- Configure all five S3 values on deployed stacks. Local development can omit all five values or configure a loopback endpoint and the private `klokkylen-local` bucket with region `garage`. Only the server connects to Garage.
 - Apply database migrations before rolling out the API and web client together. Refresh old tabs. Roll forward or restore a paired backup if a deployment fails after changing the receipt schema. Confirm the restore window fits 90 days.
 - Give the key read/write access only to this bucket.
 
