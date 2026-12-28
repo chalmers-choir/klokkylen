@@ -1,3 +1,4 @@
+import { storedFiles } from "@chalmers-choir/storage/files";
 import { containers, maxAlcoholFreeAbv, productKinds, shelves, type CatalogueFieldsChanged } from "@klokkylen/contracts/catalogue";
 import { sql } from "drizzle-orm";
 import {
@@ -20,6 +21,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+export { storedFiles };
 export const klokkylen = pgSchema("klokkylen");
 
 export const inventoryOperations = klokkylen.table(
@@ -493,11 +495,14 @@ export const priceRecords = klokkylen.table(
   ],
 );
 
-// One row per upload attempt. Retain finalized versions for the replacement audit trail.
+// Preserve old Garage keys and replacement history. New attachments reference the shared live ID.
 export const receiptImages = klokkylen.table("receipt_images", {
   id: uuid().defaultRandom().primaryKey(),
   purchaseId: uuid("purchase_id").references(() => purchaseReceipts.recordId, { onDelete: "set null" }),
-  objectKey: text("object_key").notNull().unique(),
+  objectKey: text("object_key").unique(),
+  fileId: uuid("file_id")
+    .unique()
+    .references(() => storedFiles.liveId),
   contentType: text("content_type").notNull(),
   size: integer().notNull(),
   position: integer(),

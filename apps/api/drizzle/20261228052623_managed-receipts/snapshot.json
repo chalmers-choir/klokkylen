@@ -1,0 +1,331 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4333938d-96ae-4580-936c-02c148115c29",
+  "prevIds": [
+    "276c1854-9fd9-48f8-b9ef-75ee464b60a4"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "storage_file"
+      ],
+      "writes": [
+        "s|tbl|public.storage_file",
+        "n|tbl|public.storage_file",
+        "e|tbl|public.storage_file",
+        "n|rel|public.storage_file",
+        "n|type|public.storage_file",
+        "n|rel|public.storage_file_pkey",
+        "n|rel|public.storage_file_live_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "klokkylen",
+        "receipt_images",
+        "file_id"
+      ],
+      "writes": [
+        "s|col|klokkylen.receipt_images.file_id",
+        "n|col|klokkylen.receipt_images.file_id",
+        "e|col|klokkylen.receipt_images.file_id"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.receipt_images",
+        "n|sch|klokkylen"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "klokkylen",
+        "receipt_images",
+        "object_key"
+      ],
+      "writes": [
+        "s|colprop|klokkylen.receipt_images.object_key.notNull"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.receipt_images",
+        "n|sch|klokkylen",
+        "n|col|klokkylen.receipt_images.object_key"
+      ],
+      "sqlHash": "b991abe8cbf0d543"
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "klokkylen",
+        "receipt_images"
+      ],
+      "writes": [
+        "s|uq|klokkylen.receipt_images.receipt_images_file_id_key",
+        "n|uq|klokkylen.receipt_images.receipt_images_file_id_key",
+        "e|uq|klokkylen.receipt_images.receipt_images_file_id_key",
+        "n|con|klokkylen.receipt_images.receipt_images_file_id_key",
+        "n|rel|klokkylen.receipt_images_file_id_key"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.receipt_images",
+        "n|sch|klokkylen",
+        "n|col|klokkylen.receipt_images.file_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "storage_file",
+        "storage_file_due"
+      ],
+      "writes": [
+        "s|idx|public.storage_file_due",
+        "n|idx|public.storage_file_due",
+        "e|idx|public.storage_file_due",
+        "n|rel|public.storage_file_due"
+      ],
+      "reads": [
+        "n|tbl|public.storage_file",
+        "n|sch|public",
+        "n|col|public.storage_file.delete_after"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "klokkylen",
+        "receipt_images"
+      ],
+      "writes": [
+        "s|fk|klokkylen.receipt_images.receipt_images_file_id_storage_file_live_id_fkey",
+        "n|fk|klokkylen.receipt_images.receipt_images_file_id_storage_file_live_id_fkey",
+        "e|fk|klokkylen.receipt_images.receipt_images_file_id_storage_file_live_id_fkey",
+        "n|con|klokkylen.receipt_images.receipt_images_file_id_storage_file_live_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.receipt_images",
+        "n|sch|klokkylen",
+        "n|tbl|public.storage_file",
+        "n|sch|public",
+        "n|col|klokkylen.receipt_images.file_id",
+        "n|col|public.storage_file.live_id",
+        "e|uniqueness|public.storage_file.live_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "storage_file",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_images",
+        "name": "file_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "delete_after",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "live_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "case when delete_after is null then id end",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "retry_after",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "storage_file_due",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "delete_after",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"delete_after\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_images",
+        "name": "receipt_images_file_id_storage_file_live_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "file_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "storage_file",
+        "columnsTo": [
+          "live_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "storage_file_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_images",
+        "name": "receipt_images_file_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "file_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "storage_file",
+        "name": "storage_file_live_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "live_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"object_key\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

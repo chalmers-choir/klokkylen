@@ -27,7 +27,7 @@ import { writeOffRoutes } from "./write-offs/routes";
 export type AppOptions = {
   /** What `/api/health` reports as running. */
   release?: Release;
-  receiptStorage?: import("./stock-purchases/receipt-storage").Storage;
+  receiptStorage?: import("./stock-purchases/receipt-storage").ReceiptFiles;
   resolveViewer: ResolveViewer;
   /** Public origins that may send state-changing requests besides the request URL's own, such as `APP_ORIGIN`. */
   trustedOrigins?: readonly string[];
