@@ -6,11 +6,11 @@ import {
   maxReceiptBytes,
   uploadQuerySchema,
 } from "@klokkylen/contracts/receipt-images";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { Hono } from "hono";
 import type { ViewerEnv } from "../auth/viewer";
-import { purchaseReceipts, receiptImages as images } from "../db/schema";
+import { purchaseReceipts, receiptAttachments as images } from "../db/schema";
 import { readInput, readJson, recordId, RequestError } from "../http-input";
 import { log } from "../log";
 import { operation as describe } from "../openapi";
@@ -113,8 +113,6 @@ export function mountReceiptRoutes(routes: Hono<ViewerEnv>, db: PostgresJsDataba
             size: bytes.length,
             replaces,
             position: old?.position ?? (rows.at(-1)?.position ?? 0) + 1,
-            uploadedAt: sql`now()`,
-            stagingDeleted: true,
           })
           .onConflictDoNothing({ target: images.id })
           .returning({ id: images.id });

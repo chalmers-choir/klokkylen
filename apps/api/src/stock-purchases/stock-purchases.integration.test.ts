@@ -378,8 +378,7 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
     expect(complete.code).toBe(0);
     expect([...objects.keys()]).toEqual(before);
     expect(real ? (await storage.list("files/")).keys.length : objects.size).toBe(3);
-    expect((await storage.list("pending/")).keys).toHaveLength(0);
-    const [audit] = await client`select * from klokkylen.receipt_images where id=${replacement}`;
+    const [audit] = await client`select * from klokkylen.receipt_attachments where id=${replacement}`;
     expect(audit).toMatchObject({ replaces: second, uploaded_by: account!.id, uploaded_at: expect.any(Date) });
     const lostKey = "files/" + audit!.file_id;
     const competing = await Promise.all([put(crypto.randomUUID(), png, first), put(crypto.randomUUID(), png, first)]);
@@ -395,29 +394,11 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
     expect(await storage.read(lostKey)).toEqual(new Uint8Array(png));
     const retained = await client`select * from storage_file where delete_after > now()+interval '89 days' and retry_after is null`;
     expect(retained.length).toBe(3);
-    const legacyId = crypto.randomUUID();
-    const legacyKey = "receipts/" + legacyId;
-    await storage.write(legacyKey, png, "image/png");
-    await client`insert into klokkylen.receipt_images(id,purchase_id,object_key,content_type,size,position,uploaded_by,uploaded_at,staging_deleted)
-      values(${legacyId},${id},${legacyKey},'image/png',${png.length},3,${account!.id},now(),true)`;
-    expect(new Uint8Array(await (await api.request(path + "/" + legacyId)).bytes())).toEqual(png);
-    expect((await checkStorage()).code).toBe(0);
-    expect((await post({ id: legacyId, action: "remove" })).status).toBe(200);
-    await files.cleanup();
-    expect((await storage.list("receipts/")).keys).toContain(legacyKey);
-    const abandoned = crypto.randomUUID();
-    await client`insert into klokkylen.receipt_images(id,purchase_id,object_key,content_type,size,uploaded_by,created_at)
-      values(${abandoned},${id},${"receipts/" + abandoned},'image/png',${png.length},${account!.id},now()-interval '1 hour')`;
-    await storage.write("pending/" + abandoned, png, "image/png");
-    await files.cleanup();
-    expect((await storage.list("pending/")).keys).toEqual([]);
     await client`delete from klokkylen.purchase_receipts where record_id=${id}`;
     await files.cleanup();
-    await client`update klokkylen.receipt_images set created_at=now()-interval '92 days',retired_at=now()-interval '91 days' where id=${legacyId}`;
     await client`update storage_file set delete_after=now()-interval '1 day' where delete_after is not null`;
     await files.cleanup();
     expect((await storage.list("files/")).keys).toEqual([]);
-    expect((await storage.list("receipts/")).keys).toEqual([]);
     await client`insert into klokkylen.purchase_receipts(record_id) values (${id})`;
   } finally {
     await server.stop(true);

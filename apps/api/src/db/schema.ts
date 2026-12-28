@@ -495,24 +495,24 @@ export const priceRecords = klokkylen.table(
   ],
 );
 
-// Preserve old Garage keys and replacement history. New attachments reference the shared live ID.
-export const receiptImages = klokkylen.table("receipt_images", {
-  id: uuid().defaultRandom().primaryKey(),
-  purchaseId: uuid("purchase_id").references(() => purchaseReceipts.recordId, { onDelete: "set null" }),
-  objectKey: text("object_key").unique(),
-  fileId: uuid("file_id")
-    .unique()
-    .references(() => storedFiles.liveId),
-  contentType: text("content_type").notNull(),
-  size: integer().notNull(),
-  position: integer(),
-  replaces: uuid(),
-  uploadedBy: uuid("uploaded_by")
-    .notNull()
-    .references(() => accounts.id),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  uploadedAt: timestamp("uploaded_at", { withTimezone: true }),
-  retiredAt: timestamp("retired_at", { withTimezone: true }),
-  stagingDeleted: boolean("staging_deleted").notNull().default(false),
-  objectDeleted: boolean("object_deleted").notNull().default(false),
-});
+// Receipt metadata and order stay with purchases. Shared storage owns bytes and retention.
+export const receiptAttachments = klokkylen.table(
+  "receipt_attachments",
+  {
+    id: uuid().primaryKey(),
+    purchaseId: uuid("purchase_id").references(() => purchaseReceipts.recordId, { onDelete: "set null" }),
+    fileId: uuid("file_id")
+      .unique()
+      .references(() => storedFiles.liveId),
+    contentType: text("content_type").notNull(),
+    size: integer().notNull(),
+    position: integer(),
+    replaces: uuid(),
+    uploadedBy: uuid("uploaded_by")
+      .notNull()
+      .references(() => accounts.id),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).defaultNow().notNull(),
+    retiredAt: timestamp("retired_at", { withTimezone: true }),
+  },
+  (t) => [check("receipt_attachment_live_file", sql`${t.position} is null or ${t.fileId} is not null`)],
+);

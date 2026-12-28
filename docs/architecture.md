@@ -48,7 +48,7 @@ Images are in a private Garage bucket, and PostgreSQL holds their details and or
 2. The API decodes the image. Shared storage writes one private object and verifies the bytes before the purchase is locked. The transaction checks the replacement, saves the order and retires the previous file together.
 3. Admins request private previews on demand. The API checks the purchase and attachment before reading. Product photos have separate permissions.
 
-Voiding keeps the evidence. A removed or replaced receipt disappears from previews immediately. The hourly sweep processes due files in batches of 25. Confirmed files remain recoverable for 90 days after retirement. Interrupted new uploads expire after a day. Existing images still use their original keys and have separate cleanup for old upload tickets.
+Voiding keeps the evidence. A removed or replaced receipt disappears from previews immediately. The hourly sweep processes due files in batches of 25. Confirmed files remain recoverable for 90 days after retirement. Interrupted new uploads expire after a day. The purchase attachment table refers only to shared storage files.
 
 ## Change map
 
