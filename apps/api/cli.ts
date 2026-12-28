@@ -30,11 +30,13 @@ async function database() {
 }
 
 async function storage() {
-  const status = receiptStatus(env);
-  if (status.startsWith("✗")) console.log(status);
   const bucket = receiptStorage(env);
+  if (!bucket) {
+    console.log(receiptStatus(bucket));
+    throw new Error();
+  }
   const client = openDatabase(env);
-  if (!bucket || !client) throw new Error();
+  if (!client) throw new Error();
   try {
     const { count, missing } = await findMissingReceipts(drizzle({ client }), bucket);
     console.log(

@@ -82,5 +82,5 @@ process.on("SIGINT", () => shutdown("SIGINT"));
 
 log.info("app.started", {
   url: server.url.href,
-  features: ["✓ Database", hubStatus(env), receiptStatus(env)],
+  features: ["✓ Database", hubStatus(env), receiptStatus(objects)],
 });

@@ -321,7 +321,7 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
       : {
           S3_ENDPOINT: server.url.origin,
           S3_REGION: "garage",
-          S3_BUCKET: "klokkylen",
+          S3_BUCKET: "klokkylen-local",
           S3_ACCESS_KEY_ID: "test",
           S3_SECRET_ACCESS_KEY: "test",
         };

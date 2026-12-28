@@ -18,7 +18,7 @@
         "@chalmers-choir/auth": "0.1.1",
         "@chalmers-choir/logging": "0.3.0",
         "@chalmers-choir/maintenance": "0.3.0",
-        "@chalmers-choir/storage": "0.2.0",
+        "@chalmers-choir/storage": "0.3.0",
         "@klokkylen/contracts": "workspace:*",
         "drizzle-orm": "1.0.0-rc.6",
         "hono": "5.0.5",
@@ -129,7 +129,7 @@
 
     "@chalmers-choir/release-notes": ["@chalmers-choir/release-notes@0.2.0", "", { "dependencies": { "@types/semver": "^7", "semver": "7.8.6", "zod": "4.6.7" }, "bin": { "release-notes": "src/cli.ts" } }, "sha512-BEIKVyj7nUiGGTCEFD32wo5br0Hx+JHQIiLXylw4toFoE9RYY3tjlw8lD290cM/ykrcmxB1AYM5DBDseZY6fow=="],
 
-    "@chalmers-choir/storage": ["@chalmers-choir/storage@0.2.0", "", { "peerDependencies": { "drizzle-orm": "^1.0.0-rc.6" }, "optionalPeers": ["drizzle-orm"] }, "sha512-aiJQjyOwvVTMT9yJzeimskwkpAyoy2ewcx3IRB8VTz2ny5JugwjCUgG/xLv06AUyRxY4edhVJEX8V4E+s6oKgQ=="],
+    "@chalmers-choir/storage": ["@chalmers-choir/storage@0.3.0", "", { "peerDependencies": { "drizzle-orm": "^1.0.0-rc.6" }, "optionalPeers": ["drizzle-orm"] }, "sha512-AucDloOeXjbkEplR108DFuWkkBg7GiU/Vod0qkAToLVTVWaz1wo3pZZccF//IodYxXIo6jqeo2+5EqhjOHKmAA=="],
 
     "@clack/core": ["@clack/core@1.6.0", "", { "dependencies": { "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-4GZynIB2IIe431odxesswvWTCP6orvqd6e2b07b3VFWBQRqUqIHc/EPIZwFoKS692QBp+ooPuXKaJV8g4kXuYA=="],
 
