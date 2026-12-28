@@ -602,7 +602,7 @@ export const zListReceiptImagesResponse = z.array(z.object({
 }));
 
 /**
- * Finish an upload, or move or remove an image
+ * Move or remove an image
  */
 export const zChangeReceiptImageResponse = z.object({
     ok: z.literal(true)
@@ -614,17 +614,9 @@ export const zChangeReceiptImageResponse = z.object({
 export const zGetReceiptImageResponse = z.string();
 
 /**
- * Upload a reserved receipt
+ * Attach a compressed receipt once
  */
 export const zPutReceiptImageResponse = z.void();
-
-/**
- * Reserve a receipt image
- */
-export const zStartReceiptUploadResponse = z.object({
-    id: z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/),
-    url: z.string().regex(/^\/api\/stock-purchases\/.*/)
-});
 
 /**
  * People who saved records

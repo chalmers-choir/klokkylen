@@ -2,13 +2,7 @@ import { formats } from "@klokkylen/contracts/receipt-images";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, ArrowDown } from "lucide-react";
 import { useRef, useState } from "react";
-import {
-  changeReceiptImage,
-  listReceiptImages,
-  startReceiptUpload,
-  type ChangeReceiptImageData,
-  type StartReceiptUploadData,
-} from "~/api/generated";
+import { changeReceiptImage, listReceiptImages, type ChangeReceiptImageData } from "~/api/generated";
 import { apiRequest } from "~/api/request";
 import { SectionHeading } from "~/records/detail-ui";
 import { Button } from "~/shared/ui/button";
@@ -91,16 +85,9 @@ export function ReceiptImages({ id, editable }: { id: string; editable: boolean 
       if ("file" in input) {
         const { replaces } = input;
         const file = await compressReceipt(input.file);
-        const ticket = await apiRequest(
-          (options) =>
-            startReceiptUpload({
-              path: { id },
-              body: { contentType: file.type as StartReceiptUploadData["body"]["contentType"], size: file.size, replaces },
-              ...options,
-            }),
-          failure,
-        );
-        const put = await fetch(ticket.url, {
+        const url = new URL(`/api/stock-purchases/${id}/images/${crypto.randomUUID()}`, location.origin);
+        if (replaces) url.searchParams.set("replaces", replaces);
+        const put = await fetch(url, {
           method: "PUT",
           body: file,
           credentials: "same-origin",
@@ -108,7 +95,6 @@ export function ReceiptImages({ id, editable }: { id: string; editable: boolean 
           redirect: "error",
         });
         if (!put.ok) throw new Error(failure);
-        await saveChange({ action: "finish", id: ticket.id });
       } else await saveChange(input);
     },
     onSettled: () => client.invalidateQueries({ queryKey }),

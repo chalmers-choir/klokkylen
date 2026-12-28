@@ -13,13 +13,13 @@ export function createFeatureChecks({
   database: () => PromiseLike<unknown>;
   origin?: string;
   issuer?: string;
-  storage?: Pick<import("@chalmers-choir/storage").Storage, "ready">;
+  storage?: { check(): Promise<void> };
 }): Check[] {
   return [
     { feature: "database", run: database },
     // Through the proxy and the web container, as a member would.
     { feature: "public-address", run: origin ? answers(new URL("/api/health", origin)) : undefined },
     { feature: "hub-sign-in", run: issuer ? answers(`${issuer}/.well-known/openid-configuration`) : undefined },
-    { feature: "storage", run: storage?.ready },
+    { feature: "storage", run: storage?.check },
   ];
 }

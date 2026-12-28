@@ -17,7 +17,7 @@ const adminPaths = [
   ["POST", "/api/stock-purchases"],
   ["GET", "/api/stock-purchases/id/images"],
   ["GET", "/api/stock-purchases/id/images/image"],
-  ["POST", "/api/stock-purchases/id/images/upload"],
+  ["PUT", "/api/stock-purchases/id/images/image"],
   ["POST", "/api/stock-purchases/id/images"],
   ["GET", "/api/liquor"],
   ["GET", "/api/valuation"],

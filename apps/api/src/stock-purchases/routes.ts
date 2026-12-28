@@ -11,14 +11,14 @@ import { operation as describe } from "../openapi";
 import { readStockPurchaseBody } from "./input";
 import { listStockPurchases, stockPurchaseDetails } from "./queries";
 import { mountReceiptRoutes } from "./receipt-routes";
-import type { Storage } from "./receipt-storage";
+import type { ReceiptFiles } from "./receipt-storage";
 import { saveStockPurchase } from "./save";
 
 function failure(code: StockPurchaseErrorCode, error: string): StockPurchaseErrorBody {
   return { code, error };
 }
 
-export function stockPurchaseRoutes(db: PostgresJsDatabase | undefined, storage?: Storage) {
+export function stockPurchaseRoutes(db: PostgresJsDatabase | undefined, storage?: ReceiptFiles) {
   const routes = new Hono<ViewerEnv>();
   routes.use("*", async (c, next) => {
     c.header("Cache-Control", "no-store");

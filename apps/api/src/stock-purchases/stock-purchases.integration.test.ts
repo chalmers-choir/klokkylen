@@ -7,7 +7,8 @@ import { createApp } from "../app";
 import { memberTestApp } from "../auth/member-test-app";
 import { signedInAsAdmin } from "../auth/test-access";
 import { testDatabase } from "../db/test-database";
-import { cleanReceipts, receiptStorage } from "./receipt-storage";
+import { receiptStorage } from "../storage";
+import { receiptFiles } from "./receipt-storage";
 
 const client = testDatabase();
 const app = createApp(client, signedInAsAdmin);
@@ -259,7 +260,7 @@ test("purchase details keep one snapshot when the purchase is voided between det
   expect(await after.json()).toMatchObject({ status: "void", movements: [] });
 });
 
-test("receipt uploads verify bytes, isolate PUT replays, order versions and retry cleanup", async () => {
+test("receipt uploads verify one private copy, keep order and retire replaced evidence", async () => {
   const beer = await register();
   const purchase = await request("/stock-purchases", "POST", {
     effectiveAt: minutesAgo(1),
@@ -269,7 +270,7 @@ test("receipt uploads verify bytes, isolate PUT replays, order versions and retr
   const [account] =
     await client`insert into klokkylen.accounts(issuer,subject) values ('receipt-test',${crypto.randomUUID()}) returning id`;
   const objects = new Map<string, Blob>();
-  let rejectDeletes = true;
+
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -294,12 +295,13 @@ test("receipt uploads verify bytes, isolate PUT replays, order versions and retr
         return new Response(null);
       }
       if (req.method === "DELETE") {
-        if (rejectDeletes) return new Response(null, { status: 403 });
         objects.delete(key);
         return new Response(null, { status: 204 });
       }
       const data = objects.get(key);
-      return data ? new Response(data) : new Response(null, { status: 404 });
+      return data
+        ? new Response(req.method === "HEAD" ? null : data, { headers: { "Content-Length": String(data.size), "Content-Type": data.type } })
+        : new Response(null, { status: 404 });
     },
   });
   try {
@@ -331,36 +333,36 @@ test("receipt uploads verify bytes, isolate PUT replays, order versions and retr
       });
       return { output: await new Response(cli.stdout).text(), code: await cli.exited };
     }
+    const db = drizzle({ client });
+    const files = receiptFiles(db, storage);
     const api = createApp(client, {
-      receiptStorage: storage,
+      receiptStorage: files,
       resolveViewer: async () => ({ accountId: account!.id, name: "Test", adminAccess: async () => "granted" }),
     });
     const path = "/api/stock-purchases/" + id + "/images";
-    const post = (body: unknown, suffix = "") => api.request(path + suffix, { method: "POST", body: JSON.stringify(body) });
-    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
-    const upload = (size: number, contentType = "image/png", replaces?: string) => post({ contentType, size, replaces }, "/upload");
-    expect((await upload(150001)).status).toBe(400);
-    expect((await upload(100, "image/svg+xml")).status).toBe(400);
+    const post = (body: unknown) => api.request(path, { method: "POST", body: JSON.stringify(body) });
+    const png = new Uint8Array(
+      Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64"),
+    );
+    const put = (imageId: string, bytes: Uint8Array = png, replaces?: string, type = "image/png") =>
+      api.request(path + "/" + imageId + (replaces ? "?replaces=" + replaces : ""), {
+        method: "PUT",
+        body: new Uint8Array(bytes),
+        headers: { "content-type": type },
+      });
+    expect((await put(crypto.randomUUID(), new Uint8Array(150001))).status).toBe(400);
+    expect((await put(crypto.randomUUID(), png, undefined, "image/svg+xml")).status).toBe(400);
+    expect((await put(crypto.randomUUID(), png, undefined, "image/jpeg")).status).toBe(400);
+    expect((await put(crypto.randomUUID(), new Uint8Array(10))).status).toBe(400);
     async function add(replaces?: string) {
-      const response = await upload(png.length, "image/png", replaces);
-      expect(response.status).toBe(201);
-      const ticket = (await response.json()) as { url: string; id: string };
-      expect(ticket.url).toBe(path + "/" + ticket.id);
-      const put = (body: Buffer) =>
-        api.request(ticket.url, { method: "PUT", body: new Uint8Array(body), headers: { "Content-Type": "image/png" } });
-      const finish = () => post({ action: "finish", id: ticket.id });
-      expect((await put(Buffer.alloc(150001))).status).toBe(400);
-      await put(Buffer.alloc(png.length));
-      expect((await finish()).status).toBe(400);
-      await put(png);
-      // A lost response may cause a second finish while the first one holds the purchase lock.
-      expect((await Promise.all([finish(), finish()])).map((reply) => reply.status)).toEqual([200, 200]);
-      expect((await put(png)).status).toBe(404);
-      expect((await finish()).status).toBe(200);
-      return ticket.id;
+      const imageId = crypto.randomUUID();
+      expect((await put(imageId, png, replaces)).status).toBe(204);
+      expect((await put(imageId, png, replaces)).status).toBe(204);
+      return imageId;
     }
     const first = await add();
     const second = await add();
+    expect((await put(first, png, second)).status).toBe(409);
     await post({ id: second, action: "up" });
     const replacement = await add(second);
     const rows = (await (await api.request(path)).json()) as { id: string }[];
@@ -369,64 +371,53 @@ test("receipt uploads verify bytes, isolate PUT replays, order versions and retr
     const download = await api.request(path + "/" + replacement);
     expect(download.headers.get("cache-control")).toBe("private, no-store");
     expect(download.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(Buffer.from(await download.bytes())).toEqual(png);
+    expect(new Uint8Array(await download.bytes())).toEqual(png);
     const before = [...objects.keys()];
     const complete = await checkStorage();
     expect(complete.output).toContain("Receipt images: 2. Missing from storage: 0.");
     expect(complete.code).toBe(0);
     expect([...objects.keys()]).toEqual(before);
-    const lostKey = "/klokkylen/" + (await client`select object_key from klokkylen.receipt_images where id=${replacement}`)[0]!.object_key;
-    if (real) {
-      const competing = await Promise.all(
-        [0, 1].map(async () => {
-          const reserved = await upload(png.length, "image/png", first);
-          const ticket = (await reserved.json()) as { id: string; url: string };
-          const put = await api.request(ticket.url, { method: "PUT", headers: { "Content-Type": "image/png" }, body: png });
-          expect(put.status).toBe(204);
-          return ticket.id;
-        }),
-      );
-      const results = await Promise.all(competing.map((id) => post({ id, action: "finish" })));
-      expect(results.map((result) => result.status).sort()).toEqual([200, 404]);
-      const winner = competing[results.findIndex((result) => result.status === 200)]!;
-      expect((await api.request(path + "/" + winner)).status).toBe(200);
-      expect((await api.request(path + "/" + first)).status).toBe(404);
-      await post({ action: "remove", id: winner });
-      await client`update klokkylen.receipt_images set created_at=now()-interval '1 hour', retired_at=now()-interval '91 days' where purchase_id=${id}`;
-      await cleanReceipts(drizzle({ client }), storage);
-      expect((await storage.list("receipts/")).keys).toEqual([lostKey.slice("/klokkylen/".length)]);
-      return;
-    }
-    const lost = objects.get(lostKey)!;
-    objects.delete(lostKey);
-    const incomplete = await checkStorage();
-    expect(incomplete.output).toContain("Receipt images: 2. Missing from storage: 1.");
-    expect(incomplete.output).toContain(`purchase ${id}: ${lostKey.slice("/klokkylen/".length)}`);
-    expect(incomplete.code).toBe(1);
-    objects.set(lostKey, lost);
-
-    await post({ action: "remove", id: first });
-    const db = drizzle({ client: client });
-    await cleanReceipts(db, storage);
-    expect(objects.size).toBe(6);
-    await client`update klokkylen.receipt_images set created_at=now()-interval '1 hour' where purchase_id=${id}`;
-    await cleanReceipts(db, storage);
-    expect(objects.size).toBe(6);
-    rejectDeletes = false;
-    const abandoned = (await (await upload(123)).json()) as { url: string };
-    await api.request(abandoned.url, { method: "PUT", body: new Uint8Array(123), headers: { "Content-Type": "image/png" } });
-    await client`update klokkylen.receipt_images set created_at=now()-interval '1 hour' where purchase_id=${id}`;
-    await cleanReceipts(db, storage);
-    await client`update klokkylen.receipt_images set retired_at=now()-interval '91 days' where position is null`;
-    await cleanReceipts(db, storage);
-    expect([...objects.keys()]).toEqual([lostKey]);
+    expect(real ? (await storage.list("files/")).keys.length : objects.size).toBe(3);
+    expect((await storage.list("pending/")).keys).toHaveLength(0);
     const [audit] = await client`select * from klokkylen.receipt_images where id=${replacement}`;
     expect(audit).toMatchObject({ replaces: second, uploaded_by: account!.id, uploaded_at: expect.any(Date) });
+    const lostKey = "files/" + audit!.file_id;
+    const competing = await Promise.all([put(crypto.randomUUID(), png, first), put(crypto.randomUUID(), png, first)]);
+    expect(competing.map((r) => r.status).sort()).toEqual([204, 404]);
+    await storage.delete(lostKey);
+    await expect(files.check()).rejects.toBeDefined();
+    const incomplete = await checkStorage();
+    expect(incomplete.output).toContain("Receipt images: 2. Missing from storage: 1.");
+    expect(incomplete.code).toBe(1);
+    await storage.write(lostKey, png, "image/png");
+    expect((await post({ id: replacement, action: "remove" })).status).toBe(200);
+    await files.cleanup();
+    expect(await storage.read(lostKey)).toEqual(new Uint8Array(png));
+    const retained = await client`select * from storage_file where delete_after > now()+interval '89 days' and retry_after is null`;
+    expect(retained.length).toBe(3);
+    const legacyId = crypto.randomUUID();
+    const legacyKey = "receipts/" + legacyId;
+    await storage.write(legacyKey, png, "image/png");
+    await client`insert into klokkylen.receipt_images(id,purchase_id,object_key,content_type,size,position,uploaded_by,uploaded_at,staging_deleted)
+      values(${legacyId},${id},${legacyKey},'image/png',${png.length},3,${account!.id},now(),true)`;
+    expect(new Uint8Array(await (await api.request(path + "/" + legacyId)).bytes())).toEqual(png);
+    expect((await checkStorage()).code).toBe(0);
+    expect((await post({ id: legacyId, action: "remove" })).status).toBe(200);
+    await files.cleanup();
+    expect((await storage.list("receipts/")).keys).toContain(legacyKey);
+    const abandoned = crypto.randomUUID();
+    await client`insert into klokkylen.receipt_images(id,purchase_id,object_key,content_type,size,uploaded_by,created_at)
+      values(${abandoned},${id},${"receipts/" + abandoned},'image/png',${png.length},${account!.id},now()-interval '1 hour')`;
+    await storage.write("pending/" + abandoned, png, "image/png");
+    await files.cleanup();
+    expect((await storage.list("pending/")).keys).toEqual([]);
     await client`delete from klokkylen.purchase_receipts where record_id=${id}`;
-    await cleanReceipts(db, storage);
-    await client`update klokkylen.receipt_images set retired_at=now()-interval '91 days' where id=${replacement}`;
-    await cleanReceipts(db, storage);
-    expect(objects.size).toBe(0);
+    await files.cleanup();
+    await client`update klokkylen.receipt_images set created_at=now()-interval '92 days',retired_at=now()-interval '91 days' where id=${legacyId}`;
+    await client`update storage_file set delete_after=now()-interval '1 day' where delete_after is not null`;
+    await files.cleanup();
+    expect((await storage.list("files/")).keys).toEqual([]);
+    expect((await storage.list("receipts/")).keys).toEqual([]);
     await client`insert into klokkylen.purchase_receipts(record_id) values (${id})`;
   } finally {
     await server.stop(true);

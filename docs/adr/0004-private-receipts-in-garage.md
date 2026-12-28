@@ -4,7 +4,11 @@ Accepted 2026-12-21. Supersedes [ADR 0002](0002-store-receipt-images-in-postgres
 
 CSK now operates a shared private S3 service. Keeping photos in Garage lets browsers upload directly and keeps binary data out of inventory queries and database backups.
 
-## Proposed amendment for #214
+## Proposed amendment for single-request attachments
+
+The admin API receives all the bytes itself. A separate reservation and staging copy no longer protect against direct browser writes. Replace them with one verified private write via shared storage and an atomic purchase update. Keep the old keys readable. See [receipt images](../architecture.md#receipt-images) for the flow and retention.
+
+## Earlier proposed amendment for #214
 
 Replace signed browser transfers with admin API PUT and private GET. The small compressed payload fits the API limit. Keep reservations, row locks and validation. Product photos (#150) should follow API transport with their own access rules. See architecture for current retention.
 

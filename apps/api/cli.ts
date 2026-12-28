@@ -3,7 +3,8 @@ import { SQL } from "bun";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { openDatabase } from "./src/db/connection";
 import { readPort } from "./src/runtime";
-import { findMissingReceipts, receiptStatus, receiptStorage } from "./src/stock-purchases/receipt-storage";
+import { findMissingReceipts } from "./src/stock-purchases/receipt-storage";
+import { receiptStorage, receiptStatus } from "./src/storage";
 
 const { env } = process;
 

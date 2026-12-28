@@ -14,24 +14,19 @@ test("compresses a receipt before API upload and requests a preview only when op
   await expect(purchase).toBeOK();
   const { id } = await purchase.json();
   const path = "/api/stock-purchases/" + id + "/images";
-  const imageId = crypto.randomUUID();
-  const ticket = { id: imageId, url: path + "/" + imageId };
+  let imageId: string | undefined;
   let uploaded: Buffer | null = null;
-  let published = false;
   let previews = 0;
-  await page.route("**" + path, (route) => {
-    if (route.request().method() === "POST") {
-      expect(route.request().postDataJSON()).toEqual({ id: ticket.id, action: "finish" });
-      published = true;
-      return route.fulfill({ json: { ok: true } });
-    }
-    return route.fulfill({ json: published ? [{ id: ticket.id, size: uploaded!.length, contentType: "image/jpeg" }] : [] });
-  });
-  await page.route("**" + path + "/upload", (route) => route.fulfill({ json: ticket }));
-  await page.route("**" + path + "/" + ticket.id, (route) => {
+  let writes = 0;
+  await page.route("**" + path, (route) =>
+    route.fulfill({ json: imageId ? [{ id: imageId, size: uploaded!.length, contentType: "image/jpeg" }] : [] }),
+  );
+  await page.route("**" + path + "/*", (route) => {
     if (route.request().method() === "PUT") {
+      writes++;
+      imageId = new URL(route.request().url()).pathname.split("/").at(-1);
       uploaded = route.request().postDataBuffer();
-      return route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" } });
+      return route.fulfill({ status: 204 });
     }
     previews++;
     return route.fulfill({ body: uploaded!, contentType: "image/jpeg" });
@@ -58,6 +53,7 @@ test("compresses a receipt before API upload and requests a preview only when op
   const show = page.getByRole("button", { name: "Visa bild 1" });
   await expect(show).toBeVisible();
   expect(uploaded!.length).toBeLessThanOrEqual(150000);
+  expect(writes).toBe(1);
   expect(previews).toBe(0);
   await show.click();
   await expect.poll(() => page.getByAltText("bild 1").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);

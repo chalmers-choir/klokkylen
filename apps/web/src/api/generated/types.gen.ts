@@ -1418,7 +1418,7 @@ export type ListReceiptImagesResponse = ListReceiptImagesResponses[keyof ListRec
 export type ChangeReceiptImageData = {
     body: {
         id: string;
-        action: 'finish' | 'up' | 'down' | 'remove';
+        action: 'up' | 'down' | 'remove';
     };
     path: {
         id: string;
@@ -1438,7 +1438,7 @@ export type ChangeReceiptImageError = ChangeReceiptImageErrors[keyof ChangeRecei
 
 export type ChangeReceiptImageResponses = {
     /**
-     * Finish an upload, or move or remove an image
+     * Move or remove an image
      */
     200: {
         ok: true;
@@ -1481,7 +1481,9 @@ export type PutReceiptImageData = {
         id: string;
         imageId: string;
     };
-    query?: never;
+    query?: {
+        replaces?: string;
+    };
     url: '/api/stock-purchases/{id}/images/{imageId}';
 };
 
@@ -1496,46 +1498,12 @@ export type PutReceiptImageError = PutReceiptImageErrors[keyof PutReceiptImageEr
 
 export type PutReceiptImageResponses = {
     /**
-     * Upload a reserved receipt
+     * Attach a compressed receipt once
      */
     204: void;
 };
 
 export type PutReceiptImageResponse = PutReceiptImageResponses[keyof PutReceiptImageResponses];
-
-export type StartReceiptUploadData = {
-    body: {
-        contentType: 'image/jpeg' | 'image/png' | 'image/webp';
-        size: number;
-        replaces?: string;
-    };
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/stock-purchases/{id}/images/upload';
-};
-
-export type StartReceiptUploadErrors = {
-    /**
-     * The request was refused or failed.
-     */
-    default: ErrorBody;
-};
-
-export type StartReceiptUploadError = StartReceiptUploadErrors[keyof StartReceiptUploadErrors];
-
-export type StartReceiptUploadResponses = {
-    /**
-     * Reserve a receipt image
-     */
-    201: {
-        id: string;
-        url: string;
-    };
-};
-
-export type StartReceiptUploadResponse = StartReceiptUploadResponses[keyof StartReceiptUploadResponses];
 
 export type ListRecordActorsData = {
     body?: never;

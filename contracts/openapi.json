@@ -4071,7 +4071,7 @@
       },
       "post": {
         "operationId": "changeReceiptImage",
-        "summary": "Finish an upload, or move or remove an image",
+        "summary": "Move or remove an image",
         "parameters": [
           {
             "name": "id",
@@ -4096,7 +4096,6 @@
                   "action": {
                     "type": "string",
                     "enum": [
-                      "finish",
                       "up",
                       "down",
                       "remove"
@@ -4113,7 +4112,7 @@
         },
         "responses": {
           "200": {
-            "description": "Finish an upload, or move or remove an image",
+            "description": "Move or remove an image",
             "content": {
               "application/json": {
                 "schema": {
@@ -4204,7 +4203,7 @@
       },
       "put": {
         "operationId": "putReceiptImage",
-        "summary": "Upload a reserved receipt",
+        "summary": "Attach a compressed receipt once",
         "parameters": [
           {
             "name": "id",
@@ -4220,6 +4219,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "replaces",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
             }
           }
         ],
@@ -4248,92 +4256,7 @@
         },
         "responses": {
           "204": {
-            "description": "Upload a reserved receipt"
-          },
-          "default": {
-            "description": "The request was refused or failed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/stock-purchases/{id}/images/upload": {
-      "post": {
-        "operationId": "startReceiptUpload",
-        "summary": "Reserve a receipt image",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "contentType": {
-                    "type": "string",
-                    "enum": [
-                      "image/jpeg",
-                      "image/png",
-                      "image/webp"
-                    ]
-                  },
-                  "size": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 150000
-                  },
-                  "replaces": {
-                    "type": "string",
-                    "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-                  }
-                },
-                "required": [
-                  "contentType",
-                  "size"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Reserve a receipt image",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-                    },
-                    "url": {
-                      "type": "string",
-                      "pattern": "^\\/api\\/stock-purchases\\/.*"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "url"
-                  ]
-                }
-              }
-            }
+            "description": "Attach a compressed receipt once"
           },
           "default": {
             "description": "The request was refused or failed.",

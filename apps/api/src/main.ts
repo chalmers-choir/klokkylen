@@ -8,7 +8,8 @@ import { openDatabase } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
 import { log } from "./log";
 import { readPort, readRelease } from "./runtime";
-import { cleanReceipts, receiptStatus, receiptStorage } from "./stock-purchases/receipt-storage";
+import { receiptFiles } from "./stock-purchases/receipt-storage";
+import { receiptStorage, receiptStatus } from "./storage";
 
 // Docker kills a container 10 seconds after asking it to stop.
 const shutdownLimitMs = 8000;
@@ -22,7 +23,8 @@ const release = readRelease(env);
 const port = readPort(env);
 const client = openDatabase(env);
 if (!client) throw new Error("DATABASE_URL is required");
-const storage = receiptStorage(env);
+const objects = receiptStorage(env);
+const storage = objects && receiptFiles(drizzle({ client }), objects);
 const app = createApp(client, {
   release,
   receiptStorage: storage,
@@ -36,12 +38,11 @@ let stopping = false;
 let nextSweep: Timer | undefined;
 let sweeping: Promise<void> | undefined;
 if (storage) {
-  const db = drizzle({ client });
   const sweep = () => {
     sweeping = withLogContext({ requestId: crypto.randomUUID() }, () =>
-      cleanReceipts(db, storage).catch((error: unknown) => log.error("job.failed", { job: "receipt_cleanup", err: error })),
+      storage.cleanup().catch((error: unknown) => log.error("job.failed", { job: "receipt_cleanup", err: error })),
     ).then(() => {
-      if (!stopping) nextSweep = setTimeout(sweep, 60000);
+      if (!stopping) nextSweep = setTimeout(sweep, 60 * 60 * 1000);
     });
   };
   sweep();
