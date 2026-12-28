@@ -1,0 +1,470 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2a116e8d-9ba4-49de-83a1-bad37faec820",
+  "prevIds": [
+    "4333938d-96ae-4580-936c-02c148115c29"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "klokkylen",
+        "receipt_attachments"
+      ],
+      "writes": [
+        "s|tbl|klokkylen.receipt_attachments",
+        "n|tbl|klokkylen.receipt_attachments",
+        "e|tbl|klokkylen.receipt_attachments",
+        "n|rel|klokkylen.receipt_attachments",
+        "n|type|klokkylen.receipt_attachments",
+        "n|rel|klokkylen.receipt_attachments_pkey",
+        "n|rel|klokkylen.receipt_attachments_file_id_key"
+      ],
+      "reads": [
+        "n|sch|klokkylen"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "klokkylen",
+        "receipt_images"
+      ],
+      "writes": [
+        "s|tbl|klokkylen.receipt_images",
+        "n|tbl|klokkylen.receipt_images",
+        "e|tbl|klokkylen.receipt_images",
+        "n|rel|klokkylen.receipt_images",
+        "n|type|klokkylen.receipt_images"
+      ],
+      "reads": [
+        "n|sch|klokkylen"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "klokkylen",
+        "receipt_attachments"
+      ],
+      "writes": [
+        "s|fk|klokkylen.receipt_attachments.receipt_attachments_qQCIAKHVcEdr_fkey",
+        "n|fk|klokkylen.receipt_attachments.receipt_attachments_qQCIAKHVcEdr_fkey",
+        "e|fk|klokkylen.receipt_attachments.receipt_attachments_qQCIAKHVcEdr_fkey",
+        "n|con|klokkylen.receipt_attachments.receipt_attachments_qQCIAKHVcEdr_fkey"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.receipt_attachments",
+        "n|sch|klokkylen",
+        "n|tbl|klokkylen.purchase_receipts",
+        "n|sch|klokkylen",
+        "n|col|klokkylen.receipt_attachments.purchase_id",
+        "n|col|klokkylen.purchase_receipts.record_id",
+        "e|uniqueness|klokkylen.purchase_receipts.record_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "klokkylen",
+        "receipt_attachments"
+      ],
+      "writes": [
+        "s|fk|klokkylen.receipt_attachments.receipt_attachments_file_id_storage_file_live_id_fkey",
+        "n|fk|klokkylen.receipt_attachments.receipt_attachments_file_id_storage_file_live_id_fkey",
+        "e|fk|klokkylen.receipt_attachments.receipt_attachments_file_id_storage_file_live_id_fkey",
+        "n|con|klokkylen.receipt_attachments.receipt_attachments_file_id_storage_file_live_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.receipt_attachments",
+        "n|sch|klokkylen",
+        "n|tbl|public.storage_file",
+        "n|sch|public",
+        "n|col|klokkylen.receipt_attachments.file_id",
+        "n|col|public.storage_file.live_id",
+        "e|uniqueness|public.storage_file.live_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "klokkylen",
+        "receipt_attachments"
+      ],
+      "writes": [
+        "s|fk|klokkylen.receipt_attachments.receipt_attachments_uploaded_by_accounts_id_fkey",
+        "n|fk|klokkylen.receipt_attachments.receipt_attachments_uploaded_by_accounts_id_fkey",
+        "e|fk|klokkylen.receipt_attachments.receipt_attachments_uploaded_by_accounts_id_fkey",
+        "n|con|klokkylen.receipt_attachments.receipt_attachments_uploaded_by_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.receipt_attachments",
+        "n|sch|klokkylen",
+        "n|tbl|klokkylen.accounts",
+        "n|sch|klokkylen",
+        "n|col|klokkylen.receipt_attachments.uploaded_by",
+        "n|col|klokkylen.accounts.id",
+        "e|uniqueness|klokkylen.accounts.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "name": "receipt_attachments",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "purchase_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "file_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "content_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "size",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "position",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "replaces",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "uploaded_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "uploaded_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "retired_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "receipt_attachments_qQCIAKHVcEdr_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "purchase_id"
+        ],
+        "schemaTo": "klokkylen",
+        "tableTo": "purchase_receipts",
+        "columnsTo": [
+          "record_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "receipt_attachments_file_id_storage_file_live_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "file_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "storage_file",
+        "columnsTo": [
+          "live_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "receipt_attachments_uploaded_by_accounts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "uploaded_by"
+        ],
+        "schemaTo": "klokkylen",
+        "tableTo": "accounts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "receipt_attachments_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "receipt_attachments_file_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "file_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "receipt_attachments",
+        "name": "receipt_attachment_live_file",
+        "value": "\"position\" is null or \"file_id\" is not null",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"klokkylen\",\"receipt_images\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"purchase_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"object_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"content_type\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"size\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"position\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"replaces\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"uploaded_by\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"uploaded_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"staging_deleted\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"object_deleted\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"retired_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"receipt_images\",\"file_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"klokkylen\",\"receipt_images\",\"receipt_images_purchase_id_purchase_receipts_record_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"klokkylen\",\"receipt_images\",\"receipt_images_uploaded_by_accounts_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"klokkylen\",\"receipt_images\",\"receipt_images_file_id_storage_file_live_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"klokkylen\",\"receipt_images\",\"receipt_images_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"klokkylen\",\"receipt_images\",\"receipt_images_object_key_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"klokkylen\",\"receipt_images\",\"receipt_images_file_id_key\"]"
+    }
+  ]
+}

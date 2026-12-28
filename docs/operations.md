@@ -54,7 +54,7 @@ Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/call
 Each environment has a private `klokkylen` bucket and its own key. [CSK's storage guide](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md) covers buckets, keys and CORS. Klokkylen adds these requirements:
 
 - Configure all five S3 values on deployed stacks. Local development can omit storage. Only the server connects to Garage.
-- Drain outstanding tickets for 15 minutes before cutover. Apply the database migration and roll out the API and web client together. Refresh old tabs. Existing receipt keys stay in place. Once new files are attached, an old API cannot read them. Roll forward or restore a paired backup. Confirm the restore window fits 90 days.
+- Apply database migrations before rolling out the API and web client together. Refresh old tabs. Roll forward or restore a paired backup if a deployment fails after changing the receipt schema. Confirm the restore window fits 90 days.
 - Give the key read/write access only to this bucket.
 
 After a storage change, upload, replace and remove a receipt from the web app.
@@ -91,7 +91,7 @@ Expired sessions are refused at once and removed when someone signs in. To clear
 
 ## Backup and restore
 
-- Back up PostgreSQL and the receipt bucket together. Include both klokkylen.receipt_images and public.storage_file. The latter holds the verification digest and deletion deadline for new files.
+- Back up PostgreSQL and the receipt bucket together. Include both klokkylen.receipt_attachments and public.storage_file. The latter holds the verification digest and deletion deadline for new files.
 - Leave sessions out of database dumps: `pg_dump --exclude-table-data=klokkylen.sessions`. They hold encrypted Hub tokens.
 - After a restore, run `TRUNCATE TABLE klokkylen.sessions` before letting people in, and keep `klokkylen.accounts`, which the audit trail refers to. Check that an old cookie gets 401 from `/api/auth/session`.
 - Before the API runs with S3 settings again, run `bun cli.ts storage check` with them. It must find no missing receipt images. The API's clean-up deletes images that the restored database marks as removed.
