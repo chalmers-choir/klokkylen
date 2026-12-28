@@ -269,6 +269,7 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
   const { id } = (await purchase.json()) as StockPurchase;
   const [account] =
     await client`insert into klokkylen.accounts(issuer,subject) values ('receipt-test',${crypto.randomUUID()}) returning id`;
+  const mockBucket = "klokkylen-local";
   const objects = new Map<string, Blob>();
 
   const server = Bun.serve({
@@ -278,12 +279,12 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
       const { pathname: key, searchParams } = new URL(req.url);
       if (searchParams.has("list-type")) {
         // One object a page, so that listing has to follow the pages.
-        const keys = [...objects.keys()].map((path) => path.slice("/klokkylen/".length));
+        const keys = [...objects.keys()].map((path) => path.slice(`/${mockBucket}/`.length));
         const matching = keys.filter((name) => name.startsWith(searchParams.get("prefix") ?? ""));
         const page = Number(searchParams.get("continuation-token") ?? 0);
         const more = page + 1 < matching.length;
         return new Response(
-          `<ListBucketResult><Name>klokkylen</Name><IsTruncated>${more}</IsTruncated>` +
+          `<ListBucketResult><Name>${mockBucket}</Name><IsTruncated>${more}</IsTruncated>` +
             (more ? `<NextContinuationToken>${page + 1}</NextContinuationToken>` : "") +
             (matching[page] ? `<Contents><Key>${matching[page]}</Key><Size>1</Size></Contents>` : "") +
             "</ListBucketResult>",
@@ -321,7 +322,7 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
       : {
           S3_ENDPOINT: server.url.origin,
           S3_REGION: "garage",
-          S3_BUCKET: "klokkylen-local",
+          S3_BUCKET: mockBucket,
           S3_ACCESS_KEY_ID: "test",
           S3_SECRET_ACCESS_KEY: "test",
         };
