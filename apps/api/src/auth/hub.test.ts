@@ -91,3 +91,15 @@ test("calls Hub with the current request ID", async () => {
   }
   expect(sent).toEqual(["r1"]);
 });
+
+test("refuses a previously consumed login transaction before contacting Hub", async () => {
+  const digests: string[] = [];
+  const { hub } = configureHub(complete, async (digest) => {
+    digests.push(digest);
+    return false;
+  });
+  const transaction = { verifier: "a".repeat(43), state: "b".repeat(43), nonce: "c".repeat(43), startedAt: Date.now() };
+  await expect(hub!.finish("?state=" + transaction.state + "&code=once", transaction)).rejects.toThrow("already consumed");
+  expect(digests).toHaveLength(1);
+  expect(digests[0]).toMatch(/^[a-f0-9]{64}$/);
+});

@@ -1,8 +1,9 @@
 import { sessionToken, sessionDigest, type createAuthCookies } from "@chalmers-choir/auth";
-import { and, eq, gt, lt, lte, sql, type SQL } from "drizzle-orm";
+import { authSessions, postgresSessions } from "@chalmers-choir/auth/db";
+import { and, eq, exists, gt, lt } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { parse } from "hono/utils/cookie";
-import { accounts, sessions } from "../db/schema";
+import { accounts, sessionDetails } from "../db/schema";
 import { log } from "../log";
 import { hasKlokkylAdminRole } from "./hub-roles";
 import { openHubToken, sealHubToken } from "./hub-token";
@@ -22,6 +23,7 @@ export type FetchUserInfo = (accessToken: string, subject: string) => Promise<Re
 export type SignedInMember = {
   issuer: string;
   subject: string;
+  sid?: string;
   displayName: string | null;
   hubAccessToken: string;
   hubTokenExpiresAt: Date;
@@ -31,8 +33,17 @@ export type SignedInMember = {
 
 const isToken = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 
-export function pruneExpiredSessions(db: PostgresJsDatabase, through: Date | SQL = sql`statement_timestamp()`) {
-  return db.delete(sessions).where(lte(sessions.expiresAt, through));
+// The application-specific data is relational and cascades with the shared session.
+function isSessionData(value: unknown): value is Record<string, never> {
+  return !!value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0;
+}
+
+export function sessionStore(db: PostgresJsDatabase, now = Date.now) {
+  return postgresSessions(db, isSessionData, now);
+}
+
+export function pruneExpiredSessions(db: PostgresJsDatabase, through = new Date()) {
+  return sessionStore(db, () => through.getTime()).cleanup();
 }
 
 export function createSessions(
@@ -55,6 +66,7 @@ export function createSessions(
 ) {
   const cookieName = authCookies?.name("session") ?? sessionCookie(secure);
   const roleChecks = new Map<string, Promise<AdminAccess>>();
+  const store = sessionStore(db, () => now().getTime());
   const presentedToken = (headers: Headers) => {
     if (authCookies) {
       const value = authCookies.read("session", headers.get("cookie"));
@@ -89,10 +101,19 @@ export function createSessions(
         })
         .returning({ id: accounts.id });
       await pruneExpiredSessions(tx, signedInAt);
-      await tx.insert(sessions).values({
+      await sessionStore(tx, () => now().getTime()).insert(tokenDigest, {
+        data: {},
+        ...(member.issuer === localIssuer
+          ? {}
+          : {
+              identity: { issuer: member.issuer, subject: member.subject, ...(member.sid ? { sid: member.sid } : {}) },
+            }),
+        issuedAt: signedInAt.getTime(),
+        expiresAt: expiresAt.getTime(),
+      });
+      await tx.insert(sessionDetails).values({
         tokenDigest,
         accountId: account!.id,
-        expiresAt,
         encryptedHubToken,
         hubTokenExpiresAt: member.hubTokenExpiresAt,
         admin: member.admin,
@@ -104,23 +125,27 @@ export function createSessions(
   }
 
   async function findSession(tokenDigest: string, reader = db) {
-    const [session] = await reader
+    const shared = await (reader === db ? store : sessionStore(reader, () => now().getTime())).find(tokenDigest);
+    if (!shared) return undefined;
+    const [details] = await reader
       .select({
         accountId: accounts.id,
         name: accounts.displayName,
         issuer: accounts.issuer,
         subject: accounts.subject,
-        encryptedHubToken: sessions.encryptedHubToken,
-        hubTokenExpiresAt: sessions.hubTokenExpiresAt,
-        admin: sessions.admin,
-        adminCheckedAt: sessions.adminCheckedAt,
-        expiresAt: sessions.expiresAt,
+        encryptedHubToken: sessionDetails.encryptedHubToken,
+        hubTokenExpiresAt: sessionDetails.hubTokenExpiresAt,
+        admin: sessionDetails.admin,
+        adminCheckedAt: sessionDetails.adminCheckedAt,
       })
-      .from(sessions)
-      .innerJoin(accounts, eq(accounts.id, sessions.accountId))
-      .where(and(eq(sessions.tokenDigest, tokenDigest), gt(sessions.expiresAt, now())));
-    if (!session || !acceptsIssuer(session.issuer)) return undefined;
-    if (session.issuer === localIssuer) return { ...session, hubAccessToken: "" };
+      .from(sessionDetails)
+      .innerJoin(accounts, eq(accounts.id, sessionDetails.accountId))
+      .where(eq(sessionDetails.tokenDigest, tokenDigest));
+    if (!details || !acceptsIssuer(details.issuer)) return undefined;
+    const session = { ...details, expiresAt: new Date(shared.expiresAt) };
+    if (session.expiresAt <= now()) return undefined;
+    if (session.issuer === localIssuer) return shared.identity ? undefined : { ...session, hubAccessToken: "" };
+    if (shared.identity?.issuer !== session.issuer || shared.identity?.subject !== session.subject) return undefined;
     const hubAccessToken = tokenKey && session.encryptedHubToken && openHubToken(tokenKey, session.encryptedHubToken, tokenDigest);
     if (!hubAccessToken) return undefined;
     return { ...session, hubAccessToken };
@@ -163,10 +188,21 @@ export function createSessions(
       const checkedAt = now();
       // Another process may have completed a newer check or ended this session during UserInfo.
       const [saved] = await tx
-        .update(sessions)
+        .update(sessionDetails)
         .set({ admin, adminCheckedAt: startedAt })
-        .where(and(eq(sessions.tokenDigest, tokenDigest), gt(sessions.expiresAt, checkedAt), lt(sessions.adminCheckedAt, startedAt)))
-        .returning({ expiresAt: sessions.expiresAt });
+        .where(
+          and(
+            eq(sessionDetails.tokenDigest, tokenDigest),
+            lt(sessionDetails.adminCheckedAt, startedAt),
+            exists(
+              tx
+                .select({ digest: authSessions.tokenDigest })
+                .from(authSessions)
+                .where(and(eq(authSessions.tokenDigest, tokenDigest), gt(authSessions.expiresAt, checkedAt))),
+            ),
+          ),
+        )
+        .returning({ digest: sessionDetails.tokenDigest });
       if (!saved) return cachedRole(await findSession(tokenDigest, tx), now()) ?? "denied";
       return cachedRole({ ...session, admin, adminCheckedAt: startedAt }, now()) ?? "denied";
     });
@@ -208,11 +244,18 @@ export function createSessions(
   async function end(headers: Headers) {
     const token = presentedToken(headers);
     if (token) {
-      const deleted = await db
-        .delete(sessions)
-        .where(eq(sessions.tokenDigest, sessionDigest(token)))
-        .returning({ accountId: sessions.accountId });
-      if (deleted.length) log.audit("auth.signed_out", { method: "local_logout", actorId: deleted[0]!.accountId });
+      const digest = sessionDigest(token);
+      const accountId = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .select({ accountId: sessionDetails.accountId })
+          .from(authSessions)
+          .innerJoin(sessionDetails, eq(authSessions.tokenDigest, sessionDetails.tokenDigest))
+          .where(eq(authSessions.tokenDigest, digest))
+          .for("update", { of: authSessions });
+        if (row) await sessionStore(tx).delete(digest);
+        return row?.accountId;
+      });
+      if (accountId) log.audit("auth.signed_out", { method: "local_logout", actorId: accountId });
     }
   }
 

@@ -5,7 +5,10 @@ import { sessionLifetimeMs, type FetchUserInfo, type SignedInMember } from "./se
 
 export const hubCallbackPath = "/api/auth/callback";
 
-export function configureHub(env: NodeJS.ProcessEnv) {
+export function configureHub(
+  env: NodeJS.ProcessEnv,
+  consumeLogin: (digest: string, expiresAt: number) => Promise<boolean> = async () => false,
+) {
   const auth = applicationAuth("klokkylen", env, {
     hub: "optional",
     local: { hub: "optional" },
@@ -35,6 +38,7 @@ export function configureHub(env: NodeJS.ProcessEnv) {
 
   const hub = auth.signIn({
     callbackPath: hubCallbackPath,
+    consumeLogin,
     fetchHub: fetchWithRequestId as Parameters<typeof auth.signIn>[0]["fetchHub"],
   });
 
@@ -44,6 +48,7 @@ export function configureHub(env: NodeJS.ProcessEnv) {
     return {
       issuer: identity.issuer,
       subject: identity.subject,
+      sid: identity.sid,
       displayName: typeof profile.name === "string" ? profile.name.trim() || null : null,
       hubAccessToken: accessToken,
       hubTokenExpiresAt: accessTokenExpiresAt,

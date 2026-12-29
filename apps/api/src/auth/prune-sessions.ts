@@ -9,7 +9,7 @@ if (!client) throw new Error("Set DATABASE_URL to the Klokkylen database.");
 const started = performance.now();
 try {
   const result = await pruneExpiredSessions(drizzle({ client }));
-  log.info("job.completed", { job: "session_cleanup", durationMs: Math.round(performance.now() - started), sessions: result.count });
+  log.info("job.completed", { job: "session_cleanup", durationMs: Math.round(performance.now() - started), ...result });
 } catch (error) {
   log.error("job.failed", { job: "session_cleanup", err: error });
   process.exitCode = 1;
