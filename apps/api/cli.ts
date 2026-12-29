@@ -1,9 +1,10 @@
 import { type Command, maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
-import { drizzle } from "drizzle-orm/postgres-js";
+import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { pruneExpiredSessions } from "./src/auth/sessions";
 import { openDatabase } from "./src/db/connection";
 import { readPort } from "./src/runtime";
-import { findMissingReceipts } from "./src/stock-purchases/receipt-storage";
+import { findMissingReceipts, receiptFiles } from "./src/stock-purchases/receipt-storage";
 import { receiptStorage, receiptStatus } from "./src/storage";
 
 const { env } = process;
@@ -29,7 +30,9 @@ async function database() {
   }
 }
 
-async function storage() {
+async function withReceiptStorage<T>(
+  action: (db: PostgresJsDatabase, bucket: NonNullable<ReturnType<typeof receiptStorage>>) => Promise<T>,
+) {
   const bucket = receiptStorage(env);
   if (!bucket) {
     console.log(receiptStatus(bucket));
@@ -38,7 +41,15 @@ async function storage() {
   const client = openDatabase(env);
   if (!client) throw new Error();
   try {
-    const { count, missing } = await findMissingReceipts(drizzle({ client }), bucket);
+    return await action(drizzle({ client }), bucket);
+  } finally {
+    await client.end();
+  }
+}
+
+async function storage() {
+  return withReceiptStorage(async (db, bucket) => {
+    const { count, missing } = await findMissingReceipts(db, bucket);
     console.log(
       [
         "File storage answers. Uploading was not checked.",
@@ -47,6 +58,23 @@ async function storage() {
       ].join("\n"),
     );
     if (missing.length) throw new Error();
+  });
+}
+
+async function cleanupStorage() {
+  return withReceiptStorage(async (db, bucket) => {
+    const { detached, deleted, failed } = await receiptFiles(db, bucket).cleanup();
+    console.log(`Detached receipts: ${detached}. Deleted files: ${deleted}. Failed deletes: ${failed}.`);
+    return failed ? 1 : 0;
+  });
+}
+
+async function cleanupAuth() {
+  const client = openDatabase(env);
+  if (!client) throw new Error();
+  try {
+    const { sessions, logins, logouts } = await pruneExpiredSessions(drizzle({ client }));
+    console.log(`Expired sessions: ${sessions}. Expired login markers: ${logins}. Expired logout markers: ${logouts}.`);
   } finally {
     await client.end();
   }
@@ -65,6 +93,22 @@ const commands: Command[] = [
   { group: "Database", id: "db check", label: "Check table access", effect: "read", run: database },
   { group: "Database", id: "db migration-help", label: "Show migration instructions", effect: "read", run: migrations },
   { group: "Storage", id: "storage check", label: "Check file storage and find missing receipt images", effect: "read", run: storage },
+  {
+    group: "Storage",
+    id: "storage cleanup",
+    label: "Retire detached receipts and clean up due files",
+    effect: "write",
+    change: "Retire detached receipts and delete files whose retention period has elapsed",
+    run: cleanupStorage,
+  },
+  {
+    group: "Auth",
+    id: "auth cleanup",
+    label: "Remove expired sessions and replay markers",
+    effect: "write",
+    change: "Remove only expired sessions, consumed login markers and logout replay markers",
+    run: cleanupAuth,
+  },
 ];
 
 const target = targetLabel(env.APP_ORIGIN, ["klokkylen.chalmerssangkor.se"], "staging-klokkylen.chalmerssangkor.se");

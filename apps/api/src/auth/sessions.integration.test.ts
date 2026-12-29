@@ -187,14 +187,15 @@ test("keys accounts by issuer and subject and keeps the latest name", async () =
   expect(other.accountId).not.toBe(first.accountId);
 });
 
-test("pruning removes expired credentials and preserves unexpired sessions", async () => {
+test("new sign-ins do not prune expired credentials; cleanup removes only expired sessions", async () => {
   const db = drizzle({ client: client });
   const now = new Date("2001-01-01T00:00:00.000Z");
   const sessions = createSessions(db, { now: () => now, fetchUserInfo: async () => ({}) });
   const expired = await sessions.issueLocal("member");
-  now.setUTCHours(1);
-  const active = await sessions.issueLocal("admin");
   now.setUTCHours(4);
+  const active = await sessions.issueLocal("admin");
+  expect(await sessions.resolveViewer(headers(expired.token))).toBeNull();
+  expect(await client`select token_digest from auth_session where token_digest = ${sessionDigest(expired.token)}`).toHaveLength(1);
   const result = await pruneExpiredSessions(db, now);
   expect(result.sessions).toBeGreaterThanOrEqual(1);
   expect(await sessions.resolveViewer(headers(expired.token))).toBeNull();

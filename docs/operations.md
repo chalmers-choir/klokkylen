@@ -56,6 +56,7 @@ Each environment has a private `klokkylen` bucket and its own key. [CSK's storag
 - Configure all five S3 values on deployed stacks. Local development can omit all five values or configure a loopback endpoint and the private `klokkylen-local` bucket with region `garage`. Only the server connects to Garage.
 - Apply database migrations before rolling out the API and web client together. Refresh old tabs. Roll forward or restore a paired backup if a deployment fails after changing the receipt schema. Confirm the restore window fits 90 days.
 - Give the key read/write access only to this bucket.
+- The API attempts cleanup once at startup without delaying requests. It processes due files and detached receipts in bounded batches, up to 1,000 of each per run; use the maintenance command for further work if needed.
 
 After a storage change, upload, replace and remove a receipt from the web app.
 
@@ -85,9 +86,11 @@ bun cli.ts storage check
 
 `db check` proves the tables can be read, not that every migration has run. `storage check` lists the receipt images that purchases show but storage has lost. It changes nothing, so it doesn't prove that uploads work.
 
+To retire detached receipts and remove due files, run `bun cli.ts storage cleanup --yes` in the intended API container. It processes due files in bounded batches, reports deleted and failed files, and returns 1 on failure. Active receipts and files within their retention window are not deleted. The existing retention deadlines are unchanged; failed deletions can be retried after their retry deadline.
+
 ## Sessions
 
-Expired sessions are refused at once and removed when someone signs in. To clear them during quiet periods as well, schedule `bun run sessions:prune` in the `api` image every hour.
+Expired sessions and replay markers are removed once at API startup, without delaying requests. Expired sessions and login transactions are refused regardless of cleanup, and active sessions are unchanged. To run cleanup manually, use `bun cli.ts auth cleanup --yes` in the API container.
 
 ## Backup and restore
 
