@@ -1,0 +1,45 @@
+{
+  "version": "1.1.0",
+  "date": "2026-12-29",
+  "locales": {
+    "sv": {
+      "summary": "Enklare administratörsinloggning och uppdaterad kvittohantering.",
+      "changes": [
+        {
+          "title": "Administratörsåtkomst",
+          "description": "Behörigheten kontrolleras när du loggar in. Du slipper förnya administratörsåtkomsten under sessionen. Efter uppdateringen behöver du logga in på nytt."
+        },
+        {
+          "title": "Kvitton",
+          "description": "Kvitton hanteras nu med körens gemensamma fillagring. Äldre kvittobilagor från det tidigare lagringssystemet följer inte med."
+        }
+      ]
+    },
+    "en": {
+      "summary": "Simpler admin sign-in and updated receipt handling.",
+      "changes": [
+        {
+          "title": "Admin access",
+          "description": "Your permissions are checked at sign-in. You no longer need to renew admin access during a session. You will need to sign in again after the update."
+        },
+        {
+          "title": "Receipts",
+          "description": "Receipts now use the choir's shared file storage. Older receipt attachments from the previous storage system are not carried over."
+        }
+      ]
+    },
+    "de": {
+      "summary": "Einfachere Admin-Anmeldung und aktualisierte Belegverwaltung.",
+      "changes": [
+        {
+          "title": "Admin-Zugriff",
+          "description": "Deine Berechtigungen werden bei der Anmeldung geprüft. Du musst den Admin-Zugriff während einer Sitzung nicht mehr erneuern. Nach dem Update musst du dich erneut anmelden."
+        },
+        {
+          "title": "Belege",
+          "description": "Belege werden jetzt im gemeinsamen Dateispeicher des Chors gespeichert. Ältere Beleganhänge aus dem bisherigen Speichersystem werden nicht übernommen."
+        }
+      ]
+    }
+  }
+}
