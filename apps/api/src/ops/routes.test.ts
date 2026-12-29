@@ -99,7 +99,7 @@ function fixture({
   ]);
   const ops = createOpsReceiver(
     runtime,
-    { issuer, clientId },
+    issuer,
     checks,
     {
       async diagnostics({ scanInventory = false } = {}): Promise<Snapshot> {
@@ -151,18 +151,16 @@ test("disabled Ops routes fail closed even for an authenticated member", async (
     body: { code: "diagnostics_disabled" },
   });
   expect(memberCalls).toBe(0);
-  expect(createOpsReceiver(runtime, { issuer }, createCheckRunner([]))).toBeUndefined();
-  expect(() => createOpsReceiver(runtime, { clientId }, createCheckRunner([]))).toThrow("DIAGNOSTICS_CLIENT_ID");
-  expect(() => createOpsReceiver(runtime, { issuer, clientId: " fixture " }, createCheckRunner([]))).toThrow("DIAGNOSTICS_CLIENT_ID");
+  expect(createOpsReceiver(runtime, undefined, createCheckRunner([]))).toBeUndefined();
   const wrongApp = applicationRuntime("csk-bookie", {
     NODE_ENV: "production",
     ENVIRONMENT: "staging",
     APP_ORIGIN: "https://staging-bookie.chalmerssangkor.se",
     APP_VERSION: "1.2.3",
   });
-  expect(() => createOpsReceiver(wrongApp, { issuer, clientId }, createCheckRunner([]))).toThrow("DIAGNOSTICS_CLIENT_ID");
+  expect(createOpsReceiver(wrongApp, issuer, createCheckRunner([]))).toBeUndefined();
   const local = applicationRuntime("klokkylen", { NODE_ENV: "development" });
-  expect(() => createOpsReceiver(local, { issuer, clientId }, createCheckRunner([]))).toThrow("DIAGNOSTICS_CLIENT_ID");
+  expect(createOpsReceiver(local, issuer, createCheckRunner([]))).toBeUndefined();
 });
 
 test("verifies the machine bearer for every endpoint, not a browser cookie or delegated user", async () => {
@@ -172,7 +170,9 @@ test("verifies the machine bearer for every endpoint, not a browser cookie or de
     expect((await read(app, path, "Bearer invalid")).status).toBe(401);
   }
   const invalid = [
-    { sub: "wrong-client", client_id: "wrong-client" },
+    { sub: "wrong-client", client_id: clientId },
+    { sub: clientId, client_id: undefined },
+    { sub: clientId, client_id: clientId, azp: "different-client" },
     { aud: "https://klokkylen.chalmerssangkor.se" },
     { iss: "https://portal.chalmerssangkor.se/api/auth" },
     { sub: "user", act: { sub: clientId }, sid: "fixture-session" },
@@ -194,6 +194,22 @@ test("verifies the machine bearer for every endpoint, not a browser cookie or de
     status: 503,
     body: { code: "hub_unavailable" },
   });
+});
+
+test("accepts any verified machine identity granted the exact diagnostics scope", async () => {
+  const { app, calls } = fixture();
+  for (const id of [clientId, "second-authorized-machine"]) {
+    const authorization = await bearer({ sub: id, client_id: id });
+    expect((await read(app, "feature-health", authorization)).status).toBe(200);
+    expect((await read(app, "diagnostics/storage", authorization)).status).toBe(200);
+  }
+  const denied = await bearer({
+    sub: "second-authorized-machine",
+    client_id: "second-authorized-machine",
+    scope: "api:klokkylen.other.read",
+  });
+  expect((await read(app, "diagnostics/storage", denied)).status).toBe(403);
+  expect(calls().memberAuthCalls).toBe(0);
 });
 
 test("observes existing feature checks and returns only explicit read-only descriptors", async () => {
