@@ -50,11 +50,11 @@ Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/call
 
 ## CSK Ops read-only pilot
 
-Set `DIAGNOSTICS_CLIENT_ID` on the API service only when Hub has granted the matching Ops machine
-client the `api:klokkylen.diagnostics.read` scope for this environment's canonical Klokkylen
-origin. Use a separate client ID per environment; the receiver needs no machine client secret.
-Do not reuse the sign-in client. If this setting is absent, the service endpoints return 503.
-The issuer is the existing validated Hub issuer. Browser sessions do not authorize the endpoints.
+Hub authorizes machine clients for the `api:klokkylen.diagnostics.read` scope for this environment's
+canonical Klokkylen origin. The receiver trusts the existing validated Hub issuer and checks the
+signed machine identity, exact audience and required scope. It needs no receiver-side client ID
+or secret. Browser sessions and delegated user tokens do not authorize these endpoints.
+Without a deployed runtime and configured Hub issuer, the receiver returns 503.
 
 - `GET /api/ops/feature-health` observes the same feature checks as Grafana's existing logs. Successful
   observations can be reused for 15 seconds; their original observation time is returned.
@@ -67,8 +67,7 @@ The issuer is the existing validated Hub issuer. Browser sessions do not authori
 
 Every response is non-cacheable. No keys, file contents, credentials, free-form CLI execution
 or write/cleanup actions are exposed. These endpoints do not replace the public health check,
-startup cleanup or existing feature-check reporting. Grant and configure the machine client
-separately before enabling the pilot on a deployed stack.
+startup cleanup or existing feature-check reporting. Grant the scope to each authorized machine client in the matching environment's Hub.
 
 ## Receipt images
 
