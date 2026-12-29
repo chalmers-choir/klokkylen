@@ -3,7 +3,7 @@ import { reportChecks } from "@chalmers-choir/maintenance/checks";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { createApp } from "./app";
 import { createAccess } from "./auth";
-import { hubStatus, readHubConfig } from "./auth/hub";
+import { configureHub } from "./auth/hub";
 import { openDatabase } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
 import { log } from "./log";
@@ -23,13 +23,14 @@ const release = readRelease(env);
 const port = readPort(env);
 const client = openDatabase(env);
 if (!client) throw new Error("DATABASE_URL is required");
+const auth = configureHub(env);
 const objects = receiptStorage(env);
 const storage = objects && receiptFiles(drizzle({ client }), objects);
 const app = createApp(client, {
   release,
   receiptStorage: storage,
-  ...createAccess(client, env),
-  trustedOrigins: env.APP_ORIGIN ? [new URL(env.APP_ORIGIN).origin] : [],
+  ...createAccess(client, env, auth),
+  trustedOrigins: auth.origin ? [auth.origin.origin] : [],
 });
 
 const server = Bun.serve({ hostname: env.API_HOST ?? "127.0.0.1", port, fetch: app.fetch });
@@ -54,8 +55,8 @@ const stopChecks =
     ? reportChecks(
         createFeatureChecks({
           database: () => client`select 1`,
-          origin: env.APP_ORIGIN,
-          issuer: readHubConfig(env)?.expectedIssuer,
+          origin: auth.origin?.origin,
+          issuer: auth.hub?.issuer,
           storage,
         }),
         (result) => log.info("feature.checked", result),
@@ -82,5 +83,5 @@ process.on("SIGINT", () => shutdown("SIGINT"));
 
 log.info("app.started", {
   url: server.url.href,
-  features: ["✓ Database", hubStatus(env), receiptStatus(objects)],
+  features: ["✓ Database", auth.status, receiptStatus(objects)],
 });

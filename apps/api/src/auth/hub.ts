@@ -1,41 +1,42 @@
-import {
-  createAuthCookies,
-  createHubSignIn as createSharedSignIn,
-  readHubConfig as readSharedConfig,
-  type LoginTransaction,
-} from "@chalmers-choir/auth";
+import { applicationAuth, type LoginTransaction } from "@chalmers-choir/auth";
 import { fetchWithRequestId } from "@chalmers-choir/logging";
 import { hasKlokkylAdminRole } from "./hub-roles";
-import type { FetchUserInfo, SignedInMember } from "./sessions";
+import { sessionLifetimeMs, type FetchUserInfo, type SignedInMember } from "./sessions";
 
 export const hubCallbackPath = "/api/auth/callback";
 
-export function readHubConfig(env: NodeJS.ProcessEnv) {
-  const settings = readSharedConfig(env);
-  const { HUB_TOKEN_KEY, COOKIE_SECRET, OIDC_CLIENT_SECRET } = env;
+export function configureHub(env: NodeJS.ProcessEnv) {
+  const auth = applicationAuth("klokkylen", env, {
+    hub: "optional",
+    local: { hub: "optional" },
+    sessionLifetimeMs,
+  });
+  const { HUB_TOKEN_KEY } = env;
   const tokenKey = HUB_TOKEN_KEY ? Buffer.from(HUB_TOKEN_KEY, "base64") : undefined;
   if (
     tokenKey &&
     (tokenKey.length !== 32 ||
       tokenKey.toString("base64") !== HUB_TOKEN_KEY ||
-      [COOKIE_SECRET, OIDC_CLIENT_SECRET].some(
-        (secret) => secret && (secret === HUB_TOKEN_KEY || tokenKey.toString("base64") === Buffer.from(secret).toString("base64")),
-      ))
+      (auth.config &&
+        [auth.config.cookieSecret, auth.config.clientSecret].some(
+          (secret) => secret === HUB_TOKEN_KEY || tokenKey.equals(Buffer.from(secret)),
+        )))
   ) {
     throw new Error("Set HUB_TOKEN_KEY to a separate random key generated with openssl rand -base64 32");
   }
-  return settings && tokenKey ? { ...settings, tokenKey } : undefined;
-}
 
-export type HubConfig = NonNullable<ReturnType<typeof readHubConfig>>;
-type SharedOptions = Parameters<typeof createSharedSignIn>[1];
+  if (!auth.config || !tokenKey)
+    return {
+      origin: auth.origin,
+      hub: undefined,
+      tokenKey: undefined,
+      status: auth.config ? "✗ Hub sign-in missing HUB_TOKEN_KEY" : auth.status,
+    };
 
-export function createHubSignIn(settings: HubConfig) {
-  const hub = createSharedSignIn(settings, {
+  const hub = auth.signIn({
     callbackPath: hubCallbackPath,
-    fetchHub: fetchWithRequestId as SharedOptions["fetchHub"],
+    fetchHub: fetchWithRequestId as Parameters<typeof auth.signIn>[0]["fetchHub"],
   });
-  const cookies = createAuthCookies({ ...settings, repository: "klokkylen" });
 
   async function finish(search: string, transaction: LoginTransaction): Promise<SignedInMember> {
     const { identity, profile, accessToken, accessTokenExpiresAt } = await hub.finish(search, transaction);
@@ -52,19 +53,19 @@ export function createHubSignIn(settings: HubConfig) {
 
   const fetchUserInfo: FetchUserInfo = hub.fetchUserInfo;
   return {
-    begin: hub.begin,
-    finish,
-    fetchUserInfo,
-    issuer: settings.expectedIssuer,
-    secure: settings.origin.protocol === "https:",
-    cookies,
+    origin: auth.origin,
+    hub: {
+      begin: hub.begin,
+      finish,
+      fetchUserInfo,
+      issuer: auth.config.expectedIssuer,
+      secure: auth.config.origin.protocol === "https:",
+      cookies: auth.cookies,
+    },
+    tokenKey,
+    status: auth.status,
   };
 }
-export type HubSignIn = ReturnType<typeof createHubSignIn>;
 
-export function hubStatus(env: NodeJS.ProcessEnv) {
-  const missing = ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "APP_ORIGIN", "COOKIE_SECRET", "HUB_TOKEN_KEY"].filter(
-    (name) => !env[name],
-  );
-  return missing.length ? "✗ Hub sign-in missing " + missing.join(", ") : "✓ Hub sign-in";
-}
+export type HubAuthorization = ReturnType<typeof configureHub>;
+export type HubSignIn = NonNullable<HubAuthorization["hub"]>;
