@@ -6,6 +6,9 @@ function run(args: string[], input = "") {
     stdin: Buffer.from(input),
     env: {
       ...process.env,
+      NODE_ENV: "production",
+      ENVIRONMENT: "production",
+      APP_VERSION: "fixture",
       APP_ORIGIN: "https://klokkylen.chalmerssangkor.se",
       DATABASE_URL: "",
       PORT: "secret-invalid-port",
