@@ -17,22 +17,19 @@ type VerifierFetch = NonNullable<Parameters<typeof createServiceVerifier>[1]>["f
 
 export function createOpsReceiver(
   runtime: ApplicationRuntime,
-  { issuer, clientId }: { issuer?: string; clientId?: string },
+  issuer: string | undefined,
   checks: CheckRunner,
   storage?: Pick<ReceiptFiles, "diagnostics">,
   fetch: VerifierFetch = fetchWithRequestId,
 ): OpsReceiver | undefined {
-  if (!clientId) return undefined;
-  if (runtime.appId !== "klokkylen" || runtime.mode !== "deployed" || !issuer || clientId.trim() !== clientId || /\s/.test(clientId))
-    throw Error("Invalid DIAGNOSTICS_CLIENT_ID configuration");
+  if (runtime.appId !== "klokkylen" || runtime.mode !== "deployed" || !issuer) return undefined;
 
   // The issuer has already been validated by the Hub sign-in configuration. The receiver uses
-  // the exact environment's public origin and machine client ID, never a browser cookie.
+  // the exact environment's public origin and Hub-granted scope, never a browser cookie.
   const verify = createServiceVerifier(
     {
       issuer,
       resource: runtime.origin,
-      clientId,
       scope: "api:klokkylen.diagnostics.read",
     },
     { fetch },
