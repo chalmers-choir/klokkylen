@@ -31,23 +31,16 @@ export function localSignInEnabled(env: NodeJS.ProcessEnv) {
 export function createAccess(client: ReturnType<typeof postgres> | undefined, env: NodeJS.ProcessEnv, auth: HubAuthorization): AppOptions {
   return accessWith(client, {
     hub: auth.hub,
-    tokenKey: auth.tokenKey,
     localSignIn: localSignInEnabled(env),
   });
 }
 
 export function accessWith(
   client: ReturnType<typeof postgres> | undefined,
-  { hub, localSignIn, tokenKey }: { hub: HubSignIn | undefined; localSignIn: boolean; tokenKey?: Buffer },
+  { hub, localSignIn }: { hub: HubSignIn | undefined; localSignIn: boolean },
 ): AppOptions {
   const sessions = client
     ? createSessions(drizzle({ client }), {
-        tokenKey,
-        fetchUserInfo:
-          hub?.fetchUserInfo ??
-          (async () => {
-            throw new Error("CSK Hub sign-in is not configured");
-          }),
         secure: hub?.secure ?? false,
         authCookies: hub?.cookies,
         acceptsIssuer: (issuer) => issuer === hub?.issuer || (localSignIn && issuer === localIssuer),

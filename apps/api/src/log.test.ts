@@ -26,7 +26,6 @@ test("logs request, database, and Hub outcomes without request data", async () =
     finish: async () => {
       throw failure;
     },
-    fetchUserInfo: async () => ({}),
   };
   const app = createApp(undefined, {
     resolveViewer: async () => {

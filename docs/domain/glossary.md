@@ -139,10 +139,6 @@ Anyone signed in to Klokkylen with a CSK Hub account. Members see drink availabi
 
 An active CSK Hub administrator or current member of Sexmästeriet with permission to manage Klokkylen’s catalogue and inventory and view liquor, valuation, and history.
 
-**Hub renewal**
-
-Signing in to CSK Hub again after the Hub token behind a session expires. Admin work waits for it; availability doesn't.
-
 **Min level (Miniminivå)**
 
 The stock of a drink at or below which it should be bought.

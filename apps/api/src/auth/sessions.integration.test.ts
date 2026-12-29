@@ -2,168 +2,65 @@ import { afterAll, expect, test } from "bun:test";
 import { createAuthCookies, sessionDigest } from "@chalmers-choir/auth";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { testDatabase } from "../db/test-database";
-import { klokkylenRolesClaim } from "./hub-roles";
-import { createSessions, pruneExpiredSessions, sessionCookie, sessionStore } from "./sessions";
+import { createSessions, pruneExpiredSessions, sessionCookie, sessionLifetimeMs, sessionStore, type SignedInMember } from "./sessions";
 
 const client = testDatabase();
 afterAll(async () => client.end());
 
 const minute = 60 * 1000;
-const adminClaims = { [klokkylenRolesClaim]: ["klokkyl_admin"] };
+const start = new Date("2026-12-07T12:00:00Z");
+const headers = (token: string) => new Headers({ cookie: `${sessionCookie(false)}=${token}` });
 
-function setup(userInfo: (accessToken: string, subject: string) => Promise<Record<string, unknown>>) {
-  let now = new Date("2026-12-07T12:00:00Z");
-  const calls: string[] = [];
-  const sessions = createSessions(drizzle({ client: client }), {
-    tokenKey: Buffer.alloc(32, 1),
-    now: () => now,
-    fetchUserInfo: async (accessToken, subject) => {
-      calls.push(accessToken);
-      return userInfo(accessToken, subject);
-    },
-  });
+function member(admin = false): SignedInMember {
   return {
-    sessions,
-    calls,
-    advance: (ms: number) => {
-      now = new Date(now.getTime() + ms);
-    },
-    signIn: (admin: boolean, hubTokenLifetimeMs = 60 * minute) =>
-      sessions.issue({
-        issuer: "https://hub.test",
-        subject: crypto.randomUUID(),
-        sid: crypto.randomUUID(),
-        displayName: "Sexmästare",
-        hubAccessToken: "hub-token-" + crypto.randomUUID(),
-        hubTokenExpiresAt: new Date(now.getTime() + hubTokenLifetimeMs),
-        admin,
-      }),
+    issuer: "https://hub.test",
+    subject: crypto.randomUUID(),
+    sid: crypto.randomUUID(),
+    displayName: "Sexmästare",
+    admin,
   };
 }
 
-const headers = (token: string) => new Headers({ cookie: `${sessionCookie(false)}=${token}` });
+function setup() {
+  let now = new Date(start);
+  const sessions = createSessions(drizzle({ client }), { now: () => now });
+  return {
+    sessions,
+    advance: (ms: number) => {
+      now = new Date(now.getTime() + ms);
+    },
+  };
+}
 
-test("rechecks the admin claim at most every five minutes", async () => {
-  let claims: Record<string, unknown> = adminClaims;
-  const t = setup(async () => claims);
-  const { token } = await t.signIn(true);
+test("the verified admin claim is a snapshot until expiry, not a live Hub permission check", async () => {
+  const t = setup();
+  const identity = member(true);
+  const original = await t.sessions.issue(identity);
+  expect((await t.sessions.resolveViewer(headers(original.token)))?.admin).toBe(true);
 
-  const viewer = await t.sessions.resolveViewer(headers(token));
-  expect(viewer?.name).toBe("Sexmästare");
-  expect(await viewer!.adminAccess()).toBe("granted");
-  expect(t.calls).toHaveLength(0);
+  t.advance(180 * minute);
+  // A new sign-in in another browser reflects the changed claim. It doesn't mutate the old session.
+  const downgraded = await t.sessions.issue({ ...identity, admin: false });
+  expect(downgraded.accountId).toBe(original.accountId);
+  expect((await t.sessions.resolveViewer(headers(downgraded.token)))?.admin).toBe(false);
+  expect((await t.sessions.resolveViewer(headers(original.token)))?.admin).toBe(true);
 
-  t.advance(5 * minute + 1);
-  expect(await (await t.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("granted");
-  expect(t.calls).toHaveLength(1);
-  expect(await (await t.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("granted");
-  expect(t.calls).toHaveLength(1);
+  t.advance(60 * minute);
+  expect(await t.sessions.resolveViewer(headers(original.token))).toBeNull();
+  expect((await t.sessions.resolveViewer(headers(downgraded.token)))?.admin).toBe(false);
+  const promoted = await t.sessions.issue(identity);
+  expect((await t.sessions.resolveViewer(headers(promoted.token)))?.admin).toBe(true);
+  expect((await t.sessions.resolveViewer(headers(downgraded.token)))?.admin).toBe(false);
 
-  claims = {};
-  t.advance(5 * minute + 1);
-  expect(await (await t.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("denied");
-  // Availability stays accessible.
-  expect(await t.sessions.resolveViewer(headers(token))).not.toBeNull();
-});
-
-test("denies admin work when a due check fails, and retries on the next request", async () => {
-  let fail = true;
-  const t = setup(async () => {
-    if (fail) throw new Error("Hub is down");
-    return adminClaims;
-  });
-  const { token } = await t.signIn(true);
-  t.advance(6 * minute);
-  expect(await (await t.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("denied");
-  fail = false;
-  expect(await (await t.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("granted");
-});
-
-test("concurrent requests share a due role check and observe the downgrade", async () => {
-  const entered = Promise.withResolvers<void>();
-  const claims = Promise.withResolvers<Record<string, unknown>>();
-  const t = setup(() => {
-    entered.resolve();
-    return claims.promise;
-  });
-  const { token } = await t.signIn(true);
-  t.advance(6 * minute);
-  const [first, second] = await Promise.all([t.sessions.resolveViewer(headers(token)), t.sessions.resolveViewer(headers(token))]);
-
-  const checks = Promise.all([first!.adminAccess(), second!.adminAccess()]);
-  await entered.promise;
-  claims.resolve({});
-  expect(await checks).toEqual(["denied", "denied"]);
-  expect(t.calls).toHaveLength(1);
-});
-
-test("a late result cannot overwrite a newer role check from another process", async () => {
-  const entered = Promise.withResolvers<void>();
-  const claims = Promise.withResolvers<Record<string, unknown>>();
-  const earlier = setup(() => {
-    entered.resolve();
-    return claims.promise;
-  });
-  const later = setup(async () => ({}));
-  const { token } = await earlier.signIn(true);
-  earlier.advance(6 * minute);
-  later.advance(6 * minute + 1);
-
-  const pending = (await earlier.sessions.resolveViewer(headers(token)))!.adminAccess();
-  await entered.promise;
-  try {
-    expect(await (await later.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("denied");
-  } finally {
-    claims.resolve(adminClaims);
-  }
-  expect(await pending).toBe("denied");
-  expect(await (await later.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("denied");
-});
-
-test("sign-out during a due role check prevents the stale grant", async () => {
-  const entered = Promise.withResolvers<void>();
-  const claims = Promise.withResolvers<Record<string, unknown>>();
-  const t = setup(() => {
-    entered.resolve();
-    return claims.promise;
-  });
-  const { token } = await t.signIn(true);
-  t.advance(6 * minute);
-
-  const pending = (await t.sessions.resolveViewer(headers(token)))!.adminAccess();
-  await entered.promise;
-  try {
-    await t.sessions.end(headers(token));
-  } finally {
-    claims.resolve(adminClaims);
-  }
-  expect(await pending).toBe("denied");
-});
-
-test("asks for Hub renewal as soon as the Hub token expires", async () => {
-  const t = setup(async () => adminClaims);
-  const { token } = await t.signIn(true, 3 * minute);
-  t.advance(3 * minute - 1);
-  expect(await (await t.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("granted");
-  t.advance(1);
-  expect(await (await t.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("renewal-required");
-  expect(t.calls).toHaveLength(0);
-});
-
-test("never grants admin to a member, even when the Hub check is due", async () => {
-  const t = setup(async () => adminClaims);
-  const { token } = await t.signIn(false);
-  expect(await (await t.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("denied");
-  t.advance(6 * minute);
-  // A member granted the claim since sign-in becomes admin at the next due check.
-  expect(await (await t.sessions.resolveViewer(headers(token)))!.adminAccess()).toBe("granted");
+  const [account] = await client`select has_admin_history from klokkylen.accounts where id = ${original.accountId}`;
+  expect(account?.has_admin_history).toBe(true);
 });
 
 test("ends sessions after four hours or on sign-out", async () => {
-  const t = setup(async () => adminClaims);
-  const first = await t.signIn(false);
-  const second = await t.signIn(false);
-  expect(first.expiresAt.getTime() - Date.parse("2026-12-07T12:00:00Z")).toBe(240 * minute);
+  const t = setup();
+  const first = await t.sessions.issue(member());
+  const second = await t.sessions.issue(member());
+  expect(first.expiresAt.getTime() - start.getTime()).toBe(sessionLifetimeMs);
 
   await t.sessions.end(headers(second.token));
   expect(await t.sessions.resolveViewer(headers(second.token))).toBeNull();
@@ -176,21 +73,20 @@ test("ends sessions after four hours or on sign-out", async () => {
 });
 
 test("keys accounts by issuer and subject and keeps the latest name", async () => {
-  const t = setup(async () => adminClaims);
-  const identity = { issuer: "https://hub.test", subject: crypto.randomUUID(), hubAccessToken: "x", admin: false };
-  const hubTokenExpiresAt = new Date("2026-12-07T13:00:00Z");
-  const first = await t.sessions.issue({ ...identity, displayName: "Old", hubTokenExpiresAt });
-  const second = await t.sessions.issue({ ...identity, displayName: "New", hubTokenExpiresAt });
+  const t = setup();
+  const identity = member();
+  const first = await t.sessions.issue({ ...identity, displayName: "Old" });
+  const second = await t.sessions.issue({ ...identity, displayName: "New" });
   expect(second.accountId).toBe(first.accountId);
   expect((await t.sessions.resolveViewer(headers(first.token)))?.name).toBe("New");
-  const other = await t.sessions.issue({ ...identity, issuer: "https://other.test", displayName: null, hubTokenExpiresAt });
+  const other = await t.sessions.issue({ ...identity, issuer: "https://other.test", displayName: null });
   expect(other.accountId).not.toBe(first.accountId);
 });
 
 test("new sign-ins do not prune expired credentials; cleanup removes only expired sessions", async () => {
-  const db = drizzle({ client: client });
+  const db = drizzle({ client });
   const now = new Date("2001-01-01T00:00:00.000Z");
-  const sessions = createSessions(db, { now: () => now, fetchUserInfo: async () => ({}) });
+  const sessions = createSessions(db, { now: () => now });
   const expired = await sessions.issueLocal("member");
   now.setUTCHours(4);
   const active = await sessions.issueLocal("admin");
@@ -204,35 +100,48 @@ test("new sign-ins do not prune expired credentials; cleanup removes only expire
   await sessions.end(headers(active.token));
 });
 
-test("rejects existing cookies after the configured Hub issuer changes", async () => {
-  const original = setup(async () => adminClaims);
-  const { token } = await original.signIn(true);
-  const sessions = createSessions(drizzle({ client: client }), {
-    now: () => new Date("2026-12-07T12:00:00Z"),
-    tokenKey: Buffer.alloc(32, 1),
+test("rejects existing cookies after the configured Hub issuer changes or local sign-in is disabled", async () => {
+  const original = setup();
+  const { token } = await original.sessions.issue(member(true));
+  const local = await original.sessions.issueLocal("admin");
+  const sessions = createSessions(drizzle({ client }), {
+    now: () => new Date(start),
     acceptsIssuer: (issuer) => issuer === "https://new-issuer.test",
-    fetchUserInfo: async () => adminClaims,
   });
   expect(await original.sessions.resolveViewer(headers(token))).not.toBeNull();
+  expect(await original.sessions.resolveViewer(headers(local.token))).not.toBeNull();
   expect(await sessions.resolveViewer(headers(token))).toBeNull();
+  expect(await sessions.resolveViewer(headers(local.token))).toBeNull();
 });
 
-test("shared rows contain verified Hub identity only for Hub sessions and cascade their details", async () => {
-  const t = setup(async () => adminClaims);
-  const member = await t.signIn(true);
+test("shared rows contain verified Hub identity and a validated account/admin snapshot, never tokens", async () => {
+  const t = setup();
+  const input = member(true);
+  const signedIn = await t.sessions.issue(input);
   const local = await t.sessions.issueLocal("member");
-  const [hub] = await client`select s.issuer, s.subject, s.sid, s.data, a.issuer as account_issuer, a.subject as account_subject
-    from auth_session s join klokkylen.session_details d using (token_digest)
-    join klokkylen.accounts a on a.id = d.account_id where token_digest = ${sessionDigest(member.token)}`;
-  expect(hub).toMatchObject({ issuer: "https://hub.test", subject: hub!.account_subject, sid: expect.any(String), data: {} });
-  expect(hub!.issuer).toBe(hub!.account_issuer);
+  const [hub] = await client`select issuer, subject, sid, data from auth_session where token_digest = ${sessionDigest(signedIn.token)}`;
+  expect(hub).toEqual({
+    issuer: input.issuer,
+    subject: input.subject,
+    sid: input.sid,
+    data: { accountId: signedIn.accountId, admin: true },
+  });
   const [localRow] = await client`select issuer, subject, sid, data from auth_session where token_digest = ${sessionDigest(local.token)}`;
-  expect(localRow).toEqual({ issuer: null, subject: null, sid: null, data: {} });
-  await t.sessions.end(headers(member.token));
-  expect(await client`select token_digest from klokkylen.session_details where token_digest = ${sessionDigest(member.token)}`).toHaveLength(
-    0,
-  );
-  expect(await client`select id from klokkylen.accounts where id = ${member.accountId}`).toHaveLength(1);
+  expect(localRow).toEqual({ issuer: null, subject: null, sid: null, data: { accountId: local.accountId, admin: false } });
+  await t.sessions.end(headers(signedIn.token));
+  expect(await client`select token_digest from auth_session where token_digest = ${sessionDigest(signedIn.token)}`).toHaveLength(0);
+  expect(await client`select id from klokkylen.accounts where id = ${signedIn.accountId}`).toHaveLength(1);
+});
+
+test("rejects invalid session payloads and an account not matching the Hub identity", async () => {
+  const t = setup();
+  const first = await t.sessions.issue(member(false));
+  const second = await t.sessions.issue(member(true));
+  const digest = sessionDigest(first.token);
+  await client`update auth_session set data = ${client.json({ accountId: first.accountId, admin: "yes" })} where token_digest = ${digest}`;
+  expect(await t.sessions.resolveViewer(headers(first.token))).toBeNull();
+  await client`update auth_session set data = ${client.json({ accountId: second.accountId, admin: true })} where token_digest = ${digest}`;
+  expect(await t.sessions.resolveViewer(headers(first.token))).toBeNull();
 });
 
 test("consumes login state once across processes and cleans the expired marker", async () => {
@@ -250,51 +159,24 @@ test("consumes login state once across processes and cleans the expired marker",
   expect(await client`select digest from auth_login where digest = ${digest}`).toHaveLength(0);
 });
 
-test("stores encrypted Hub tokens and ends Hub sessions when the key rotates", async () => {
-  const original = setup(async () => adminClaims);
-  const { token, accountId } = await original.signIn(true);
-  const local = await original.sessions.issueLocal("admin");
-  const [stored] = await client`select encrypted_hub_token from klokkylen.session_details where account_id = ${accountId}`;
-  expect(stored!.encrypted_hub_token).not.toContain("hub-token-");
-
-  const rotated = createSessions(drizzle({ client: client }), {
-    tokenKey: Buffer.alloc(32, 2),
-    now: () => new Date("2026-12-07T12:00:00Z"),
-    fetchUserInfo: async () => adminClaims,
-  });
-  expect(await original.sessions.resolveViewer(headers(token))).not.toBeNull();
-  expect(await rotated.resolveViewer(headers(token))).toBeNull();
-  expect(await rotated.resolveViewer(headers(local.token))).not.toBeNull();
-});
-
 test("purpose-bound session cookies cannot be forged or replay old raw cookies; four-hour expiry remains", async () => {
   let now = Date.now();
   const cookies = createAuthCookies(
-    { origin: new URL("https://app.test"), cookieSecret: "s".repeat(32), repository: "klokkylen" },
+    { origin: new URL("https://app.test"), cookieSecret: "s".repeat(32), repository: "klokkylen", sessionLifetimeMs },
     () => now,
   );
   const sessions = createSessions(drizzle({ client }), {
-    tokenKey: Buffer.alloc(32, 1),
     now: () => new Date(now),
-    fetchUserInfo: async () => adminClaims,
     authCookies: cookies,
     secure: true,
   });
-  const member = await sessions.issue({
-    issuer: "https://hub.test",
-    subject: crypto.randomUUID(),
-    displayName: "Member",
-    hubAccessToken: "synthetic",
-    hubTokenExpiresAt: new Date(now + 10 * minute),
-    admin: true,
-  });
+  const signedIn = await sessions.issue(member(true));
   const header = (value: string) => new Headers({ cookie: cookies.name("session") + "=" + value });
-  expect(await sessions.resolveViewer(header(member.cookieValue))).not.toBeNull();
-  expect(await sessions.resolveViewer(header(member.token))).toBeNull();
-  expect(await sessions.resolveViewer(header(member.cookieValue + "a"))).toBeNull();
-  expect(await (await sessions.resolveViewer(header(member.cookieValue)))!.adminAccess()).toBe("granted");
-  now += 10 * minute;
-  expect(await (await sessions.resolveViewer(header(member.cookieValue)))!.adminAccess()).toBe("renewal-required");
-  now += 230 * minute;
-  expect(await sessions.resolveViewer(header(member.cookieValue))).toBeNull();
+  expect((await sessions.resolveViewer(header(signedIn.cookieValue)))?.admin).toBe(true);
+  expect(await sessions.resolveViewer(header(signedIn.token))).toBeNull();
+  expect(await sessions.resolveViewer(header(signedIn.cookieValue + "a"))).toBeNull();
+  now += 239 * minute;
+  expect((await sessions.resolveViewer(header(signedIn.cookieValue)))?.admin).toBe(true);
+  now += minute;
+  expect(await sessions.resolveViewer(header(signedIn.cookieValue))).toBeNull();
 });

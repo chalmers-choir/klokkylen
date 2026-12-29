@@ -3,13 +3,12 @@ import { QueryClient } from "@tanstack/react-query";
 import { ApiError } from "~/api/request";
 import { registerProduct } from "~/catalogue/api";
 import { createDatabaseTestApp } from "../../../api/src/auth/test-app";
-import type { AdminAccess } from "../../../api/src/auth/viewer";
 import { expectedStockQuery, saveStockCount, stockCountQuery, stockCountsQuery } from "./api";
 import { saveStockCountOptions, voidStockCountOptions } from "./mutations";
 
-let access: AdminAccess = "granted";
+let admin = true;
 const { app, close } = createDatabaseTestApp({
-  resolveViewer: async () => ({ accountId: null, name: "Test admin", adminAccess: async () => access }),
+  resolveViewer: async () => ({ accountId: null, name: "Test admin", admin }),
 });
 afterAll(close);
 
@@ -67,17 +66,15 @@ test("the browser queries and mutations share the live Stock count contract", as
       code: "INVALID_INPUT",
     });
 
-    access = "denied";
+    admin = false;
     await expect(saveStockCount({ partial: true, items })).rejects.toThrow("Bara Klokkylens administratörer");
-    access = "renewal-required";
-    await expect(saveStockCount({ partial: true, items })).rejects.toThrow("Förnya den");
-    access = "granted";
+    admin = true;
     const missing = await queryClient.fetchQuery(stockCountQuery(crypto.randomUUID())).catch((error: unknown) => error);
     expect(missing).toBeInstanceOf(ApiError);
     expect(missing).toMatchObject({ status: 404, code: "NOT_FOUND" });
   } finally {
     queryClient.clear();
-    access = "granted";
+    admin = true;
     fetch.mockRestore();
   }
 });

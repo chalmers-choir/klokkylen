@@ -26,7 +26,7 @@ The names follow the [application contract](https://github.com/chalmers-choir/.g
 | `DATABASE_URL`                                                              | Required. Klokkylen's own PostgreSQL database.                                                                                                               |
 | `ENVIRONMENT`                                                               | `development` (shared DEV), `staging` or `production`, reported by `/api/health`. Local tests may use `test`. Betas are announced outside `production` only. |
 | `APP_ORIGIN`                                                                | The public address, such as `https://klokkylen.chalmerssangkor.se`.                                                                                          |
-| `OIDC_*`, `HUB_TOKEN_KEY`, `COOKIE_SECRET`                                  | [Hub sign-in](#hub-sign-in).                                                                                                                                 |
+| `OIDC_*`, `COOKIE_SECRET`                                                   | [Hub sign-in](#hub-sign-in).                                                                                                                                 |
 | `S3_*`                                                                      | [Receipt images](#receipt-images). Required on deployed stacks.                                                                                              |
 | `KLOKKYLEN_DB_POOL_MAX`                                                     | Connections per API process, 2 by default.                                                                                                                   |
 | `KLOKKYLEN_DB_CONNECT_TIMEOUT_SECONDS`, `KLOKKYLEN_DB_IDLE_TIMEOUT_SECONDS` | 5 and 20 by default.                                                                                                                                         |
@@ -38,16 +38,15 @@ The image sets `APP_VERSION`; a value from Compose is ignored.
 
 ## Hub sign-in
 
-Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/callback`, the scopes `openid profile` and the `klokkylen-access` claim group. Then set these together. The shared auth configuration validates the deployed application origin and matching Hub issuer. Leave the OIDC settings empty to disable Hub sign-in locally; incomplete OIDC settings stop the API. Hub sign-in also requires a separate valid Hub token key.
+Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/callback`, the scopes `openid profile` and the `klokkylen-access` claim group. Then set these together. The shared auth configuration validates the deployed application origin and matching Hub issuer. Leave the OIDC settings empty to disable Hub sign-in locally; incomplete OIDC settings stop the API.
 
-| Setting                                | Value                                                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `OIDC_ISSUER`                          | Hub's issuer address                                                                              |
-| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | From the Login Client                                                                             |
-| `COOKIE_SECRET`                        | `openssl rand -base64 32`. Signs sign-in and session cookies. Changing it signs users out.        |
-| `HUB_TOKEN_KEY`                        | Another `openssl rand -base64 32`. Encrypts stored Hub tokens. Changing it signs Hub members out. |
+| Setting                                | Value                                                                                      |
+| -------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `OIDC_ISSUER`                          | Hub's issuer address                                                                       |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | From the Login Client                                                                      |
+| `COOKIE_SECRET`                        | `openssl rand -base64 32`. Signs sign-in and session cookies. Changing it signs users out. |
 
-[Who may do what](architecture.md#sign-in-and-access) is described in the architecture guide. Adopting shared session storage requires one new login; existing sessions are discarded, but accounts and audit history remain. Back-channel logout remains deferred; keep admin renewal and the four-hour session limit until end-to-end revocation is verified. When switching to another Hub issuer, empty `public.auth_session` and `klokkylen.session_details` before letting people in.
+[Who may do what](architecture.md#sign-in-and-access) is described in the architecture guide. Moving to sign-in role snapshots invalidates existing sessions; members sign in again. A member’s admin role stays fixed for the four-hour session. Back-channel logout remains deferred. When switching to another Hub issuer, empty `public.auth_session` before letting people in.
 
 ## Receipt images
 
@@ -70,7 +69,7 @@ The API logs one JSON object per line to stdout, in the [format all CSK apps sha
 
 Sign-ins, changes to stock and products, exports and finished clean-ups are logged with IDs only.
 
-Look out for 5xx responses, health answering 503 and repeated `auth.sign_in_failed` or `auth.role_check_failed` events. A failed sign-in has a `reason`.
+Look out for 5xx responses, health answering 503 and repeated `auth.sign_in_failed` events. A failed sign-in has a `reason`.
 
 A visitor may send 1,200 requests and 240 changes a minute to each API process, and gets 429 after that. Request bodies may be at most 1 MiB. Changes sent from another website are refused; if a proxy rewrites `Host`, `APP_ORIGIN` must be set for older browsers to get through.
 
@@ -95,6 +94,6 @@ Expired sessions and replay markers are removed once at API startup, without del
 ## Backup and restore
 
 - Back up PostgreSQL and the receipt bucket together. Include both klokkylen.receipt_attachments and public.storage_file. The latter holds the verification digest and deletion deadline for new files.
-- Leave ephemeral authentication data out of database dumps: use `--exclude-table-data` for `public.auth_session`, `public.auth_login`, `public.auth_logout` and `klokkylen.session_details`. The details hold encrypted Hub tokens.
-- After a restore, run `TRUNCATE TABLE public.auth_session, klokkylen.session_details, public.auth_login, public.auth_logout` before letting people in, and keep `klokkylen.accounts`, which the audit trail refers to. Check that an old cookie gets 401 from `/api/auth/session`.
+- Leave ephemeral authentication data out of database dumps: use `--exclude-table-data` for `public.auth_session`, `public.auth_login` and `public.auth_logout`.
+- After a restore, run `TRUNCATE TABLE public.auth_session, public.auth_login, public.auth_logout` before letting people in, and keep `klokkylen.accounts`, which the audit trail refers to. Check that an old cookie gets 401 from `/api/auth/session`.
 - Before the API runs with S3 settings again, run `bun cli.ts storage check` with them. It must find no missing receipt images. The API's clean-up deletes images that the restored database marks as removed.

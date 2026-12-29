@@ -1,15 +1,10 @@
 import type { MiddlewareHandler } from "hono";
-import { log } from "../log";
-
-/** Whether the signed-in member may do admin work right now. */
-export type AdminAccess = "granted" | "denied" | "renewal-required";
 
 /** The signed-in CSK Hub member behind a request. */
 export type Viewer = {
   accountId: string | null;
   name: string | null;
-  /** Rechecks the Hub claim when the last check is too old. */
-  adminAccess(): Promise<AdminAccess>;
+  admin: boolean;
 };
 
 export type ResolveViewer = (headers: Headers) => Promise<Viewer | null>;
@@ -36,11 +31,7 @@ export function requireAccess(
     c.set("viewer", viewer);
     if (matches(memberPaths, c.req.path)) return next();
 
-    const access = await viewer.adminAccess();
-    if (access === "granted") return next();
-    if (access === "renewal-required") log.info("auth.renewal_required", { actorId: viewer.accountId });
-    return access === "renewal-required"
-      ? c.json({ code: "HUB_RENEWAL_REQUIRED", error: "Renew your CSK Hub sign-in to continue admin work." }, 403)
-      : c.json({ code: "ADMIN_REQUIRED", error: "Only Klokkylen admins can do this." }, 403);
+    if (viewer.admin) return next();
+    return c.json({ code: "ADMIN_REQUIRED", error: "Only Klokkylen admins can do this." }, 403);
   };
 }

@@ -67,13 +67,10 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
   routes.get("/session", describe({ id: "getSession", summary: "The signed-in member", response: sessionSchema }), async (c) => {
     const viewer = await sessions?.resolveViewer(c.req.raw.headers);
     if (!viewer) return c.json(signInRequired, 401);
-    const access = await viewer.adminAccess();
-    if (access === "renewal-required") log.info("auth.renewal_required", { actorId: viewer.accountId });
     return c.json({
       accountId: viewer.accountId,
       name: viewer.name,
-      admin: access === "granted",
-      renewalRequired: access === "renewal-required",
+      admin: viewer.admin,
     });
   });
 
@@ -157,7 +154,7 @@ export function authRoutes({ sessions, hub, localSignIn }: AuthRouteOptions) {
 
       try {
         const member = await hub.finish(new URL(c.req.url).search, transaction);
-        // Renewal replaces the session it renews.
+        // Sign-in replaces any previous session in this browser.
         await sessions.end(c.req.raw.headers);
         const session = await sessions.issue(member);
         startSession(c, session);

@@ -3,7 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 
-const admin = { accountId: "028fe840-a89f-4b07-b925-333c31f053bc", name: "Test admin", admin: true, renewalRequired: false };
+const admin = { accountId: "028fe840-a89f-4b07-b925-333c31f053bc", name: "Test admin", admin: true };
 const testRecordId = "b5706cbc-475d-441b-8a8c-a8fc296078d6";
 const testStockPurchase = {
   id: testRecordId,

@@ -202,22 +202,6 @@ export const drinkHearts = klokkylen.table(
   (table) => [primaryKey({ columns: [table.productId, table.accountId] })],
 );
 
-/**
- * Klokkylen-specific role state and encrypted Hub token, attached to the shared session.
- */
-export const sessionDetails = klokkylen.table("session_details", {
-  tokenDigest: text("token_digest")
-    .primaryKey()
-    .references(() => authSessions.tokenDigest, { onDelete: "cascade" }),
-  accountId: uuid("account_id")
-    .notNull()
-    .references(() => accounts.id, { onDelete: "cascade" }),
-  encryptedHubToken: text("encrypted_hub_token"),
-  hubTokenExpiresAt: timestamp("hub_token_expires_at", { withTimezone: true }).notNull(),
-  admin: boolean().notNull(),
-  adminCheckedAt: timestamp("admin_checked_at", { withTimezone: true }).notNull(),
-});
-
 export const wishGroups = klokkylen.table(
   "wish_groups",
   {

@@ -10,7 +10,6 @@ const complete = {
   OIDC_CLIENT_ID: "klokkylen",
   OIDC_CLIENT_SECRET: "hub-client-secret",
   APP_ORIGIN: "http://127.0.0.1:5175",
-  HUB_TOKEN_KEY: Buffer.alloc(32, 1).toString("base64"),
   COOKIE_SECRET: "a".repeat(32),
 };
 
@@ -24,19 +23,6 @@ test("signs the sign-in cookie with its own key, not the Hub client secret", () 
   expect(() => configureHub({ ...complete, COOKIE_SECRET: "short" })).toThrow("at least 32");
   const reused = "s".repeat(40);
   expect(() => configureHub({ ...complete, OIDC_CLIENT_SECRET: reused, COOKIE_SECRET: reused })).toThrow("separate random secret");
-});
-
-test("requires a separate 256-bit Hub token key", () => {
-  const { HUB_TOKEN_KEY: key, ...withoutKey } = complete;
-  expect(configureHub(withoutKey)).toMatchObject({ hub: undefined, tokenKey: undefined, status: "✗ Hub sign-in missing HUB_TOKEN_KEY" });
-  expect(() => configureHub({ ...complete, HUB_TOKEN_KEY: "short" })).toThrow("HUB_TOKEN_KEY");
-  expect(() => configureHub({ ...complete, COOKIE_SECRET: key })).toThrow("HUB_TOKEN_KEY");
-  expect(() => configureHub({ ...complete, OIDC_CLIENT_SECRET: key })).toThrow("HUB_TOKEN_KEY");
-  expect(() =>
-    configureHub({ ...complete, COOKIE_SECRET: "a".repeat(32), HUB_TOKEN_KEY: Buffer.from("a".repeat(32)).toString("base64") }),
-  ).toThrow("HUB_TOKEN_KEY");
-  expect(configureHub({ NODE_ENV: "development", HUB_TOKEN_KEY: key }).hub).toBeUndefined();
-  expect(() => configureHub({ NODE_ENV: "development", HUB_TOKEN_KEY: "short" })).toThrow("HUB_TOKEN_KEY");
 });
 
 test("uses the deployment's matching Hub issuer and app origin, never loopback in production", () => {

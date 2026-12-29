@@ -4,7 +4,7 @@ import { createApp } from "../app";
 import { createSessions, sessionCookie } from "./sessions";
 
 export function memberTestApp(client: ReturnType<typeof postgres>) {
-  const sessions = createSessions(drizzle({ client }), { tokenKey: Buffer.alloc(32, 1), fetchUserInfo: async () => ({}) });
+  const sessions = createSessions(drizzle({ client }));
   const app = createApp(client, { resolveViewer: sessions.resolveViewer });
 
   async function signIn({ admin = false, name = "Member", subject = crypto.randomUUID() } = {}) {
@@ -12,8 +12,6 @@ export function memberTestApp(client: ReturnType<typeof postgres>) {
       issuer: "https://hub.test",
       subject,
       displayName: name,
-      hubAccessToken: "test",
-      hubTokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
       admin,
     });
     return {

@@ -1,0 +1,71 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7cf985f7-fa18-441f-870a-2157d91ad685",
+  "prevIds": [
+    "3e9afcf2-bf66-418b-9f29-cfad1e0ad4fe"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "klokkylen",
+        "session_details"
+      ],
+      "writes": [
+        "s|tbl|klokkylen.session_details",
+        "n|tbl|klokkylen.session_details",
+        "e|tbl|klokkylen.session_details",
+        "n|rel|klokkylen.session_details",
+        "n|type|klokkylen.session_details"
+      ],
+      "reads": [
+        "n|sch|klokkylen"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"klokkylen\",\"session_details\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"session_details\",\"token_digest\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"session_details\",\"account_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"session_details\",\"encrypted_hub_token\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"session_details\",\"hub_token_expires_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"session_details\",\"admin\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"klokkylen\",\"session_details\",\"admin_checked_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"klokkylen\",\"session_details\",\"session_details_token_digest_auth_session_token_digest_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"klokkylen\",\"session_details\",\"session_details_account_id_accounts_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"klokkylen\",\"session_details\",\"session_details_pkey\"]"
+    }
+  ]
+}
