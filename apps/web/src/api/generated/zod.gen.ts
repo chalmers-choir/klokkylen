@@ -155,17 +155,20 @@ export const zGetOpsFeatureHealthResponse = z.object({
         z.object({
             feature: z.string(),
             checkedAt: z.string(),
+            reuseMs: z.number().optional(),
             state: z.literal('off')
         }),
         z.object({
             feature: z.string(),
             checkedAt: z.string(),
+            reuseMs: z.number().optional(),
             state: z.literal('ok'),
             durationMs: z.number()
         }),
         z.object({
             feature: z.string(),
             checkedAt: z.string(),
+            reuseMs: z.number().optional(),
             state: z.literal('failed'),
             durationMs: z.number(),
             reason: z.enum(['timeout', 'error'])

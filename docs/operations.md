@@ -57,7 +57,8 @@ or secret. Browser sessions and delegated user tokens do not authorize these end
 Without a deployed runtime and configured Hub issuer, the receiver returns 503.
 
 - `GET /api/ops/feature-health` observes the application's feature health. Successful
-  observations can be reused for 15 seconds; their original observation time is returned.
+  observations can be reused for 15 seconds; `checkedAt` is their original observation time,
+  and `reuseMs` is the result's reuse duration (zero for uncached observations).
 - `GET /api/ops/diagnostics` lists the two supported read-only diagnostics.
 - `GET /api/ops/diagnostics/storage` returns managed-file counts, with the database cutoff in milliseconds.
 - `GET /api/ops/diagnostics/storage-inventory` explicitly scans bounded bucket metadata. Observed
