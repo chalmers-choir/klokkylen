@@ -13,6 +13,8 @@ import { apiSecurityHeaders, limitRequestBodies, limitRequestRates, rejectCrossS
 import { liquorRoutes } from "./liquor/routes";
 import { log } from "./log";
 import { operation } from "./openapi";
+import type { OpsReceiver } from "./ops/receiver";
+import { opsRoutes } from "./ops/routes";
 import { recordRoutes } from "./records/routes";
 import { reportRoutes } from "./reports/routes";
 import type { Release } from "./runtime";
@@ -33,6 +35,8 @@ export type AppOptions = {
   trustedOrigins?: readonly string[];
   /** Sign-in, session and sign-out routes. They don't require a session. */
   authRoutes?: Hono;
+  /** Separate machine-bearer-only routes for CSK Ops. */
+  ops?: OpsReceiver;
   /** Per-client request limits; generous by default. */
   rateLimits?: RateLimits;
 };
@@ -52,17 +56,23 @@ async function withTimeout<T>(work: PromiseLike<T>, ms = 3000) {
 
 export function createApp(
   client: ReturnType<typeof postgres> | undefined,
-  { resolveViewer, authRoutes, trustedOrigins, rateLimits, receiptStorage, release = { version: "dev" } }: AppOptions,
+  { resolveViewer, authRoutes, ops, trustedOrigins, rateLimits, receiptStorage, release = { version: "dev" } }: AppOptions,
 ) {
   const db = client ? drizzle({ client }) : undefined;
   const app = new Hono<ViewerEnv>().basePath("/api");
   app.use("*", requestLogger(log));
+  app.use("/ops/*", (c, next) => {
+    c.header("Cache-Control", "no-store");
+    return next();
+  });
   app.use("*", apiSecurityHeaders(), limitRequestRates(rateLimits), rejectCrossSiteWrites(trustedOrigins), limitRequestBodies());
   app.onError((error, c) => {
     log.error("request.failed", { err: error });
     return c.json({ error: "The request could not be completed." }, 500);
   });
   if (authRoutes) app.route("/auth", authRoutes);
+  // The entire Ops path has its own fail-closed machine authentication, never a browser session.
+  app.route("/ops", opsRoutes(ops));
 
   // Fridge interactions and wish submissions are available to members. Inventory management requires admin access.
   app.use(

@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { sessionDigest } from "@chalmers-choir/auth";
+import { sessionDigest, sessionToken } from "@chalmers-choir/auth";
 import { testDatabase } from "./db/test-database";
 
 const port = 3412;
 
-test("serves health and finishes open requests when asked to stop", async () => {
+test("serves health and finishes accepted requests when asked to stop", async () => {
+  const db = testDatabase();
   const api = Bun.spawn([process.execPath, resolve(import.meta.dir, "main.ts")], {
     env: {
       PATH: process.env.PATH,
@@ -15,7 +16,7 @@ test("serves health and finishes open requests when asked to stop", async () => 
       ENVIRONMENT: "test",
       NODE_ENV: "test",
     },
-    stdout: "ignore",
+    stdout: "pipe",
     stderr: "inherit",
   });
   try {
@@ -27,17 +28,63 @@ test("serves health and finishes open requests when asked to stop", async () => 
     expect(response?.status).toBe(200);
     expect(await response?.json()).toEqual({ status: "ok", version: "1.2.3", environment: "test" });
 
-    const open = fetch(`http://127.0.0.1:${port}/api/health`);
-    await Bun.sleep(1);
-    const start = performance.now();
-    api.kill("SIGTERM");
-    expect(await api.exited).toBe(0);
-    expect(performance.now() - start).toBeLessThan(5000);
-    expect((await open).status).toBe(200);
+    // Hold an app-owned table so an accepted sign-out request cannot finish before shutdown.
+    // A fixed sleep after fetch does not prove that the server has accepted a request.
+    const lock = await db.reserve();
+    let transactionOpen = false;
+    try {
+      await lock`begin`;
+      transactionOpen = true;
+      await lock`lock table auth_session in access exclusive mode`;
+      const [holder] = await lock`select pg_backend_pid() as pid`;
+      const open = fetch(`http://127.0.0.1:${port}/api/auth/sign-out`, {
+        method: "POST",
+        headers: { Cookie: `klokkylen_session=${sessionToken()}` },
+      }).catch(() => undefined);
+      let accepted = false;
+      for (let attempt = 0; !accepted && attempt < 100; attempt++) {
+        const [state] = await db`select exists (
+          select 1 from pg_stat_activity
+          where datname = current_database()
+            and ${holder!.pid} = any(pg_blocking_pids(pid))
+            and query ilike 'select%auth_session%for update%'
+        ) as accepted`;
+        accepted = state?.accepted === true;
+        if (!accepted) await Bun.sleep(20);
+      }
+      expect(accepted).toBe(true);
+
+      const start = performance.now();
+      api.kill("SIGTERM");
+      // Observe the actual signal handler before releasing the in-flight request.
+      const reader = api.stdout.getReader();
+      const timeout = setTimeout(() => void reader.cancel(), 2000);
+      try {
+        const decoder = new TextDecoder();
+        let logs = "";
+        while (!logs.includes('"msg":"app.stopping"')) {
+          const data = await reader.read();
+          if (data.done) throw Error("API did not begin shutdown");
+          logs += decoder.decode(data.value, { stream: true });
+        }
+      } finally {
+        clearTimeout(timeout);
+        reader.releaseLock();
+      }
+      await lock`rollback`;
+      transactionOpen = false;
+      expect((await open)?.status).toBe(204);
+      expect(await api.exited).toBe(0);
+      expect(performance.now() - start).toBeLessThan(5000);
+    } finally {
+      if (transactionOpen) await lock`rollback`.catch(() => {});
+      lock.release();
+    }
   } finally {
     api.kill("SIGKILL");
+    await db.end();
   }
-});
+}, 15_000);
 
 test("starts serving before the one-time receipt cleanup finishes", async () => {
   const db = testDatabase();

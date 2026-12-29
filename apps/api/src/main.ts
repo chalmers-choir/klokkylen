@@ -1,5 +1,5 @@
 import { logCrashes, withLogContext } from "@chalmers-choir/logging";
-import { reportChecks } from "@chalmers-choir/maintenance/checks";
+import { createCheckRunner, reportChecks } from "@chalmers-choir/maintenance/checks";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { createApp } from "./app";
 import { createAccess } from "./auth";
@@ -8,6 +8,7 @@ import { sessionStore } from "./auth/sessions";
 import { openDatabase } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
 import { configureLog, log } from "./log";
+import { createOpsReceiver } from "./ops/receiver";
 import { defaultPort, readRuntime } from "./runtime";
 import { receiptFiles } from "./stock-purchases/receipt-storage";
 import { receiptStorage, receiptStatus } from "./storage";
@@ -29,7 +30,17 @@ if (!client) throw new Error("DATABASE_URL is required");
 const authSessions = sessionStore(drizzle({ client }));
 const auth = configureHub(runtime, env, authSessions.consumeLogin);
 const storage = objects && receiptFiles(drizzle({ client }), objects);
+const checks = createCheckRunner(
+  createFeatureChecks({
+    database: () => client`select 1`,
+    origin: runtime.origin,
+    issuer: auth.hub?.issuer,
+    storage,
+  }),
+);
+const ops = createOpsReceiver(runtime, { issuer: auth.hub?.issuer, clientId: env.DIAGNOSTICS_CLIENT_ID }, checks, storage);
 const app = createApp(client, {
+  ops,
   release,
   receiptStorage: storage,
   ...createAccess(client, env, auth),
@@ -56,18 +67,7 @@ const authCleanup = withLogContext({ requestId: crypto.randomUUID() }, () =>
 );
 
 // Deployed stacks only: the health page in Grafana reads these.
-const stopChecks =
-  runtime.mode === "deployed"
-    ? reportChecks(
-        createFeatureChecks({
-          database: () => client`select 1`,
-          origin: runtime.origin,
-          issuer: auth.hub?.issuer,
-          storage,
-        }),
-        (result) => log.info("feature.checked", result),
-      )
-    : undefined;
+const stopChecks = runtime.mode === "deployed" ? reportChecks(checks, (result) => log.info("feature.checked", result)) : undefined;
 
 /** Finishes requests and work in progress, then closes the database. */
 async function shutdown(signal: string) {

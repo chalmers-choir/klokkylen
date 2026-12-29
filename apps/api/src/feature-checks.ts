@@ -1,5 +1,7 @@
 import { answers, type Check } from "@chalmers-choir/maintenance/checks";
 
+const reuseMs = 15_000;
+
 /**
  * Whether Klokkylen can use what its features need, for the health page in Grafana. A feature
  * without its settings is reported as turned off.
@@ -16,10 +18,10 @@ export function createFeatureChecks({
   storage?: { check(): Promise<void> };
 }): Check[] {
   return [
-    { feature: "database", run: database },
+    { feature: "database", run: database, reuseMs },
     // Through the proxy and the web container, as a member would.
-    { feature: "public-address", run: origin ? answers(new URL("/api/health", origin)) : undefined },
-    { feature: "hub-sign-in", run: issuer ? answers(`${issuer}/.well-known/openid-configuration`) : undefined },
-    { feature: "storage", run: storage?.check },
+    { feature: "public-address", run: origin ? answers(new URL("/api/health", origin)) : undefined, reuseMs },
+    { feature: "hub-sign-in", run: issuer ? answers(`${issuer}/.well-known/openid-configuration`) : undefined, reuseMs },
+    { feature: "storage", run: storage?.check, reuseMs },
   ];
 }

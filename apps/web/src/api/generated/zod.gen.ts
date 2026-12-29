@@ -139,6 +139,97 @@ export const zStartHubSignInResponse = zErrorBody;
 export const zFinishHubSignInResponse = zErrorBody;
 
 /**
+ * Machine bearer only: observe application feature health
+ */
+export const zGetOpsFeatureHealthResponse = z.object({
+    runtime: z.object({
+        appId: z.literal('klokkylen'),
+        environment: z.enum([
+            'development',
+            'staging',
+            'production'
+        ]),
+        version: z.string()
+    }),
+    checks: z.array(z.union([
+        z.object({
+            feature: z.string(),
+            checkedAt: z.string(),
+            state: z.literal('off')
+        }),
+        z.object({
+            feature: z.string(),
+            checkedAt: z.string(),
+            state: z.literal('ok'),
+            durationMs: z.number()
+        }),
+        z.object({
+            feature: z.string(),
+            checkedAt: z.string(),
+            state: z.literal('failed'),
+            durationMs: z.number(),
+            reason: z.enum(['timeout', 'error'])
+        })
+    ]))
+});
+
+/**
+ * Machine bearer only: list supported read-only diagnostics
+ */
+export const zGetOpsDiagnosticsResponse = z.object({
+    runtime: z.object({
+        appId: z.literal('klokkylen'),
+        environment: z.enum([
+            'development',
+            'staging',
+            'production'
+        ]),
+        version: z.string()
+    }),
+    diagnostics: z.array(z.object({
+        id: z.string(),
+        label: z.string(),
+        description: z.string(),
+        effect: z.literal('read'),
+        environments: z.array(z.enum([
+            'development',
+            'staging',
+            'production'
+        ])),
+        parameters: z.array(z.unknown()).max(0)
+    }))
+});
+
+/**
+ * Machine bearer only: run one read-only diagnostic
+ */
+export const zGetOpsDiagnosticResponse = z.object({
+    runtime: z.object({
+        appId: z.literal('klokkylen'),
+        environment: z.enum([
+            'development',
+            'staging',
+            'production'
+        ]),
+        version: z.string()
+    }),
+    result: z.union([
+        z.object({
+            state: z.enum(['ok', 'partial']),
+            checkedAt: z.string(),
+            values: z.record(z.string(), z.union([
+                z.number(),
+                z.boolean()
+            ]).nullable())
+        }),
+        z.object({
+            state: z.literal('unavailable'),
+            checkedAt: z.string()
+        })
+    ])
+});
+
+/**
  * Drinks shown to members, with availability
  */
 export const zListFridgeDrinksResponse = z.array(z.object({
