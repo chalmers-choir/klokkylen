@@ -27,6 +27,9 @@ test("serves health and finishes accepted requests when asked to stop", async ()
     }
     expect(response?.status).toBe(200);
     expect(await response?.json()).toEqual({ status: "ok", version: "1.2.3", environment: "test" });
+    const diagnostics = await fetch(`http://127.0.0.1:${port}/api/ops/feature-health`);
+    expect(diagnostics.status).toBe(503);
+    expect(diagnostics.headers.get("Cache-Control")).toBe("no-store");
 
     // Hold an app-owned table so an accepted sign-out request cannot finish before shutdown.
     // A fixed sleep after fetch does not prove that the server has accepted a request.

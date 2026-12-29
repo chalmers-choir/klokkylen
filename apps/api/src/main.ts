@@ -1,5 +1,5 @@
 import { logCrashes, withLogContext } from "@chalmers-choir/logging";
-import { createCheckRunner, reportChecks } from "@chalmers-choir/maintenance/checks";
+import { createCheckRunner } from "@chalmers-choir/maintenance/checks";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { createApp } from "./app";
 import { createAccess } from "./auth";
@@ -66,9 +66,6 @@ const authCleanup = withLogContext({ requestId: crypto.randomUUID() }, () =>
     .catch((error: unknown) => log.error("job.failed", { job: "session_cleanup", err: error })),
 );
 
-// Deployed stacks only: the health page in Grafana reads these.
-const stopChecks = runtime.mode === "deployed" ? reportChecks(checks, (result) => log.info("feature.checked", result)) : undefined;
-
 /** Finishes requests and work in progress, then closes the database. */
 async function shutdown(signal: string) {
   if (stopping) return;
@@ -78,7 +75,6 @@ async function shutdown(signal: string) {
     log.error("app.stop_forced", { afterMs: shutdownLimitMs });
     process.exit(1);
   }, shutdownLimitMs).unref();
-  stopChecks?.();
   await Promise.all([server.stop(), storageCleanup, authCleanup]);
   await client!.end();
   process.exit(0);
