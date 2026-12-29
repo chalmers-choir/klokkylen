@@ -17,7 +17,7 @@ On SIGTERM the API finishes open requests and closes the database before exiting
 
 ## Configuration
 
-The API checks its settings at startup and stops if one is set but invalid. The startup log lists which features are on and what is missing.
+The API checks its settings at startup and stops if one is set but invalid. The startup log lists which features are on.
 
 The names follow the [application contract](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md#configuration).
 
@@ -38,7 +38,7 @@ The image sets `APP_VERSION`; a value from Compose is ignored.
 
 ## Hub sign-in
 
-Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/callback`, the scopes `openid profile` and the `klokkylen-access` claim group. Then set these together. While any is missing, Hub sign-in is off.
+Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/callback`, the scopes `openid profile` and the `klokkylen-access` claim group. Then set these together. The shared auth configuration validates the deployed application origin and matching Hub issuer. Leave the OIDC settings empty to disable Hub sign-in locally; incomplete OIDC settings stop the API. Hub sign-in also requires a separate valid Hub token key.
 
 | Setting                                | Value                                                                                             |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------- |

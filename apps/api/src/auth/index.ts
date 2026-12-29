@@ -1,7 +1,7 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import type postgres from "postgres";
 import type { AppOptions } from "../app";
-import { createHubSignIn, readHubConfig, type HubSignIn } from "./hub";
+import type { HubAuthorization, HubSignIn } from "./hub";
 import { authRoutes } from "./routes";
 import { createSessions, localIssuer } from "./sessions";
 
@@ -28,11 +28,10 @@ export function localSignInEnabled(env: NodeJS.ProcessEnv) {
 }
 
 /** How requests are signed in: CSK Hub when its Login Client is configured, and local sign-in when enabled. */
-export function createAccess(client: ReturnType<typeof postgres> | undefined, env: NodeJS.ProcessEnv): AppOptions {
-  const hub = readHubConfig(env);
+export function createAccess(client: ReturnType<typeof postgres> | undefined, env: NodeJS.ProcessEnv, auth: HubAuthorization): AppOptions {
   return accessWith(client, {
-    hub: hub && createHubSignIn(hub),
-    tokenKey: hub?.tokenKey,
+    hub: auth.hub,
+    tokenKey: auth.tokenKey,
     localSignIn: localSignInEnabled(env),
   });
 }

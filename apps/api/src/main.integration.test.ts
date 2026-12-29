@@ -11,6 +11,7 @@ test("serves health and finishes open requests when asked to stop", async () => 
       PORT: String(port),
       APP_VERSION: "1.2.3",
       ENVIRONMENT: "test",
+      NODE_ENV: "test",
     },
     stdout: "ignore",
     stderr: "inherit",
