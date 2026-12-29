@@ -48,7 +48,7 @@ Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/call
 
 [Who may do what](architecture.md#sign-in-and-access) is described in the architecture guide. Moving to sign-in role snapshots invalidates existing sessions; members sign in again. A member’s admin role stays fixed for the four-hour session. Back-channel logout remains deferred. When switching to another Hub issuer, empty `public.auth_session` before letting people in.
 
-## CSK Ops read-only pilot
+## CSK Ops diagnostics
 
 Hub authorizes machine clients for the `api:klokkylen.diagnostics.read` scope for this environment's
 canonical Klokkylen origin. The receiver trusts the existing validated Hub issuer and checks the
@@ -56,7 +56,7 @@ signed machine identity, exact audience and required scope. It needs no receiver
 or secret. Browser sessions and delegated user tokens do not authorize these endpoints.
 Without a deployed runtime and configured Hub issuer, the receiver returns 503.
 
-- `GET /api/ops/feature-health` observes the same feature checks as Grafana's existing logs. Successful
+- `GET /api/ops/feature-health` observes the application's feature health. Successful
   observations can be reused for 15 seconds; their original observation time is returned.
 - `GET /api/ops/diagnostics` lists the two supported read-only diagnostics.
 - `GET /api/ops/diagnostics/storage` returns managed-file counts, with the database cutoff in milliseconds.
@@ -67,7 +67,7 @@ Without a deployed runtime and configured Hub issuer, the receiver returns 503.
 
 Every response is non-cacheable. No keys, file contents, credentials, free-form CLI execution
 or write/cleanup actions are exposed. These endpoints do not replace the public health check,
-startup cleanup or existing feature-check reporting. Grant the scope to each authorized machine client in the matching environment's Hub.
+startup cleanup. Grant the scope to each authorized machine client in the matching environment's Hub.
 
 ## Receipt images
 
@@ -84,7 +84,7 @@ After a storage change, upload, replace and remove a receipt from the web app.
 
 `GET /api/health` answers 200 with `status`, `version` and `environment` when the database responds and has Klokkylen's schema, and 503 otherwise.
 
-Every 5 minutes, a deployed Klokkylen also checks its public address, Hub sign-in and the receipt storage and logs each result as `feature.checked`, with a `reason` when it failed. The [health page in Grafana](https://github.com/chalmers-choir/csk-infra/blob/main/docs/observability.md#dashboards) shows them for every app. These checks never affect `/api/health`.
+[CSK Ops](https://github.com/chalmers-choir/csk-ops) queries Klokkylen's database, public address, Hub sign-in and receipt storage checks directly. Klokkylen does not run periodic feature probes itself, and these observations never affect `/api/health`.
 
 The API logs one JSON object per line to stdout, in the [format all CSK apps share](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md). Each request is logged as `request.completed` with its route pattern, status and duration, except successful health checks. Every response has an `X-Request-ID` that matches the `requestId` of its log lines, including those about the database, Hub sign-in and unexpected errors. Errors are logged with their message and stack, except database errors, whose message can repeat stored values. Addresses, headers and bodies are left out because they can hold personal data.
 
