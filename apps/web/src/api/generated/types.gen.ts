@@ -246,6 +246,195 @@ export type FinishHubSignInResponses = {
 
 export type FinishHubSignInResponse = FinishHubSignInResponses[keyof FinishHubSignInResponses];
 
+export type GetOpsFeatureHealthData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/ops/feature-health';
+};
+
+export type GetOpsFeatureHealthErrors = {
+    /**
+     * Missing or invalid service bearer token
+     */
+    401: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Missing diagnostics scope
+     */
+    403: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Hub verification or diagnostics unavailable
+     */
+    503: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * The request was refused or failed.
+     */
+    default: ErrorBody;
+};
+
+export type GetOpsFeatureHealthError = GetOpsFeatureHealthErrors[keyof GetOpsFeatureHealthErrors];
+
+export type GetOpsFeatureHealthResponses = {
+    /**
+     * Machine bearer only: observe application feature health
+     */
+    200: {
+        runtime: {
+            appId: 'klokkylen';
+            environment: 'development' | 'staging' | 'production';
+            version: string;
+        };
+        checks: Array<{
+            feature: string;
+            checkedAt: string;
+            state: 'off';
+        } | {
+            feature: string;
+            checkedAt: string;
+            state: 'ok';
+            durationMs: number;
+        } | {
+            feature: string;
+            checkedAt: string;
+            state: 'failed';
+            durationMs: number;
+            reason: 'timeout' | 'error';
+        }>;
+    };
+};
+
+export type GetOpsFeatureHealthResponse = GetOpsFeatureHealthResponses[keyof GetOpsFeatureHealthResponses];
+
+export type GetOpsDiagnosticsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/ops/diagnostics';
+};
+
+export type GetOpsDiagnosticsErrors = {
+    /**
+     * Missing or invalid service bearer token
+     */
+    401: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Missing diagnostics scope
+     */
+    403: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Hub verification or diagnostics unavailable
+     */
+    503: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * The request was refused or failed.
+     */
+    default: ErrorBody;
+};
+
+export type GetOpsDiagnosticsError = GetOpsDiagnosticsErrors[keyof GetOpsDiagnosticsErrors];
+
+export type GetOpsDiagnosticsResponses = {
+    /**
+     * Machine bearer only: list supported read-only diagnostics
+     */
+    200: {
+        runtime: {
+            appId: 'klokkylen';
+            environment: 'development' | 'staging' | 'production';
+            version: string;
+        };
+        diagnostics: Array<{
+            id: string;
+            label: string;
+            description: string;
+            effect: 'read';
+            environments: Array<'development' | 'staging' | 'production'>;
+            parameters: Array<unknown>;
+        }>;
+    };
+};
+
+export type GetOpsDiagnosticsResponse = GetOpsDiagnosticsResponses[keyof GetOpsDiagnosticsResponses];
+
+export type GetOpsDiagnosticData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/ops/diagnostics/{id}';
+};
+
+export type GetOpsDiagnosticErrors = {
+    /**
+     * Missing or invalid service bearer token
+     */
+    401: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Missing diagnostics scope
+     */
+    403: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Unknown diagnostic
+     */
+    404: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Hub verification or diagnostics unavailable
+     */
+    503: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * The request was refused or failed.
+     */
+    default: ErrorBody;
+};
+
+export type GetOpsDiagnosticError = GetOpsDiagnosticErrors[keyof GetOpsDiagnosticErrors];
+
+export type GetOpsDiagnosticResponses = {
+    /**
+     * Machine bearer only: run one read-only diagnostic
+     */
+    200: {
+        runtime: {
+            appId: 'klokkylen';
+            environment: 'development' | 'staging' | 'production';
+            version: string;
+        };
+        result: {
+            state: 'ok' | 'partial';
+            checkedAt: string;
+            values: {
+                [key: string]: number | boolean | null;
+            };
+        } | {
+            state: 'unavailable';
+            checkedAt: string;
+        };
+    };
+};
+
+export type GetOpsDiagnosticResponse = GetOpsDiagnosticResponses[keyof GetOpsDiagnosticResponses];
+
 export type ListFridgeDrinksData = {
     body?: never;
     path?: never;

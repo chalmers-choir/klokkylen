@@ -18,7 +18,7 @@ A request goes from a web feature's `api.ts` through the generated client to a r
 
 ## Sign-in and access
 
-Every page needs sign-in, and the API enforces access itself; hiding something in the web app isn't enough. Only sign-in and the health check are public.
+Every page needs sign-in, and the API enforces access itself; hiding something in the web app isn't enough. Only sign-in and the health check are public. Separate CSK Ops diagnostics require the configured machine bearer token, never member or admin cookies.
 
 |                                                                         | Member | Admin |
 | ----------------------------------------------------------------------- | ------ | ----- |

@@ -23,6 +23,7 @@ export function receiptFiles(db: PostgresJsDatabase, objects: Storage) {
   return {
     save: files.save,
     check: files.check,
+    diagnostics: files.diagnostics,
     remove,
     async read(row: Image) {
       if (row.fileId) return files.read(row.fileId);

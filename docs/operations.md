@@ -48,6 +48,28 @@ Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/call
 
 [Who may do what](architecture.md#sign-in-and-access) is described in the architecture guide. Moving to sign-in role snapshots invalidates existing sessions; members sign in again. A member’s admin role stays fixed for the four-hour session. Back-channel logout remains deferred. When switching to another Hub issuer, empty `public.auth_session` before letting people in.
 
+## CSK Ops read-only pilot
+
+Set `DIAGNOSTICS_CLIENT_ID` on the API service only when Hub has granted the matching Ops machine
+client the `api:klokkylen.diagnostics.read` scope for this environment's canonical Klokkylen
+origin. Use a separate client ID per environment; the receiver needs no machine client secret.
+Do not reuse the sign-in client. If this setting is absent, the service endpoints return 503.
+The issuer is the existing validated Hub issuer. Browser sessions do not authorize the endpoints.
+
+- `GET /api/ops/feature-health` observes the same feature checks as Grafana's existing logs. Successful
+  observations can be reused for 15 seconds; their original observation time is returned.
+- `GET /api/ops/diagnostics` lists the two supported read-only diagnostics.
+- `GET /api/ops/diagnostics/storage` returns managed-file counts, with the database cutoff in milliseconds.
+- `GET /api/ops/diagnostics/storage-inventory` explicitly scans bounded bucket metadata. Observed
+  counts/bytes are approximate; full totals are unknown for a partial scan. Inventory is reused
+  for up to one minute, and overlapping requests share the same scan. A timed-out scan must
+  actually settle before another starts.
+
+Every response is non-cacheable. No keys, file contents, credentials, free-form CLI execution
+or write/cleanup actions are exposed. These endpoints do not replace the public health check,
+startup cleanup or existing feature-check reporting. Grant and configure the machine client
+separately before enabling the pilot on a deployed stack.
+
 ## Receipt images
 
 Each environment has a private `klokkylen` bucket and its own key. [CSK's storage guide](https://github.com/chalmers-choir/csk-infra/blob/main/docs/storage.md) covers buckets, keys and CORS. Klokkylen adds these requirements:

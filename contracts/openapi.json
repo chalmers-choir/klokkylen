@@ -228,6 +228,635 @@
         }
       }
     },
+    "/api/ops/feature-health": {
+      "get": {
+        "operationId": "getOpsFeatureHealth",
+        "summary": "Machine bearer only: observe application feature health",
+        "responses": {
+          "200": {
+            "description": "Machine bearer only: observe application feature health",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runtime": {
+                      "type": "object",
+                      "properties": {
+                        "appId": {
+                          "type": "string",
+                          "const": "klokkylen"
+                        },
+                        "environment": {
+                          "type": "string",
+                          "enum": [
+                            "development",
+                            "staging",
+                            "production"
+                          ]
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "appId",
+                        "environment",
+                        "version"
+                      ]
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "feature": {
+                                "type": "string"
+                              },
+                              "checkedAt": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "type": "string",
+                                "const": "off"
+                              }
+                            },
+                            "required": [
+                              "feature",
+                              "checkedAt",
+                              "state"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "feature": {
+                                "type": "string"
+                              },
+                              "checkedAt": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "type": "string",
+                                "const": "ok"
+                              },
+                              "durationMs": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "feature",
+                              "checkedAt",
+                              "state",
+                              "durationMs"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "feature": {
+                                "type": "string"
+                              },
+                              "checkedAt": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "type": "string",
+                                "const": "failed"
+                              },
+                              "durationMs": {
+                                "type": "number"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "timeout",
+                                  "error"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "feature",
+                              "checkedAt",
+                              "state",
+                              "durationMs",
+                              "reason"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "runtime",
+                    "checks"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid service bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing diagnostics scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hub verification or diagnostics unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request was refused or failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ops/diagnostics": {
+      "get": {
+        "operationId": "getOpsDiagnostics",
+        "summary": "Machine bearer only: list supported read-only diagnostics",
+        "responses": {
+          "200": {
+            "description": "Machine bearer only: list supported read-only diagnostics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runtime": {
+                      "type": "object",
+                      "properties": {
+                        "appId": {
+                          "type": "string",
+                          "const": "klokkylen"
+                        },
+                        "environment": {
+                          "type": "string",
+                          "enum": [
+                            "development",
+                            "staging",
+                            "production"
+                          ]
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "appId",
+                        "environment",
+                        "version"
+                      ]
+                    },
+                    "diagnostics": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "effect": {
+                            "type": "string",
+                            "const": "read"
+                          },
+                          "environments": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "development",
+                                "staging",
+                                "production"
+                              ]
+                            }
+                          },
+                          "parameters": {
+                            "type": "array",
+                            "prefixItems": [],
+                            "items": false,
+                            "maxItems": 0
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label",
+                          "description",
+                          "effect",
+                          "environments",
+                          "parameters"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "runtime",
+                    "diagnostics"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid service bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing diagnostics scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hub verification or diagnostics unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request was refused or failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ops/diagnostics/{id}": {
+      "get": {
+        "operationId": "getOpsDiagnostic",
+        "summary": "Machine bearer only: run one read-only diagnostic",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Machine bearer only: run one read-only diagnostic",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runtime": {
+                      "type": "object",
+                      "properties": {
+                        "appId": {
+                          "type": "string",
+                          "const": "klokkylen"
+                        },
+                        "environment": {
+                          "type": "string",
+                          "enum": [
+                            "development",
+                            "staging",
+                            "production"
+                          ]
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "appId",
+                        "environment",
+                        "version"
+                      ]
+                    },
+                    "result": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "ok",
+                                "partial"
+                              ]
+                            },
+                            "checkedAt": {
+                              "type": "string"
+                            },
+                            "values": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": [
+                                  "number",
+                                  "boolean",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "checkedAt",
+                            "values"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "const": "unavailable"
+                            },
+                            "checkedAt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "checkedAt"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "runtime",
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid service bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing diagnostics scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown diagnostic",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hub verification or diagnostics unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid_token",
+                        "insufficient_scope",
+                        "hub_unavailable",
+                        "diagnostics_disabled",
+                        "not_found",
+                        "method_not_allowed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request was refused or failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/products/fridge": {
       "get": {
         "operationId": "listFridgeDrinks",
