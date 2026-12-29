@@ -1,0 +1,33 @@
+{
+  "version": "1.2.1",
+  "date": "2026-12-29",
+  "locales": {
+    "sv": {
+      "summary": "Övervakningen av Klokkylen sköts nu centralt.",
+      "changes": [
+        {
+          "title": "Bakom kulisserna",
+          "description": "Driftpanelen kontrollerar Klokkylen vid behov i stället för att appen kör dubbla bakgrundskontroller. Dina vanliga funktioner fungerar som tidigare."
+        }
+      ]
+    },
+    "en": {
+      "summary": "Klokkylen's health monitoring is now managed centrally.",
+      "changes": [
+        {
+          "title": "Behind the scenes",
+          "description": "The operations dashboard checks Klokkylen when needed instead of the app running duplicate background checks. Everyday features work as before."
+        }
+      ]
+    },
+    "de": {
+      "summary": "Die Überwachung von Klokkylen wird jetzt zentral verwaltet.",
+      "changes": [
+        {
+          "title": "Hinter den Kulissen",
+          "description": "Das Betriebs-Dashboard prüft Klokkylen bei Bedarf, statt dass die App zusätzliche Hintergrundprüfungen ausführt. Die gewohnten Funktionen bleiben unverändert."
+        }
+      ]
+    }
+  }
+}
