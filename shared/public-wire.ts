@@ -94,7 +94,7 @@ export const sessionSchema = z.object({
 export const signInMethodsSchema = z.object({ hub: z.boolean(), local: z.boolean() });
 
 /** The deployments CSK's runtime contract names. */
-export const environments = ["development", "test", "preview", "staging", "production"] as const;
+export const environments = ["development", "test", "staging", "production"] as const;
 export type Environment = (typeof environments)[number];
 export const healthSchema = z.object({
   status: z.literal("ok"),

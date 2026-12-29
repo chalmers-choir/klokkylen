@@ -7172,7 +7172,6 @@
                       "enum": [
                         "development",
                         "test",
-                        "preview",
                         "staging",
                         "production"
                       ]
@@ -7205,7 +7204,6 @@
                       "enum": [
                         "development",
                         "test",
-                        "preview",
                         "staging",
                         "production"
                       ]

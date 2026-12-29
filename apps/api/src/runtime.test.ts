@@ -8,7 +8,7 @@ test("reports the image's version and the deployment's environment", () => {
 });
 
 test("refuses configuration that is set but invalid", () => {
-  expect(() => readRelease({ ENVIRONMENT: "prod" })).toThrow("ENVIRONMENT must be one of");
+  for (const ENVIRONMENT of ["prod", "preview"]) expect(() => readRelease({ ENVIRONMENT })).toThrow("ENVIRONMENT must be one of");
   for (const PORT of ["0", "65536", "http", "1.5"]) expect(() => readPort({ PORT })).toThrow("PORT must be a port number");
   const s3 = { S3_BUCKET: "b", S3_REGION: "garage", S3_ACCESS_KEY_ID: "id", S3_SECRET_ACCESS_KEY: "private" };
   expect(() => receiptStorage({ ...s3, S3_ENDPOINT: "s3.example" })).toThrow("Invalid S3_ENDPOINT");

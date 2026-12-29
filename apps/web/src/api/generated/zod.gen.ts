@@ -1002,7 +1002,6 @@ export const zGetHealthResponse = z.object({
     environment: z.enum([
         'development',
         'test',
-        'preview',
         'staging',
         'production'
     ]).optional()
