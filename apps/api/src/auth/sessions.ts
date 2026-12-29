@@ -100,7 +100,6 @@ export function createSessions(
           set: { displayName: member.displayName, ...(member.admin && { hasAdminHistory: true }) },
         })
         .returning({ id: accounts.id });
-      await pruneExpiredSessions(tx, signedInAt);
       await sessionStore(tx, () => now().getTime()).insert(tokenDigest, {
         data: {},
         ...(member.issuer === localIssuer

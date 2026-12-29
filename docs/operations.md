@@ -90,7 +90,7 @@ To retire detached receipts and remove due files, run `bun cli.ts storage cleanu
 
 ## Sessions
 
-Expired sessions are refused at once and removed when someone signs in. To clear them during quiet periods as well, schedule `bun run sessions:prune` in the `api` image every hour.
+Expired sessions and replay markers are removed once at API startup, without delaying requests. Expired sessions and login transactions are refused regardless of cleanup, and active sessions are unchanged. To run cleanup manually, use `bun cli.ts auth cleanup --yes` in the API container.
 
 ## Backup and restore
 

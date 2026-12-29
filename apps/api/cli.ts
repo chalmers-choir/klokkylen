@@ -1,6 +1,7 @@
 import { type Command, maintenance, targetLabel } from "@chalmers-choir/maintenance";
 import { SQL } from "bun";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { pruneExpiredSessions } from "./src/auth/sessions";
 import { openDatabase } from "./src/db/connection";
 import { readPort } from "./src/runtime";
 import { findMissingReceipts, receiptFiles } from "./src/stock-purchases/receipt-storage";
@@ -68,6 +69,17 @@ async function cleanupStorage() {
   });
 }
 
+async function cleanupAuth() {
+  const client = openDatabase(env);
+  if (!client) throw new Error();
+  try {
+    const { sessions, logins, logouts } = await pruneExpiredSessions(drizzle({ client }));
+    console.log(`Expired sessions: ${sessions}. Expired login markers: ${logins}. Expired logout markers: ${logouts}.`);
+  } finally {
+    await client.end();
+  }
+}
+
 function migrations() {
   console.log(
     "Check the migrate service logs and exit status for this release in Portainer. " +
@@ -88,6 +100,14 @@ const commands: Command[] = [
     effect: "write",
     change: "Retire detached receipts and delete files whose retention period has elapsed",
     run: cleanupStorage,
+  },
+  {
+    group: "Auth",
+    id: "auth cleanup",
+    label: "Remove expired sessions and replay markers",
+    effect: "write",
+    change: "Remove only expired sessions, consumed login markers and logout replay markers",
+    run: cleanupAuth,
   },
 ];
 
