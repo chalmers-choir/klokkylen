@@ -89,7 +89,6 @@ export const sessionSchema = z.object({
   accountId: recordIdSchema,
   name: z.string().nullable(),
   admin: z.boolean(),
-  renewalRequired: z.boolean(),
 });
 export const signInMethodsSchema = z.object({ hub: z.boolean(), local: z.boolean() });
 

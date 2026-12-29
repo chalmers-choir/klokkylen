@@ -29,7 +29,7 @@ export function forgetDeviceData() {
 
 /**
  * Keeps device data for the account that wrote it. When another account signs in on the same device, the previous
- * account's drafts are removed first. A signed-out device keeps them, so the same member can renew and continue.
+ * account's drafts are removed first. A signed-out device keeps them, so the same member can sign back in and continue.
  */
 export function claimDeviceData(accountId: string) {
   try {

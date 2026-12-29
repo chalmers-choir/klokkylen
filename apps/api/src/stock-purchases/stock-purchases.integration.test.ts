@@ -338,7 +338,7 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
     const files = receiptFiles(db, storage);
     const api = createApp(client, {
       receiptStorage: files,
-      resolveViewer: async () => ({ accountId: account!.id, name: "Test", adminAccess: async () => "granted" }),
+      resolveViewer: async () => ({ accountId: account!.id, name: "Test", admin: true }),
     });
     const path = "/api/stock-purchases/" + id + "/images";
     const post = (body: unknown) => api.request(path, { method: "POST", body: JSON.stringify(body) });

@@ -28,7 +28,6 @@ test("local sign-in issues real sessions for the local admin and member", async 
     accountId: expect.any(String),
     name: "Lokal admin",
     admin: true,
-    renewalRequired: false,
   });
   expect((await app.request("/api/liquor", { headers: admin.headers })).status).toBe(200);
 
@@ -37,7 +36,6 @@ test("local sign-in issues real sessions for the local admin and member", async 
     accountId: expect.any(String),
     name: "Lokal medlem",
     admin: false,
-    renewalRequired: false,
   });
   expect((await app.request("/api/products/fridge", { headers: member.headers })).status).toBe(200);
   expect((await app.request("/api/liquor", { headers: member.headers })).status).toBe(403);

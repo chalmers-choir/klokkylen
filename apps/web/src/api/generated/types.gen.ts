@@ -135,7 +135,6 @@ export type GetSessionResponses = {
         accountId: string;
         name: string | null;
         admin: boolean;
-        renewalRequired: boolean;
     };
 };
 

@@ -113,8 +113,7 @@ export const zGetSignInMethodsResponse = z.object({
 export const zGetSessionResponse = z.object({
     accountId: z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/),
     name: z.string().nullable(),
-    admin: z.boolean(),
-    renewalRequired: z.boolean()
+    admin: z.boolean()
 });
 
 /**

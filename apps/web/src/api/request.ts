@@ -5,7 +5,6 @@ import type { ErrorBody } from "./generated/types.gen";
 const accessMessages = {
   SIGN_IN_REQUIRED: "Logga in med CSK Hub igen.",
   ADMIN_REQUIRED: "Bara Klokkylens administratörer kan göra det här.",
-  HUB_RENEWAL_REQUIRED: "Din CSK Hub-inloggning har gått ut. Förnya den för att fortsätta.",
 } as const;
 type AccessCode = keyof typeof accessMessages;
 

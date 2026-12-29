@@ -15,11 +15,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { hubSignInHref, sameSessionScope, sessionQuery, signOut } from "~/auth/api";
+import { sameSessionScope, sessionQuery, signOut } from "~/auth/api";
 import { SignInPage } from "~/auth/sign-in-page";
 import { WhatsNew } from "~/changelog/whats-new";
 import { pendingReportsQuery } from "~/reports/api";
-import { Alert, AlertTitle } from "~/shared/ui/alert";
 import { Badge } from "~/shared/ui/badge";
 import { Button } from "~/shared/ui/button";
 import { EnvironmentBadge } from "~/shared/ui/environment-badge";
@@ -236,7 +235,6 @@ export function AppLayout() {
 
   const router = useRouter();
   const routeSession = rootRoute.useRouteContext({ select: (context) => context.session });
-  const renewalHref = hubSignInHref(location.href);
   const accessChanged = !sameSessionScope(routeSession, session);
 
   useEffect(() => {
@@ -278,28 +276,6 @@ export function AppLayout() {
         <main
           className={cn("layout-width pt-6 sm:pt-10", session.admin ? "pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-10" : "pb-10")}
         >
-          {session.renewalRequired && (
-            <Alert className="mb-6">
-              <AlertTitle>Din CSK Hub-inloggning har gått ut. Förnya den för att fortsätta administrera.</AlertTitle>
-              <Button
-                variant="link"
-                className="w-fit px-0"
-                nativeButton={false}
-                render={
-                  <a
-                    href={renewalHref}
-                    onClick={(event) => {
-                      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                      event.preventDefault();
-                      void router.navigate({ href: renewalHref, reloadDocument: true });
-                    }}
-                  />
-                }
-              >
-                Förnya inloggningen
-              </Button>
-            </Alert>
-          )}
           {location.pathname === "/" && (
             <WhatsNew key={session.accountId + session.admin} accountId={session.accountId} admin={session.admin} />
           )}

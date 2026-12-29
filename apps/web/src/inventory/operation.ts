@@ -36,7 +36,7 @@ export async function submitInventoryOperation<T>(
     complete();
     return result;
   } catch (error) {
-    // An interrupted request may have committed. Keep its key through retries and renewal.
+    // An interrupted request may have committed. Keep its key through retries and signing back in.
     if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 401 && error.status !== 403) complete();
     throw error;
   }

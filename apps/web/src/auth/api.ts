@@ -44,7 +44,7 @@ function readReply<T>({ data, error, response }: { data?: T; error?: unknown; re
 }
 
 export function sameSessionScope(previous: Session | null | undefined, next: Session | null | undefined) {
-  return previous?.accountId === next?.accountId && previous?.admin === next?.admin && previous?.renewalRequired === next?.renewalRequired;
+  return previous?.accountId === next?.accountId && previous?.admin === next?.admin;
 }
 
 async function clearPreviousScope(client: QueryClient, next: Session | null) {
@@ -74,7 +74,6 @@ export function watchSessionAccess(client: QueryClient) {
           : {
               ...previous,
               admin: false,
-              renewalRequired: code === "HUB_RENEWAL_REQUIRED",
             };
       await clearPreviousScope(client, session);
       if (client.getQueryData(sessionQuery.queryKey) === previous) client.setQueryData(sessionQuery.queryKey, session);

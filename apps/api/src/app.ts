@@ -31,7 +31,7 @@ export type AppOptions = {
   resolveViewer: ResolveViewer;
   /** Public origins that may send state-changing requests besides the request URL's own, such as `APP_ORIGIN`. */
   trustedOrigins?: readonly string[];
-  /** Sign-in, renewal, session and sign-out routes. They don't require a session. */
+  /** Sign-in, session and sign-out routes. They don't require a session. */
   authRoutes?: Hono;
   /** Per-client request limits; generous by default. */
   rateLimits?: RateLimits;

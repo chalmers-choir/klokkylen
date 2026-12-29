@@ -96,13 +96,12 @@ async function metadataOnly(): Promise<never> {
 const hub: HubSignIn = {
   begin: metadataOnly,
   finish: metadataOnly,
-  fetchUserInfo: metadataOnly,
   issuer: "https://hub.invalid",
   secure: true,
   cookies: createAuthCookies({ origin: new URL("https://app.invalid"), repository: "klokkylen", cookieSecret: "x".repeat(32) }),
 };
 const client = postgres("postgres://openapi.invalid/none");
-const app = createApp(client, accessWith(client, { hub, localSignIn: true, tokenKey: Buffer.alloc(32) }));
+const app = createApp(client, accessWith(client, { hub, localSignIn: true }));
 
 const paths: Record<string, Record<string, ReturnType<typeof describe>>> = {};
 const undescribed = new Set<string>();

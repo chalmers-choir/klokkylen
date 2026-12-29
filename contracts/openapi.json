@@ -69,16 +69,12 @@
                     },
                     "admin": {
                       "type": "boolean"
-                    },
-                    "renewalRequired": {
-                      "type": "boolean"
                     }
                   },
                   "required": [
                     "accountId",
                     "name",
-                    "admin",
-                    "renewalRequired"
+                    "admin"
                   ]
                 }
               }

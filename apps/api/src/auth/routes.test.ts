@@ -44,12 +44,9 @@ test("Hub login cookie is bound to the app, state and return path; callbacks cle
         issuer: "https://hub.test",
         subject: "member",
         displayName: null,
-        hubAccessToken: "synthetic",
-        hubTokenExpiresAt: new Date(Date.now() + 60_000),
         admin: false,
       };
     },
-    fetchUserInfo: async () => ({}),
     cookies,
     issuer: "https://hub.test",
     secure: true,
