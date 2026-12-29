@@ -2369,7 +2369,7 @@ export type GetHealthErrors = {
     503: {
         status: 'unavailable';
         version: string;
-        environment?: 'development' | 'test' | 'preview' | 'staging' | 'production';
+        environment?: 'development' | 'test' | 'staging' | 'production';
     };
     /**
      * The request was refused or failed.
@@ -2386,7 +2386,7 @@ export type GetHealthResponses = {
     200: {
         status: 'ok';
         version: string;
-        environment?: 'development' | 'test' | 'preview' | 'staging' | 'production';
+        environment?: 'development' | 'test' | 'staging' | 'production';
     };
 };
 
