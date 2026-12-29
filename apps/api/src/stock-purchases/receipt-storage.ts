@@ -8,6 +8,9 @@ import { log } from "../log";
 type Image = typeof images.$inferSelect;
 export type ReceiptFiles = ReturnType<typeof receiptFiles>;
 
+const detachedReceiptBatchSize = 25;
+const maxDetachedReceiptsPerRun = 1000;
+
 export function receiptFiles(db: PostgresJsDatabase, objects: Storage) {
   const files = fileStorage(db, objects, { retentionDays: 90 });
   async function remove(tx: Parameters<typeof files.retire>[0], row: Image) {
@@ -29,19 +32,19 @@ export function receiptFiles(db: PostgresJsDatabase, objects: Storage) {
       // Physical purchase deletion clears the FK. A void keeps the purchase and its evidence.
       const startedAt = new Date();
       let detached = 0;
-      for (let batch = 0; batch < 40; batch++) {
+      for (let batches = 0; batches < maxDetachedReceiptsPerRun / detachedReceiptBatchSize; batches++) {
         const count = await db.transaction(async (tx) => {
           const batch = await tx
             .select()
             .from(images)
             .where(and(isNull(images.purchaseId), isNotNull(images.fileId), lte(images.uploadedAt, startedAt)))
-            .limit(25)
+            .limit(detachedReceiptBatchSize)
             .for("update", { skipLocked: true });
           for (const row of batch) await remove(tx, row);
           return batch.length;
         });
         detached += count;
-        if (count < 25) break;
+        if (count < detachedReceiptBatchSize) break;
       }
       const result = await files.cleanup();
       if (result.failed) log.error("receipt.cleanup_failed", result);
