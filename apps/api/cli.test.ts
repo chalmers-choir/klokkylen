@@ -21,6 +21,8 @@ test("non-interactive help lists commands and warns about production", () => {
   expect(code).toBe(0);
   expect(output).toContain("PRODUCTION");
   expect(output).toContain("bun cli.ts db check");
+  expect(output).toContain("bun cli.ts storage cleanup --yes");
+  expect(run(["storage", "cleanup"]).code).toBe(2);
   expect(run(["unknown"]).code).toBe(2);
 });
 
@@ -40,6 +42,9 @@ test("failed checks return nonzero without exposing configuration", () => {
   expect(storage.code).toBe(1);
   expect(storage.output).toContain("Check service status and configuration");
   expect(storage.output).not.toContain("secret-key");
+  const cleanup = run(["storage", "cleanup", "--yes"]);
+  expect(cleanup.code).toBe(1);
+  expect(cleanup.output).not.toContain("secret-key");
   const { output, code } = run(["health"]);
   expect(code).toBe(1);
   expect(output).not.toContain("secret-invalid-port");

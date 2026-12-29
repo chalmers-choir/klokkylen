@@ -37,18 +37,14 @@ const app = createApp(client, {
 const server = Bun.serve({ hostname: env.API_HOST ?? "127.0.0.1", port, fetch: app.fetch });
 
 let stopping = false;
-let nextSweep: Timer | undefined;
-let sweeping: Promise<void> | undefined;
-if (storage) {
-  const sweep = () => {
-    sweeping = withLogContext({ requestId: crypto.randomUUID() }, () =>
-      storage.cleanup().catch((error: unknown) => log.error("job.failed", { job: "receipt_cleanup", err: error })),
-    ).then(() => {
-      if (!stopping) nextSweep = setTimeout(sweep, 60 * 60 * 1000);
-    });
-  };
-  sweep();
-}
+const cleanup =
+  storage &&
+  withLogContext({ requestId: crypto.randomUUID() }, () =>
+    storage
+      .cleanup()
+      .then((result) => log.info("job.completed", { job: "receipt_cleanup", ...result }))
+      .catch((error: unknown) => log.error("job.failed", { job: "receipt_cleanup", err: error })),
+  );
 
 // Deployed stacks only: the health page in Grafana reads these.
 const stopChecks =
@@ -73,9 +69,8 @@ async function shutdown(signal: string) {
     log.error("app.stop_forced", { afterMs: shutdownLimitMs });
     process.exit(1);
   }, shutdownLimitMs).unref();
-  clearTimeout(nextSweep);
   stopChecks?.();
-  await Promise.all([server.stop(), sweeping]);
+  await Promise.all([server.stop(), cleanup]);
   await client!.end();
   process.exit(0);
 }

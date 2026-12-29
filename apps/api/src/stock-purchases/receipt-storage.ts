@@ -1,6 +1,6 @@
 import type { Storage } from "@chalmers-choir/storage";
 import { fileStorage } from "@chalmers-choir/storage/files";
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { receiptAttachments as images } from "../db/schema";
 import { log } from "../log";
@@ -27,17 +27,25 @@ export function receiptFiles(db: PostgresJsDatabase, objects: Storage) {
     },
     async cleanup() {
       // Physical purchase deletion clears the FK. A void keeps the purchase and its evidence.
-      await db.transaction(async (tx) => {
-        const detached = await tx
-          .select()
-          .from(images)
-          .where(and(isNull(images.purchaseId), isNotNull(images.fileId)))
-          .limit(25)
-          .for("update", { skipLocked: true });
-        for (const row of detached) await remove(tx, row);
-      });
+      const startedAt = new Date();
+      let detached = 0;
+      for (let batch = 0; batch < 40; batch++) {
+        const count = await db.transaction(async (tx) => {
+          const batch = await tx
+            .select()
+            .from(images)
+            .where(and(isNull(images.purchaseId), isNotNull(images.fileId), lte(images.uploadedAt, startedAt)))
+            .limit(25)
+            .for("update", { skipLocked: true });
+          for (const row of batch) await remove(tx, row);
+          return batch.length;
+        });
+        detached += count;
+        if (count < 25) break;
+      }
       const result = await files.cleanup();
       if (result.failed) log.error("receipt.cleanup_failed", result);
+      return { detached, ...result };
     },
   };
 }

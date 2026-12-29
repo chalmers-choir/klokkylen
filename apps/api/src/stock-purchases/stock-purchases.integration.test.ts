@@ -327,10 +327,10 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
           S3_SECRET_ACCESS_KEY: "test",
         };
     const storage = receiptStorage(settings)!;
-    async function checkStorage() {
-      const cli = Bun.spawn([process.execPath, "cli.ts", "storage", "check"], {
+    async function storageCommand(command: "check" | "cleanup") {
+      const cli = Bun.spawn([process.execPath, "cli.ts", "storage", command, ...(command === "cleanup" ? ["--yes"] : [])], {
         cwd: resolve(import.meta.dir, "../.."),
-        env: { PATH: process.env.PATH, DATABASE_URL: process.env.TEST_DATABASE_URL, ...settings },
+        env: { PATH: process.env.PATH, DATABASE_URL: process.env.TEST_DATABASE_URL, APP_ORIGIN: "http://127.0.0.1:5175", ...settings },
       });
       return { output: await new Response(cli.stdout).text(), code: await cli.exited };
     }
@@ -374,7 +374,7 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
     expect(download.headers.get("x-content-type-options")).toBe("nosniff");
     expect(new Uint8Array(await download.bytes())).toEqual(png);
     const before = [...objects.keys()];
-    const complete = await checkStorage();
+    const complete = await storageCommand("check");
     expect(complete.output).toContain("Receipt images: 2. Missing from storage: 0.");
     expect(complete.code).toBe(0);
     expect([...objects.keys()]).toEqual(before);
@@ -386,7 +386,7 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
     expect(competing.map((r) => r.status).sort()).toEqual([204, 404]);
     await storage.delete(lostKey);
     await expect(files.check()).rejects.toBeDefined();
-    const incomplete = await checkStorage();
+    const incomplete = await storageCommand("check");
     expect(incomplete.output).toContain("Receipt images: 2. Missing from storage: 1.");
     expect(incomplete.code).toBe(1);
     await storage.write(lostKey, png, "image/png");
@@ -397,11 +397,67 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
     expect(retained.length).toBe(3);
     await client`delete from klokkylen.purchase_receipts where record_id=${id}`;
     await files.cleanup();
-    await client`update storage_file set delete_after=now()-interval '1 day' where delete_after is not null`;
-    await files.cleanup();
+    await client`update storage_file set delete_after=now()-interval '2 days' where delete_after is not null`;
+    // A retired backlog is maintenance work, not an unavailable receipt store.
+    await files.check();
+    const cleaned = await storageCommand("cleanup");
+    expect(cleaned.code).toBe(0);
+    expect(cleaned.output).toContain("Failed deletes: 0.");
     expect((await storage.list("files/")).keys).toEqual([]);
     await client`insert into klokkylen.purchase_receipts(record_id) values (${id})`;
   } finally {
     await server.stop(true);
+  }
+});
+
+test("cleanup retires detached receipts across batches and leaves live evidence intact", async () => {
+  const beer = await register();
+  const response = await request("/stock-purchases", "POST", {
+    effectiveAt: minutesAgo(1),
+    lines: [{ productId: beer.id, quantity: 1, netAmountMinor: 1000 }],
+  });
+  const { id: purchaseId } = (await response.json()) as StockPurchase;
+  const [account] =
+    await client`insert into klokkylen.accounts(issuer,subject) values ('receipt-batch-test',${crypto.randomUUID()}) returning id`;
+  const detached = Array.from({ length: 26 }, () => crypto.randomUUID());
+  const active = crypto.randomUUID();
+  for (const id of [...detached, active]) {
+    await client`insert into storage_file(id,digest) values (${id}, repeat('a', 64))`;
+    await client`insert into klokkylen.receipt_attachments(id,purchase_id,file_id,content_type,size,position,uploaded_by)
+      values (${id}, ${id === active ? purchaseId : null}, ${id}, 'image/png', 12, 0, ${account!.id})`;
+  }
+  const requested: string[] = [];
+  const garage = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(req) {
+      requested.push(new URL(req.url).pathname);
+      return new Response(null, { status: 204 });
+    },
+  });
+  try {
+    const objects = receiptStorage({
+      S3_ENDPOINT: garage.url.origin,
+      S3_REGION: "garage",
+      S3_BUCKET: "klokkylen-local",
+      S3_ACCESS_KEY_ID: "fixture",
+      S3_SECRET_ACCESS_KEY: "fixture",
+    })!;
+    const result = await receiptFiles(drizzle({ client }), objects).cleanup();
+    expect(result).toMatchObject({ detached: 26, deleted: 0, failed: 0 });
+    expect(
+      await client`select id from klokkylen.receipt_attachments where id in ${client(detached)}
+      and file_id is null and position is null and retired_at is not null`,
+    ).toHaveLength(26);
+    expect(
+      await client`select id from storage_file where id in ${client(detached)}
+      and delete_after > now() + interval '89 days'`,
+    ).toHaveLength(26);
+    const [live] = await client`select a.file_id, a.position, a.retired_at, f.delete_after from klokkylen.receipt_attachments a
+      join storage_file f on f.id = a.file_id where a.id = ${active}`;
+    expect(live).toEqual({ file_id: active, position: 0, retired_at: null, delete_after: null });
+    expect(requested).toEqual([]);
+  } finally {
+    await garage.stop(true);
   }
 });
