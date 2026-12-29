@@ -1,3 +1,4 @@
+import { authSessions, consumedLogins, logoutEvents } from "@chalmers-choir/auth/db";
 import { storedFiles } from "@chalmers-choir/storage/files";
 import { containers, maxAlcoholFreeAbv, productKinds, shelves, type CatalogueFieldsChanged } from "@klokkylen/contracts/catalogue";
 import { sql } from "drizzle-orm";
@@ -21,7 +22,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-export { storedFiles };
+export { authSessions, consumedLogins, logoutEvents, storedFiles };
 export const klokkylen = pgSchema("klokkylen");
 
 export const inventoryOperations = klokkylen.table(
@@ -202,24 +203,20 @@ export const drinkHearts = klokkylen.table(
 );
 
 /**
- * A four-hour Klokkylen session. Only the digest of its token is stored. The Hub access token lets
- * the server recheck the admin claim through UserInfo until the token expires.
+ * Klokkylen-specific role state and encrypted Hub token, attached to the shared session.
  */
-export const sessions = klokkylen.table(
-  "sessions",
-  {
-    tokenDigest: text("token_digest").primaryKey(),
-    accountId: uuid("account_id")
-      .notNull()
-      .references(() => accounts.id, { onDelete: "cascade" }),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    encryptedHubToken: text("encrypted_hub_token"),
-    hubTokenExpiresAt: timestamp("hub_token_expires_at", { withTimezone: true }).notNull(),
-    admin: boolean().notNull(),
-    adminCheckedAt: timestamp("admin_checked_at", { withTimezone: true }).notNull(),
-  },
-  (table) => [index("sessions_expires_idx").on(table.expiresAt)],
-);
+export const sessionDetails = klokkylen.table("session_details", {
+  tokenDigest: text("token_digest")
+    .primaryKey()
+    .references(() => authSessions.tokenDigest, { onDelete: "cascade" }),
+  accountId: uuid("account_id")
+    .notNull()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  encryptedHubToken: text("encrypted_hub_token"),
+  hubTokenExpiresAt: timestamp("hub_token_expires_at", { withTimezone: true }).notNull(),
+  admin: boolean().notNull(),
+  adminCheckedAt: timestamp("admin_checked_at", { withTimezone: true }).notNull(),
+});
 
 export const wishGroups = klokkylen.table(
   "wish_groups",

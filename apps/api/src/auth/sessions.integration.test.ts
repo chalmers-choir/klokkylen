@@ -1,9 +1,9 @@
 import { afterAll, expect, test } from "bun:test";
-import { createAuthCookies } from "@chalmers-choir/auth";
+import { createAuthCookies, sessionDigest } from "@chalmers-choir/auth";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { testDatabase } from "../db/test-database";
 import { klokkylenRolesClaim } from "./hub-roles";
-import { createSessions, pruneExpiredSessions, sessionCookie } from "./sessions";
+import { createSessions, pruneExpiredSessions, sessionCookie, sessionStore } from "./sessions";
 
 const client = testDatabase();
 afterAll(async () => client.end());
@@ -32,6 +32,7 @@ function setup(userInfo: (accessToken: string, subject: string) => Promise<Recor
       sessions.issue({
         issuer: "https://hub.test",
         subject: crypto.randomUUID(),
+        sid: crypto.randomUUID(),
         displayName: "Sexmästare",
         hubAccessToken: "hub-token-" + crypto.randomUUID(),
         hubTokenExpiresAt: new Date(now.getTime() + hubTokenLifetimeMs),
@@ -195,10 +196,10 @@ test("pruning removes expired credentials and preserves unexpired sessions", asy
   const active = await sessions.issueLocal("admin");
   now.setUTCHours(4);
   const result = await pruneExpiredSessions(db, now);
-  expect(result.count).toBeGreaterThanOrEqual(1);
+  expect(result.sessions).toBeGreaterThanOrEqual(1);
   expect(await sessions.resolveViewer(headers(expired.token))).toBeNull();
   expect(await sessions.resolveViewer(headers(active.token))).not.toBeNull();
-  expect((await pruneExpiredSessions(db, now)).count).toBe(0);
+  expect((await pruneExpiredSessions(db, now)).sessions).toBe(0);
   await sessions.end(headers(active.token));
 });
 
@@ -215,11 +216,44 @@ test("rejects existing cookies after the configured Hub issuer changes", async (
   expect(await sessions.resolveViewer(headers(token))).toBeNull();
 });
 
+test("shared rows contain verified Hub identity only for Hub sessions and cascade their details", async () => {
+  const t = setup(async () => adminClaims);
+  const member = await t.signIn(true);
+  const local = await t.sessions.issueLocal("member");
+  const [hub] = await client`select s.issuer, s.subject, s.sid, s.data, a.issuer as account_issuer, a.subject as account_subject
+    from auth_session s join klokkylen.session_details d using (token_digest)
+    join klokkylen.accounts a on a.id = d.account_id where token_digest = ${sessionDigest(member.token)}`;
+  expect(hub).toMatchObject({ issuer: "https://hub.test", subject: hub!.account_subject, sid: expect.any(String), data: {} });
+  expect(hub!.issuer).toBe(hub!.account_issuer);
+  const [localRow] = await client`select issuer, subject, sid, data from auth_session where token_digest = ${sessionDigest(local.token)}`;
+  expect(localRow).toEqual({ issuer: null, subject: null, sid: null, data: {} });
+  await t.sessions.end(headers(member.token));
+  expect(await client`select token_digest from klokkylen.session_details where token_digest = ${sessionDigest(member.token)}`).toHaveLength(
+    0,
+  );
+  expect(await client`select id from klokkylen.accounts where id = ${member.accountId}`).toHaveLength(1);
+});
+
+test("consumes login state once across processes and cleans the expired marker", async () => {
+  const db = drizzle({ client });
+  const at = Date.now();
+  const first = sessionStore(db, () => at);
+  const second = sessionStore(db, () => at);
+  const digest = sessionDigest(crypto.randomUUID());
+  expect((await Promise.all([first.consumeLogin(digest, at + minute), second.consumeLogin(digest, at + minute)])).sort()).toEqual([
+    false,
+    true,
+  ]);
+  expect(await first.consumeLogin(digest, at + minute)).toBe(false);
+  expect(await sessionStore(db, () => at + minute).cleanup()).toMatchObject({ logins: expect.any(Number) });
+  expect(await client`select digest from auth_login where digest = ${digest}`).toHaveLength(0);
+});
+
 test("stores encrypted Hub tokens and ends Hub sessions when the key rotates", async () => {
   const original = setup(async () => adminClaims);
   const { token, accountId } = await original.signIn(true);
   const local = await original.sessions.issueLocal("admin");
-  const [stored] = await client`select encrypted_hub_token from klokkylen.sessions where account_id = ${accountId}`;
+  const [stored] = await client`select encrypted_hub_token from klokkylen.session_details where account_id = ${accountId}`;
   expect(stored!.encrypted_hub_token).not.toContain("hub-token-");
 
   const rotated = createSessions(drizzle({ client: client }), {

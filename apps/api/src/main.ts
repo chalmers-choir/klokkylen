@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { createApp } from "./app";
 import { createAccess } from "./auth";
 import { configureHub } from "./auth/hub";
+import { sessionStore } from "./auth/sessions";
 import { openDatabase } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
 import { log } from "./log";
@@ -23,7 +24,7 @@ const release = readRelease(env);
 const port = readPort(env);
 const client = openDatabase(env);
 if (!client) throw new Error("DATABASE_URL is required");
-const auth = configureHub(env);
+const auth = configureHub(env, sessionStore(drizzle({ client })).consumeLogin);
 const objects = receiptStorage(env);
 const storage = objects && receiptFiles(drizzle({ client }), objects);
 const app = createApp(client, {

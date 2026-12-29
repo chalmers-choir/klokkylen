@@ -47,7 +47,7 @@ Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/call
 | `COOKIE_SECRET`                        | `openssl rand -base64 32`. Signs sign-in and session cookies. Changing it signs users out.        |
 | `HUB_TOKEN_KEY`                        | Another `openssl rand -base64 32`. Encrypts stored Hub tokens. Changing it signs Hub members out. |
 
-[Who may do what](architecture.md#sign-in-and-access) is described in the architecture guide. Adopting shared cookie signing requires one new login. Back-channel logout remains deferred; keep admin renewal and the four-hour session limit until end-to-end revocation is verified. When switching to another Hub issuer, empty `klokkylen.sessions` before letting people in.
+[Who may do what](architecture.md#sign-in-and-access) is described in the architecture guide. Adopting shared session storage requires one new login; existing sessions are discarded, but accounts and audit history remain. Back-channel logout remains deferred; keep admin renewal and the four-hour session limit until end-to-end revocation is verified. When switching to another Hub issuer, empty `public.auth_session` and `klokkylen.session_details` before letting people in.
 
 ## Receipt images
 
@@ -92,6 +92,6 @@ Expired sessions are refused at once and removed when someone signs in. To clear
 ## Backup and restore
 
 - Back up PostgreSQL and the receipt bucket together. Include both klokkylen.receipt_attachments and public.storage_file. The latter holds the verification digest and deletion deadline for new files.
-- Leave sessions out of database dumps: `pg_dump --exclude-table-data=klokkylen.sessions`. They hold encrypted Hub tokens.
-- After a restore, run `TRUNCATE TABLE klokkylen.sessions` before letting people in, and keep `klokkylen.accounts`, which the audit trail refers to. Check that an old cookie gets 401 from `/api/auth/session`.
+- Leave ephemeral authentication data out of database dumps: use `--exclude-table-data` for `public.auth_session`, `public.auth_login`, `public.auth_logout` and `klokkylen.session_details`. The details hold encrypted Hub tokens.
+- After a restore, run `TRUNCATE TABLE public.auth_session, klokkylen.session_details, public.auth_login, public.auth_logout` before letting people in, and keep `klokkylen.accounts`, which the audit trail refers to. Check that an old cookie gets 401 from `/api/auth/session`.
 - Before the API runs with S3 settings again, run `bun cli.ts storage check` with them. It must find no missing receipt images. The API's clean-up deletes images that the restored database marks as removed.
