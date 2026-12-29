@@ -330,7 +330,14 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
     async function storageCommand(command: "check" | "cleanup") {
       const cli = Bun.spawn([process.execPath, "cli.ts", "storage", command, ...(command === "cleanup" ? ["--yes"] : [])], {
         cwd: resolve(import.meta.dir, "../.."),
-        env: { PATH: process.env.PATH, DATABASE_URL: process.env.TEST_DATABASE_URL, APP_ORIGIN: "http://127.0.0.1:5175", ...settings },
+        env: {
+          PATH: process.env.PATH,
+          NODE_ENV: "test",
+          ENVIRONMENT: "test",
+          DATABASE_URL: process.env.TEST_DATABASE_URL,
+          APP_ORIGIN: "http://127.0.0.1:5175",
+          ...settings,
+        },
       });
       return { output: await new Response(cli.stdout).text(), code: await cli.exited };
     }

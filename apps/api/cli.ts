@@ -3,14 +3,15 @@ import { SQL } from "bun";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { pruneExpiredSessions } from "./src/auth/sessions";
 import { openDatabase } from "./src/db/connection";
-import { readPort } from "./src/runtime";
+import { defaultPort, readRuntime } from "./src/runtime";
 import { findMissingReceipts, receiptFiles } from "./src/stock-purchases/receipt-storage";
 import { receiptStorage, receiptStatus } from "./src/storage";
 
 const { env } = process;
 
 async function health() {
-  const response = await fetch(`http://127.0.0.1:${readPort(env)}/api/health`, {
+  const { runtime } = readRuntime(env);
+  const response = await fetch(`http://127.0.0.1:${runtime.port ?? defaultPort}/api/health`, {
     signal: AbortSignal.timeout(5000),
     redirect: "error",
   });

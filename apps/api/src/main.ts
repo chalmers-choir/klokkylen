@@ -8,7 +8,7 @@ import { sessionStore } from "./auth/sessions";
 import { openDatabase } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
 import { log } from "./log";
-import { readPort, readRelease } from "./runtime";
+import { defaultPort, readRuntime } from "./runtime";
 import { receiptFiles } from "./stock-purchases/receipt-storage";
 import { receiptStorage, receiptStatus } from "./storage";
 
@@ -20,8 +20,8 @@ logCrashes(log);
 const { env } = process;
 
 // Invalid configuration stops the API here, before it listens.
-const release = readRelease(env);
-const port = readPort(env);
+const { runtime, release } = readRuntime(env);
+const port = runtime.port ?? defaultPort;
 const client = openDatabase(env);
 if (!client) throw new Error("DATABASE_URL is required");
 const authSessions = sessionStore(drizzle({ client }));
@@ -32,7 +32,7 @@ const app = createApp(client, {
   release,
   receiptStorage: storage,
   ...createAccess(client, env, auth),
-  trustedOrigins: auth.origin ? [auth.origin.origin] : [],
+  trustedOrigins: runtime.origin ? [runtime.origin] : [],
 });
 
 const server = Bun.serve({ hostname: env.API_HOST ?? "127.0.0.1", port, fetch: app.fetch });
@@ -56,11 +56,11 @@ const authCleanup = withLogContext({ requestId: crypto.randomUUID() }, () =>
 
 // Deployed stacks only: the health page in Grafana reads these.
 const stopChecks =
-  env.NODE_ENV === "production"
+  runtime.mode === "deployed"
     ? reportChecks(
         createFeatureChecks({
           database: () => client`select 1`,
-          origin: auth.origin?.origin,
+          origin: runtime.origin,
           issuer: auth.hub?.issuer,
           storage,
         }),
