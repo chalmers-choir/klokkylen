@@ -1,8 +1,13 @@
 import { expect, spyOn, test } from "bun:test";
 import { createAuthCookies } from "@chalmers-choir/auth";
 import { withLogContext } from "@chalmers-choir/logging";
+import { readRuntime } from "../runtime";
 import { configureHub } from "./hub";
 import { sessionLifetimeMs } from "./sessions";
+
+function hubFor(env: NodeJS.ProcessEnv, consumeLogin?: Parameters<typeof configureHub>[2]) {
+  return configureHub(readRuntime(env).runtime, env, consumeLogin);
+}
 
 const complete = {
   NODE_ENV: "test",
@@ -14,15 +19,15 @@ const complete = {
 };
 
 test("signs the sign-in cookie with its own key, not the Hub client secret", () => {
-  const { hub, status } = configureHub(complete);
+  const { hub, status } = hubFor(complete);
   expect(hub?.cookies.name("login")).toBe("klokkylen_login");
   expect(status).toBe("✓ Hub sign-in");
-  expect(configureHub({ NODE_ENV: "development" })).toMatchObject({ hub: undefined, status: "✗ Hub sign-in disabled" });
-  expect(() => configureHub({ ...complete, COOKIE_SECRET: "" })).toThrow("COOKIE_SECRET");
-  expect(() => configureHub({ ...complete, OIDC_ISSUER: "http://hub.example" })).toThrow("OIDC_ISSUER");
-  expect(() => configureHub({ ...complete, COOKIE_SECRET: "short" })).toThrow("at least 32");
+  expect(hubFor({ NODE_ENV: "development" })).toMatchObject({ hub: undefined, status: "✗ Hub sign-in disabled" });
+  expect(() => hubFor({ ...complete, COOKIE_SECRET: "" })).toThrow("COOKIE_SECRET");
+  expect(() => hubFor({ ...complete, OIDC_ISSUER: "http://hub.example" })).toThrow("OIDC_ISSUER");
+  expect(() => hubFor({ ...complete, COOKIE_SECRET: "short" })).toThrow("at least 32");
   const reused = "s".repeat(40);
-  expect(() => configureHub({ ...complete, OIDC_CLIENT_SECRET: reused, COOKIE_SECRET: reused })).toThrow("separate random secret");
+  expect(() => hubFor({ ...complete, OIDC_CLIENT_SECRET: reused, COOKIE_SECRET: reused })).toThrow("separate random secret");
 });
 
 test("uses the deployment's matching Hub issuer and app origin, never loopback in production", () => {
@@ -34,21 +39,22 @@ test("uses the deployment's matching Hub issuer and app origin, never loopback i
     const env = {
       ...complete,
       NODE_ENV: "production",
+      APP_VERSION: "1.0.0",
       ENVIRONMENT,
       APP_ORIGIN: "https://" + prefix + "klokkylen.chalmerssangkor.se",
       OIDC_ISSUER: "https://" + prefix + "portal.chalmerssangkor.se/api/auth",
     };
-    const { hub } = configureHub(env);
+    const { hub } = hubFor(env);
     expect(hub?.issuer).toBe(env.OIDC_ISSUER);
     expect(hub?.cookies.name("session")).toBe("__Host-klokkylen_session");
     expect(hub?.secure).toBe(true);
-    expect(() => configureHub({ ...env, APP_ORIGIN: complete.APP_ORIGIN })).toThrow("APP_ORIGIN");
-    expect(() => configureHub({ ...env, OIDC_ISSUER: complete.OIDC_ISSUER })).toThrow("OIDC_ISSUER");
+    expect(() => hubFor({ ...env, APP_ORIGIN: complete.APP_ORIGIN })).toThrow("APP_ORIGIN");
+    expect(() => hubFor({ ...env, OIDC_ISSUER: complete.OIDC_ISSUER })).toThrow("OIDC_ISSUER");
   }
 });
 
-test("preserves cookie signing compatibility and uses the four-hour session limit", () => {
-  const cookies = configureHub(complete).hub!.cookies;
+test("preserves cookie signing compatibility and preserves the app session limit", () => {
+  const cookies = hubFor(complete).hub!.cookies;
   expect(cookies.sessionLifetimeMs).toBe(sessionLifetimeMs);
   const oldCookies = createAuthCookies({
     origin: new URL(complete.APP_ORIGIN),
@@ -64,7 +70,7 @@ test("preserves cookie signing compatibility and uses the four-hour session limi
 });
 
 test("calls Hub with the current request ID", async () => {
-  const { hub } = configureHub(complete);
+  const { hub } = hubFor(complete);
   const sent: (string | null)[] = [];
   const fetch = spyOn(globalThis, "fetch").mockImplementation((async (_url: string, init?: RequestInit) => {
     sent.push(new Headers(init?.headers).get("x-request-id"));
@@ -80,7 +86,7 @@ test("calls Hub with the current request ID", async () => {
 
 test("refuses a previously consumed login transaction before contacting Hub", async () => {
   const digests: string[] = [];
-  const { hub } = configureHub(complete, async (digest) => {
+  const { hub } = hubFor(complete, async (digest) => {
     digests.push(digest);
     return false;
   });

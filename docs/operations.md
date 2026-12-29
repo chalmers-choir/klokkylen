@@ -34,7 +34,7 @@ The names follow the [application contract](https://github.com/chalmers-choir/.g
 | `API_HOST`, `PORT`                                                          | Set by the image.                                                                                                                                            |
 | `TRUSTED_PROXIES` (web)                                                     | The HTTPS proxy's network, so rate limits see the visitor's address.                                                                                         |
 
-The image sets `NODE_ENV=production` and `APP_VERSION`; a version from Compose is ignored. Startup requires the matching deployed HTTPS `APP_ORIGIN`, a valid `ENVIRONMENT` and version. Local development and tests use their explicit `NODE_ENV` and can omit the origin and environment. The latter is omitted from health responses when unset. The API listens on port 3000 unless a valid decimal `PORT` is provided.
+The image sets `NODE_ENV=production` and `APP_VERSION`; a version from Compose is ignored. Startup requires the matching deployed HTTPS `APP_ORIGIN`, a valid `ENVIRONMENT` and version. Local development and tests use their explicit `NODE_ENV` and can omit the origin and environment. The latter is omitted from health responses when unset. The API listens on port 3000 unless a valid decimal `PORT` is provided. Authentication, receipt storage and normal logging consume the same validated runtime; storage maintenance validates it only when accessing the bucket.
 
 ## Hub sign-in
 

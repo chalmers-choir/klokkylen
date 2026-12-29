@@ -3,9 +3,11 @@
 import { createApp } from "./app";
 import { accessWith } from "./auth";
 import { testDatabase } from "./db/test-database";
+import { configureLog } from "./log";
 import { defaultPort, readRuntime } from "./runtime";
 
 const { runtime, release } = readRuntime(process.env);
+configureLog(runtime.public);
 
 const client = testDatabase();
 const app = createApp(client, {
