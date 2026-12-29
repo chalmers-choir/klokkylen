@@ -34,7 +34,8 @@ async function database() {
 async function withReceiptStorage<T>(
   action: (db: PostgresJsDatabase, bucket: NonNullable<ReturnType<typeof receiptStorage>>) => Promise<T>,
 ) {
-  const bucket = receiptStorage(env);
+  const { runtime } = readRuntime(env);
+  const bucket = receiptStorage(runtime, env);
   if (!bucket) {
     console.log(receiptStatus(bucket));
     throw new Error();

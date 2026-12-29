@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { createAuthCookies } from "@chalmers-choir/auth";
 import { createAccess, localSignInEnabled } from ".";
 import { createApp } from "../app";
+import { readRuntime } from "../runtime";
 import { configureHub, type HubSignIn } from "./hub";
 import { authRoutes, localPath } from "./routes";
 import type { Sessions } from "./sessions";
@@ -18,7 +19,8 @@ test("enables local sign-in only in development against the local database", () 
 });
 
 test("without a database nobody can sign in", async () => {
-  const app = createApp(undefined, createAccess(undefined, { NODE_ENV: "test" }, configureHub({ NODE_ENV: "test" })));
+  const env = { NODE_ENV: "test" };
+  const app = createApp(undefined, createAccess(undefined, env, configureHub(readRuntime(env).runtime, env)));
   expect((await app.request("/api/auth/session")).status).toBe(401);
   expect((await app.request("/api/products/fridge")).status).toBe(401);
 });

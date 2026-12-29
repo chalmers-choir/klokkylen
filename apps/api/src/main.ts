@@ -7,7 +7,7 @@ import { configureHub } from "./auth/hub";
 import { sessionStore } from "./auth/sessions";
 import { openDatabase } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
-import { log } from "./log";
+import { configureLog, log } from "./log";
 import { defaultPort, readRuntime } from "./runtime";
 import { receiptFiles } from "./stock-purchases/receipt-storage";
 import { receiptStorage, receiptStatus } from "./storage";
@@ -21,12 +21,13 @@ const { env } = process;
 
 // Invalid configuration stops the API here, before it listens.
 const { runtime, release } = readRuntime(env);
+configureLog(runtime.public);
+const objects = receiptStorage(runtime, env);
 const port = runtime.port ?? defaultPort;
 const client = openDatabase(env);
 if (!client) throw new Error("DATABASE_URL is required");
 const authSessions = sessionStore(drizzle({ client }));
-const auth = configureHub(env, authSessions.consumeLogin);
-const objects = receiptStorage(env);
+const auth = configureHub(runtime, env, authSessions.consumeLogin);
 const storage = objects && receiptFiles(drizzle({ client }), objects);
 const app = createApp(client, {
   release,

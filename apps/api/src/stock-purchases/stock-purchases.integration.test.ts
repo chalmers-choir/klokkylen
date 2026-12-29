@@ -7,6 +7,7 @@ import { createApp } from "../app";
 import { memberTestApp } from "../auth/member-test-app";
 import { signedInAsAdmin } from "../auth/test-access";
 import { testDatabase } from "../db/test-database";
+import { readRuntime } from "../runtime";
 import { receiptStorage } from "../storage";
 import { receiptFiles } from "./receipt-storage";
 
@@ -326,7 +327,8 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
           S3_ACCESS_KEY_ID: "test",
           S3_SECRET_ACCESS_KEY: "test",
         };
-    const storage = receiptStorage(settings)!;
+    const env = { ...settings, NODE_ENV: "test", ENVIRONMENT: "test", APP_ORIGIN: "http://127.0.0.1:5175" };
+    const storage = receiptStorage(readRuntime(env).runtime, env)!;
     async function storageCommand(command: "check" | "cleanup") {
       const cli = Bun.spawn([process.execPath, "cli.ts", "storage", command, ...(command === "cleanup" ? ["--yes"] : [])], {
         cwd: resolve(import.meta.dir, "../.."),
@@ -443,13 +445,15 @@ test("cleanup retires detached receipts across batches and leaves live evidence 
     },
   });
   try {
-    const objects = receiptStorage({
+    const env = {
+      NODE_ENV: "test",
       S3_ENDPOINT: garage.url.origin,
       S3_REGION: "garage",
       S3_BUCKET: "klokkylen-local",
       S3_ACCESS_KEY_ID: "fixture",
       S3_SECRET_ACCESS_KEY: "fixture",
-    })!;
+    };
+    const objects = receiptStorage(readRuntime(env).runtime, env)!;
     const result = await receiptFiles(drizzle({ client }), objects).cleanup();
     expect(result).toMatchObject({ detached: 26, deleted: 0, failed: 0 });
     expect(

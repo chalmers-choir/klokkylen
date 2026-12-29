@@ -1,15 +1,17 @@
 import { applicationAuth, type LoginTransaction } from "@chalmers-choir/auth";
 import { fetchWithRequestId } from "@chalmers-choir/logging";
+import type { ApplicationRuntime } from "@chalmers-choir/runtime";
 import { hasKlokkylAdminRole } from "./hub-roles";
 import { sessionLifetimeMs, type SignedInMember } from "./sessions";
 
 export const hubCallbackPath = "/api/auth/callback";
 
 export function configureHub(
+  runtime: ApplicationRuntime,
   env: NodeJS.ProcessEnv,
   consumeLogin: (digest: string, expiresAt: number) => Promise<boolean> = async () => false,
 ) {
-  const auth = applicationAuth("klokkylen", env, {
+  const auth = applicationAuth(runtime, env, {
     hub: "optional",
     local: { hub: "optional" },
     sessionLifetimeMs,
