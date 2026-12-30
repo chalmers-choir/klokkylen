@@ -1,0 +1,33 @@
+{
+  "version": "1.3.0",
+  "date": "2026-12-30",
+  "locales": {
+    "sv": {
+      "summary": "Enklare underhåll av Klokkylen.",
+      "changes": [
+        {
+          "title": "Bakom kulisserna",
+          "description": "Webmästeriet kan vid behov städa bort oanvända hanterade kvittofiler via driftpanelen. Dina vanliga funktioner och aktiva kvitton fungerar som tidigare."
+        }
+      ]
+    },
+    "en": {
+      "summary": "Easier maintenance of Klokkylen.",
+      "changes": [
+        {
+          "title": "Behind the scenes",
+          "description": "The web team can reclaim eligible unused managed receipt files through the operations dashboard. Everyday features and active receipts work as before."
+        }
+      ]
+    },
+    "de": {
+      "summary": "Einfachere Wartung von Klokkylen.",
+      "changes": [
+        {
+          "title": "Hinter den Kulissen",
+          "description": "Das Webteam kann nicht mehr benötigte verwaltete Belegdateien über das Betriebs-Dashboard bereinigen. Die gewohnten Funktionen und aktiven Belege bleiben unverändert."
+        }
+      ]
+    }
+  }
+}
