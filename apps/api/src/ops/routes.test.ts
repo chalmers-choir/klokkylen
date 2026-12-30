@@ -106,7 +106,7 @@ function fixture({
   ]);
   const ops = createOpsReceiver(
     runtime,
-    issuer,
+    {},
     checks,
     storageMissing
       ? undefined
@@ -164,16 +164,19 @@ test("disabled Ops routes fail closed even for an authenticated member", async (
     body: { code: "diagnostics_disabled" },
   });
   expect(memberCalls).toBe(0);
-  expect(createOpsReceiver(runtime, undefined, createCheckRunner([]))).toBeUndefined();
+  expect(createOpsReceiver(runtime, {}, createCheckRunner([]))).toBeDefined();
+  expect(() => createOpsReceiver(runtime, { HUB_ISSUER: "https://portal.chalmerssangkor.se/api/auth" }, createCheckRunner([]))).toThrow(
+    "HUB_ISSUER",
+  );
   const wrongApp = applicationRuntime("csk-bookie", {
     NODE_ENV: "production",
     ENVIRONMENT: "staging",
     APP_ORIGIN: "https://staging-bookie.chalmerssangkor.se",
     APP_VERSION: "1.2.3",
   });
-  expect(createOpsReceiver(wrongApp, issuer, createCheckRunner([]))).toBeUndefined();
+  expect(createOpsReceiver(wrongApp, {}, createCheckRunner([]))).toBeUndefined();
   const local = applicationRuntime("klokkylen", { NODE_ENV: "development" });
-  expect(createOpsReceiver(local, issuer, createCheckRunner([]))).toBeUndefined();
+  expect(createOpsReceiver(local, {}, createCheckRunner([]))).toBeUndefined();
 });
 
 test("verifies the machine bearer for every endpoint, not a browser cookie or delegated user", async () => {

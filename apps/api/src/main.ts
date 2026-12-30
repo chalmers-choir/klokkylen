@@ -39,7 +39,7 @@ const checks = createCheckRunner(
     storage,
   }),
 );
-const ops = createOpsReceiver(runtime, auth.hub?.issuer, checks, storage);
+const ops = createOpsReceiver(runtime, env, checks, storage);
 const app = createApp(client, {
   ops,
   release,
