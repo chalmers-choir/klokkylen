@@ -11,7 +11,7 @@ function hubFor(env: NodeJS.ProcessEnv, consumeLogin?: Parameters<typeof configu
 
 const complete = {
   NODE_ENV: "test",
-  OIDC_ISSUER: "https://hub.example",
+  HUB_ISSUER: "https://hub.example",
   OIDC_CLIENT_ID: "klokkylen",
   OIDC_CLIENT_SECRET: "hub-client-secret",
   APP_ORIGIN: "http://127.0.0.1:5175",
@@ -24,7 +24,7 @@ test("signs the sign-in cookie with its own key, not the Hub client secret", () 
   expect(status).toBe("✓ Hub sign-in");
   expect(hubFor({ NODE_ENV: "development" })).toMatchObject({ hub: undefined, status: "✗ Hub sign-in disabled" });
   expect(() => hubFor({ ...complete, COOKIE_SECRET: "" })).toThrow("COOKIE_SECRET");
-  expect(() => hubFor({ ...complete, OIDC_ISSUER: "http://hub.example" })).toThrow("OIDC_ISSUER");
+  expect(() => hubFor({ ...complete, HUB_ISSUER: "http://hub.example" })).toThrow("HUB_ISSUER");
   expect(() => hubFor({ ...complete, COOKIE_SECRET: "short" })).toThrow("at least 32");
   const reused = "s".repeat(40);
   expect(() => hubFor({ ...complete, OIDC_CLIENT_SECRET: reused, COOKIE_SECRET: reused })).toThrow("separate random secret");
@@ -42,14 +42,17 @@ test("uses the deployment's matching Hub issuer and app origin, never loopback i
       APP_VERSION: "1.0.0",
       ENVIRONMENT,
       APP_ORIGIN: "https://" + prefix + "klokkylen.chalmerssangkor.se",
-      OIDC_ISSUER: "https://" + prefix + "portal.chalmerssangkor.se/api/auth",
+      HUB_ISSUER: "",
     };
     const { hub } = hubFor(env);
-    expect(hub?.issuer).toBe(env.OIDC_ISSUER);
+    const expectedIssuer = "https://" + prefix + "portal.chalmerssangkor.se/api/auth";
+    expect(hub?.issuer).toBe(expectedIssuer);
+    expect(hubFor({ ...env, OIDC_ISSUER: expectedIssuer }).hub?.issuer).toBe(expectedIssuer);
+    expect(hubFor({ ...env, OIDC_CLIENT_ID: "", OIDC_CLIENT_SECRET: "" }).hub).toBeUndefined();
     expect(hub?.cookies.name("session")).toBe("__Host-klokkylen_session");
     expect(hub?.secure).toBe(true);
     expect(() => hubFor({ ...env, APP_ORIGIN: complete.APP_ORIGIN })).toThrow("APP_ORIGIN");
-    expect(() => hubFor({ ...env, OIDC_ISSUER: complete.OIDC_ISSUER })).toThrow("OIDC_ISSUER");
+    expect(() => hubFor({ ...env, HUB_ISSUER: complete.HUB_ISSUER })).toThrow("HUB_ISSUER");
   }
 });
 

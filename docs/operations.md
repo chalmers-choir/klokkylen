@@ -38,11 +38,11 @@ The image sets `NODE_ENV=production` and `APP_VERSION`; a version from Compose i
 
 ## Hub sign-in
 
-Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/callback`, the scopes `openid profile` and the `klokkylen-access` claim group. Then set these together. The shared auth configuration validates the deployed application origin and matching Hub issuer. Leave the OIDC settings empty to disable Hub sign-in locally; incomplete OIDC settings stop the API.
+Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/callback`, the scopes `openid profile` and the `klokkylen-access` claim group. Then configure the Login Client and cookie secret together. Shared auth derives the issuer from the validated deployed runtime; local Hub sign-in requires an explicit issuer. Leave the Login Client pair empty to disable Hub sign-in; incomplete credentials stop the API.
 
 | Setting                                | Value                                                                                      |
 | -------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `OIDC_ISSUER`                          | Hub's issuer address                                                                       |
+| `HUB_ISSUER`                           | Explicit Hub issuer for local sign-in; derived in deployed environments.                   |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | From the Login Client                                                                      |
 | `COOKIE_SECRET`                        | `openssl rand -base64 32`. Signs sign-in and session cookies. Changing it signs users out. |
 
@@ -51,10 +51,10 @@ Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/call
 ## CSK Ops diagnostics
 
 Hub authorizes machine clients for the `api:klokkylen.diagnostics.read` scope for this environment's
-canonical Klokkylen origin. The receiver trusts the existing validated Hub issuer and checks the
-signed machine identity, exact audience and required scope. It needs no receiver-side client ID
-or secret. Browser sessions and delegated user tokens do not authorize these endpoints.
-Without a deployed runtime and configured Hub issuer, the receiver returns 503.
+canonical Klokkylen origin. Shared API derives the Hub issuer and audience from the deployed
+runtime and checks the signed machine identity and required scope. It needs neither a Login Client
+nor a receiver-side credential pair. Browser sessions and delegated user tokens do not authorize
+these endpoints. Without a deployed runtime, the receiver returns 503.
 
 - `GET /api/ops/feature-health` observes the application's feature health. Successful
   observations can be reused for 15 seconds; `checkedAt` is their original observation time,
