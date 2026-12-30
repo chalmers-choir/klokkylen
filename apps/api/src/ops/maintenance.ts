@@ -2,19 +2,19 @@ import { createRemoteCommands, type RemoteCommand, type RemoteCommandRuntime } f
 import { log } from "../log";
 import type { ReceiptFiles } from "../stock-purchases/receipt-storage";
 
-export const storageCleanupRoute = "/maintenance/storage-cleanup";
-export const storageCleanupPath = "/api/ops" + storageCleanupRoute;
+export const storageCleanupId = "storage-cleanup";
+export const storageCleanupRoute = `/maintenance/${storageCleanupId}`;
 
 export function isStorageCleanupRequest(method: string, path: string) {
-  return method === "POST" && path === storageCleanupPath;
+  return method === "POST" && path === "/api/ops" + storageCleanupRoute;
 }
 
 /** Expose only the app's bounded managed-file cleanup, never the CLI or arbitrary storage actions. */
 export function storageCommands(runtime: RemoteCommandRuntime, storage?: Pick<ReceiptFiles, "cleanup">) {
-  const registrations: RemoteCommand[] = storage
+  const commands: RemoteCommand[] = storage
     ? [
         {
-          id: "storage-cleanup",
+          id: storageCleanupId,
           group: "Storage",
           label: "Clean up managed storage",
           change: "Retires detached receipt references and reclaims eligible managed receipt files in bounded batches.",
@@ -33,7 +33,7 @@ export function storageCommands(runtime: RemoteCommandRuntime, storage?: Pick<Re
         },
       ]
     : [];
-  return createRemoteCommands(runtime, registrations, {
+  return createRemoteCommands(runtime, commands, {
     audit(event) {
       log.audit(event.phase === "started" ? "ops.maintenance_started" : "ops.maintenance_reported", {
         commandId: event.commandId,

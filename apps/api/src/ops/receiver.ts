@@ -29,27 +29,12 @@ export function createOpsReceiver(
 
   // The issuer has already been validated by the Hub sign-in configuration. The receiver uses
   // the exact environment's public origin and Hub-granted scope, never a browser cookie.
-  const verify = createServiceVerifier(
-    {
-      issuer,
-      resource: runtime.origin,
-      scope: "api:klokkylen.diagnostics.read",
-    },
-    { fetch },
-  );
-  const verifyStorageCleanup = createServiceVerifier(
-    {
-      issuer,
-      resource: runtime.origin,
-      scope: "api:klokkylen.maintenance.storage-cleanup.run",
-    },
-    { fetch },
-  );
+  const verifyScope = (scope: string) => createServiceVerifier({ issuer, resource: runtime.origin, scope }, { fetch });
   const actual: OpsReceiver["runtime"] = { ...runtime.public, environment: runtime.environment };
   return {
     runtime: actual,
-    verify,
-    verifyStorageCleanup,
+    verify: verifyScope("api:klokkylen.diagnostics.read"),
+    verifyStorageCleanup: verifyScope("api:klokkylen.maintenance.storage-cleanup.run"),
     commands: storageCommands(actual, storage),
     checks,
     diagnostics: storageDiagnostics(storage),
