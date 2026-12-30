@@ -233,6 +233,83 @@ export const zGetOpsDiagnosticResponse = z.object({
 });
 
 /**
+ * Machine bearer only: list permitted remote maintenance commands
+ */
+export const zGetOpsMaintenanceResponse = z.object({
+    runtime: z.object({
+        appId: z.literal('klokkylen'),
+        environment: z.enum([
+            'development',
+            'staging',
+            'production'
+        ]),
+        version: z.string()
+    }),
+    commands: z.array(z.object({
+        id: z.string(),
+        group: z.string(),
+        label: z.string(),
+        effect: z.enum(['read', 'write']),
+        change: z.string().optional(),
+        destructive: z.boolean(),
+        environments: z.array(z.enum([
+            'development',
+            'staging',
+            'production'
+        ])),
+        parameters: z.array(z.unknown()).max(0),
+        metricKeys: z.array(z.string())
+    }))
+});
+
+/**
+ * Machine bearer with storage-cleanup.run scope only: reclaim eligible managed files
+ */
+export const zRunOpsStorageCleanupResponse = z.union([
+    z.object({
+        runtime: z.object({
+            appId: z.literal('klokkylen'),
+            environment: z.enum([
+                'development',
+                'staging',
+                'production'
+            ]),
+            version: z.string()
+        }),
+        commandId: z.literal('storage-cleanup'),
+        requestId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$/),
+        startedAt: z.string(),
+        reportedAt: z.string(),
+        outcome: z.enum([
+            'succeeded',
+            'partial',
+            'failed'
+        ]),
+        values: z.object({
+            detached: z.int().gte(0),
+            deleted: z.int().gte(0),
+            failed: z.int().gte(0)
+        })
+    }),
+    z.object({
+        runtime: z.object({
+            appId: z.literal('klokkylen'),
+            environment: z.enum([
+                'development',
+                'staging',
+                'production'
+            ]),
+            version: z.string()
+        }),
+        commandId: z.literal('storage-cleanup'),
+        requestId: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$/),
+        startedAt: z.string(),
+        reportedAt: z.string(),
+        outcome: z.literal('unknown')
+    })
+]);
+
+/**
  * Drinks shown to members, with availability
  */
 export const zListFridgeDrinksResponse = z.array(z.object({

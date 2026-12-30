@@ -8,6 +8,7 @@ import { sessionStore } from "./auth/sessions";
 import { openDatabase } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
 import { configureLog, log } from "./log";
+import { isStorageCleanupRequest } from "./ops/maintenance";
 import { createOpsReceiver } from "./ops/receiver";
 import { defaultPort, readRuntime } from "./runtime";
 import { receiptFiles } from "./stock-purchases/receipt-storage";
@@ -47,7 +48,15 @@ const app = createApp(client, {
   trustedOrigins: runtime.origin ? [runtime.origin] : [],
 });
 
-const server = Bun.serve({ hostname: env.API_HOST ?? "127.0.0.1", port, fetch: app.fetch });
+const server = Bun.serve({
+  hostname: env.API_HOST ?? "127.0.0.1",
+  port,
+  fetch(request, server) {
+    // Allow the bounded maintenance execution to report an uncertain timeout before HTTP closes.
+    if (isStorageCleanupRequest(request.method, new URL(request.url).pathname)) server.timeout(request, 90);
+    return app.fetch(request);
+  },
+});
 
 let stopping = false;
 const storageCleanup =

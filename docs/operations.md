@@ -66,9 +66,22 @@ Without a deployed runtime and configured Hub issuer, the receiver returns 503.
   for up to one minute, and overlapping requests share the same scan. A timed-out scan must
   actually settle before another starts.
 
-Every response is non-cacheable. No keys, file contents, credentials, free-form CLI execution
-or write/cleanup actions are exposed. These endpoints do not replace the public health check,
-startup cleanup. Grant the scope to each authorized machine client in the matching environment's Hub.
+- `GET /api/ops/maintenance` lists the available maintenance commands without running them.
+
+Every response is non-cacheable. Read-only diagnostics expose no keys, file contents or
+credentials. They do not replace the public health check or startup cleanup.
+
+### Remote maintenance
+
+`POST /api/ops/maintenance/storage-cleanup` runs the existing bounded receipt-file cleanup.
+It requires the separately granted `api:klokkylen.maintenance.storage-cleanup.run` machine
+scope. Only grant this scope to an authorized Ops service client in the matching environment's
+Hub. The command accepts a version-bound UUID request and the operator ID asserted by Ops,
+not a delegated Hub user. The audit log records the verified service and asserted operator
+separately. The response reports detached, deleted and failed counts, or an unknown outcome
+if the command cannot report its result. Do not automatically retry an unknown outcome.
+The runner deduplicates recent requests in the running process, not across restarts. No
+free-form CLI, unmanaged object deletion or other remote write is exposed.
 
 ## Receipt images
 
