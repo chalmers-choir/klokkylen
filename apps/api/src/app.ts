@@ -13,6 +13,7 @@ import { apiSecurityHeaders, limitRequestBodies, limitRequestRates, rejectCrossS
 import { liquorRoutes } from "./liquor/routes";
 import { log } from "./log";
 import { operation } from "./openapi";
+import { isStorageCleanupRequest } from "./ops/maintenance";
 import type { OpsReceiver } from "./ops/receiver";
 import { opsRoutes } from "./ops/routes";
 import { recordRoutes } from "./records/routes";
@@ -65,7 +66,10 @@ export function createApp(
     c.header("Cache-Control", "no-store");
     return next();
   });
-  app.use("*", apiSecurityHeaders(), limitRequestRates(rateLimits), rejectCrossSiteWrites(trustedOrigins), limitRequestBodies());
+  app.use("*", apiSecurityHeaders(), limitRequestRates(rateLimits), rejectCrossSiteWrites(trustedOrigins));
+  // Only the explicit machine command uses its own stricter authenticated streaming reader.
+  const bodyLimit = limitRequestBodies();
+  app.use("*", (c, next) => (isStorageCleanupRequest(c.req.method, c.req.path) ? next() : bodyLimit(c, next)));
   app.onError((error, c) => {
     log.error("request.failed", { err: error });
     return c.json({ error: "The request could not be completed." }, 500);

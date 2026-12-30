@@ -1,8 +1,10 @@
 import { TokenVerificationError } from "@chalmers-choir/api";
+import { readRemoteCommandRequest, RemoteCommandRejection } from "@chalmers-choir/maintenance/commands";
 import { describeDiagnostics, type ReadDiagnosticDescriptor } from "@chalmers-choir/maintenance/diagnostics";
 import { Hono } from "hono";
 import * as z from "zod";
 import { operation } from "../openapi";
+import { isStorageCleanupRequest, storageCleanupRoute } from "./maintenance";
 import type { OpsReceiver } from "./receiver";
 
 const environments = ["development", "staging", "production"] as const;
@@ -48,6 +50,48 @@ const resultSchema = z.union([
   }),
   z.object({ state: z.literal("unavailable"), checkedAt: z.string() }),
 ]);
+const maintenanceCatalogSchema = z.object({
+  runtime,
+  commands: z.array(
+    z.object({
+      id: z.string(),
+      group: z.string(),
+      label: z.string(),
+      effect: z.enum(["read", "write"]),
+      change: z.string().optional(),
+      destructive: z.boolean(),
+      environments: z.array(z.enum(environments)),
+      parameters: z.tuple([]),
+      metricKeys: z.array(z.string()),
+    }),
+  ),
+});
+const commandRequestSchema = z.strictObject({
+  requestId: z.uuidv4(),
+  expectedVersion: z.string(),
+  actorId: z.string().regex(/^github:[1-9][0-9]{0,19}$/),
+});
+const execution = z.object({
+  runtime,
+  commandId: z.literal("storage-cleanup"),
+  requestId: z.uuidv4(),
+  startedAt: z.string(),
+  reportedAt: z.string(),
+});
+const commandResultSchema = z.union([
+  execution.extend({
+    outcome: z.enum(["succeeded", "partial", "failed"]),
+    values: z.object({
+      detached: z.number().int().nonnegative(),
+      deleted: z.number().int().nonnegative(),
+      failed: z.number().int().nonnegative(),
+    }),
+  }),
+  execution.extend({ outcome: z.literal("unknown") }),
+]);
+const commandErrorSchema = z.object({
+  code: z.enum(["invalid-request", "not-found", "version-mismatch", "request-conflict", "busy", "capacity", "audit-unavailable"]),
+});
 const errorSchema = z.object({
   code: z.enum(["invalid_token", "insufficient_scope", "hub_unavailable", "diagnostics_disabled", "not_found", "method_not_allowed"]),
 });
@@ -58,15 +102,18 @@ const failures = {
 };
 
 export function opsRoutes(receiver?: OpsReceiver) {
-  const routes = new Hono<{ Variables: { receiver: OpsReceiver } }>();
+  const routes = new Hono<{ Variables: { receiver: OpsReceiver; verifiedServiceId: string } }>();
   routes.use("*", async (c, next) => {
     if (!receiver) return c.json({ code: "diagnostics_disabled" }, 503);
-    if (c.req.method !== "GET") {
+    const cleanup = isStorageCleanupRequest(c.req.method, c.req.path);
+    if (c.req.method !== "GET" && !cleanup) {
       c.header("Allow", "GET");
       return c.json({ code: "method_not_allowed" }, 405);
     }
     try {
-      await receiver.verify(c.req.header("Authorization") ?? null);
+      const verify = cleanup ? receiver.verifyStorageCleanup : receiver.verify;
+      const { clientId } = await verify(c.req.header("Authorization") ?? null);
+      c.set("verifiedServiceId", clientId);
     } catch (error) {
       const code = error instanceof TokenVerificationError ? error.code : "hub_unavailable";
       if (code === "invalid_token") {
@@ -124,6 +171,44 @@ export function opsRoutes(receiver?: OpsReceiver) {
           return c.json({ runtime, result: await diagnostics.inventory() });
         default:
           return c.json({ code: "not_found" }, 404);
+      }
+    },
+  );
+  routes.get(
+    "/maintenance",
+    operation({
+      id: "getOpsMaintenance",
+      summary: "Machine bearer only: list permitted remote maintenance commands",
+      response: maintenanceCatalogSchema,
+      failures,
+    }),
+    (c) => c.json(c.get("receiver").commands.catalog()),
+  );
+  routes.post(
+    storageCleanupRoute,
+    operation({
+      id: "runOpsStorageCleanup",
+      summary: "Machine bearer with storage-cleanup.run scope only: reclaim eligible managed files",
+      body: commandRequestSchema,
+      response: commandResultSchema,
+      failures: {
+        ...failures,
+        400: { description: "Malformed or oversized command request", response: commandErrorSchema },
+        404: { description: "Command not available", response: commandErrorSchema },
+        409: { description: "Version mismatch, conflict or busy", response: commandErrorSchema },
+        503: {
+          description: "Verification, diagnostics, audit or capacity unavailable",
+          response: z.union([errorSchema, commandErrorSchema]),
+        },
+      },
+    }),
+    async (c) => {
+      try {
+        const request = await readRemoteCommandRequest(c.req.raw);
+        return c.json(await c.get("receiver").commands.execute("storage-cleanup", request, c.get("verifiedServiceId")));
+      } catch (error) {
+        if (error instanceof RemoteCommandRejection) return c.json({ code: error.reason }, error.status);
+        throw error;
       }
     },
   );

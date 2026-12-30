@@ -438,6 +438,160 @@ export type GetOpsDiagnosticResponses = {
 
 export type GetOpsDiagnosticResponse = GetOpsDiagnosticResponses[keyof GetOpsDiagnosticResponses];
 
+export type GetOpsMaintenanceData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/ops/maintenance';
+};
+
+export type GetOpsMaintenanceErrors = {
+    /**
+     * Missing or invalid service bearer token
+     */
+    401: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Missing diagnostics scope
+     */
+    403: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Hub verification or diagnostics unavailable
+     */
+    503: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * The request was refused or failed.
+     */
+    default: ErrorBody;
+};
+
+export type GetOpsMaintenanceError = GetOpsMaintenanceErrors[keyof GetOpsMaintenanceErrors];
+
+export type GetOpsMaintenanceResponses = {
+    /**
+     * Machine bearer only: list permitted remote maintenance commands
+     */
+    200: {
+        runtime: {
+            appId: 'klokkylen';
+            environment: 'development' | 'staging' | 'production';
+            version: string;
+        };
+        commands: Array<{
+            id: string;
+            group: string;
+            label: string;
+            effect: 'read' | 'write';
+            change?: string;
+            destructive: boolean;
+            environments: Array<'development' | 'staging' | 'production'>;
+            parameters: Array<unknown>;
+            metricKeys: Array<string>;
+        }>;
+    };
+};
+
+export type GetOpsMaintenanceResponse = GetOpsMaintenanceResponses[keyof GetOpsMaintenanceResponses];
+
+export type RunOpsStorageCleanupData = {
+    body: {
+        requestId: string;
+        expectedVersion: string;
+        actorId: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/ops/maintenance/storage-cleanup';
+};
+
+export type RunOpsStorageCleanupErrors = {
+    /**
+     * Malformed or oversized command request
+     */
+    400: {
+        code: 'invalid-request' | 'not-found' | 'version-mismatch' | 'request-conflict' | 'busy' | 'capacity' | 'audit-unavailable';
+    };
+    /**
+     * Missing or invalid service bearer token
+     */
+    401: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Missing diagnostics scope
+     */
+    403: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    };
+    /**
+     * Command not available
+     */
+    404: {
+        code: 'invalid-request' | 'not-found' | 'version-mismatch' | 'request-conflict' | 'busy' | 'capacity' | 'audit-unavailable';
+    };
+    /**
+     * Version mismatch, conflict or busy
+     */
+    409: {
+        code: 'invalid-request' | 'not-found' | 'version-mismatch' | 'request-conflict' | 'busy' | 'capacity' | 'audit-unavailable';
+    };
+    /**
+     * Verification, diagnostics, audit or capacity unavailable
+     */
+    503: {
+        code: 'invalid_token' | 'insufficient_scope' | 'hub_unavailable' | 'diagnostics_disabled' | 'not_found' | 'method_not_allowed';
+    } | {
+        code: 'invalid-request' | 'not-found' | 'version-mismatch' | 'request-conflict' | 'busy' | 'capacity' | 'audit-unavailable';
+    };
+    /**
+     * The request was refused or failed.
+     */
+    default: ErrorBody;
+};
+
+export type RunOpsStorageCleanupError = RunOpsStorageCleanupErrors[keyof RunOpsStorageCleanupErrors];
+
+export type RunOpsStorageCleanupResponses = {
+    /**
+     * Machine bearer with storage-cleanup.run scope only: reclaim eligible managed files
+     */
+    200: {
+        runtime: {
+            appId: 'klokkylen';
+            environment: 'development' | 'staging' | 'production';
+            version: string;
+        };
+        commandId: 'storage-cleanup';
+        requestId: string;
+        startedAt: string;
+        reportedAt: string;
+        outcome: 'succeeded' | 'partial' | 'failed';
+        values: {
+            detached: number;
+            deleted: number;
+            failed: number;
+        };
+    } | {
+        runtime: {
+            appId: 'klokkylen';
+            environment: 'development' | 'staging' | 'production';
+            version: string;
+        };
+        commandId: 'storage-cleanup';
+        requestId: string;
+        startedAt: string;
+        reportedAt: string;
+        outcome: 'unknown';
+    };
+};
+
+export type RunOpsStorageCleanupResponse = RunOpsStorageCleanupResponses[keyof RunOpsStorageCleanupResponses];
+
 export type ListFridgeDrinksData = {
     body?: never;
     path?: never;
