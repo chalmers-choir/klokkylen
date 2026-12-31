@@ -1,13 +1,13 @@
 import { defaultPourMl, productTagKey } from "@klokkylen/contracts/catalogue";
-import { productBodySchema, productImageSchema, productUrlSchema } from "@klokkylen/contracts/catalogue-wire";
+import { productBodySchema, productUrlSchema } from "@klokkylen/contracts/catalogue-wire";
 import * as z from "zod";
 import { RequestError, readInput } from "../http-input";
 
 export function readProduct(
-  input: Omit<z.output<typeof productBodySchema>, "initialPrice" | "confirmDuplicateName">,
-  existing?: { imageUrl: string | null; defaultPurchasePriceMinor: number | null },
+  input: Omit<z.output<typeof productBodySchema>, "initialPrice" | "confirmDuplicateName" | "photo" | "previousImageUrl">,
+  existing?: { defaultPurchasePriceMinor: number | null },
 ) {
-  const { tags, kind, imageUrl, productUrl, purchasePriceMinor, container, shelf, pourMl, ...product } = input;
+  const { tags, kind, productUrl, purchasePriceMinor, container, shelf, pourMl, ...product } = input;
   if (purchasePriceMinor === undefined && existing?.defaultPurchasePriceMinor == null) {
     throw new RequestError("Ange inköpspris i SEK.");
   }
@@ -25,12 +25,6 @@ export function readProduct(
     kind,
     container: kind === "unit" ? (container ?? null) : null,
     shelf: shelf ?? null,
-    imageUrl:
-      imageUrl === existing?.imageUrl || imageUrl === undefined
-        ? undefined
-        : imageUrl === null
-          ? null
-          : readInput(productImageSchema, imageUrl),
     productUrl: productUrl == null ? productUrl : readInput(productUrlSchema, productUrl),
     defaultPurchasePriceMinor: purchasePriceMinor,
     pourMl: kind === "liquor" ? (pourMl ?? defaultPourMl) : null,

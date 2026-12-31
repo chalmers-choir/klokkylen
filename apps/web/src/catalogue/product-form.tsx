@@ -5,7 +5,6 @@ import {
   maxAlcoholFreeAbv,
   maxPourMl,
   maxProductDescriptionLength,
-  maxProductImageUrlLength,
   maxProductUrlLength,
   shelves,
 } from "@klokkylen/contracts/catalogue";
@@ -23,17 +22,18 @@ import { Form } from "~/shared/ui/form";
 import { FormField, FormInput, FormTextarea } from "~/shared/ui/form-field";
 import { Select } from "~/shared/ui/select";
 import { Separator } from "~/shared/ui/separator";
-import { registerProduct, savePrice, saveProductDetails } from "./api";
+import { fetchPhoto, registerProduct, savePrice, saveProductDetails } from "./api";
 import { BarcodeField, barcodeProblem } from "./barcode-field";
 import { readOptionalDecimal, readPriceFields, shelfLabels } from "./format";
+import { PhotoField } from "./photo-field";
 import { SellingPriceInput, sellingPriceError } from "./price-fields";
 import { TagField } from "./tag-field";
 
-function urlError(value: string, image = false) {
+function urlError(value: string) {
   if (!value.trim()) return;
   const url = URL.parse(value.trim());
-  if (!url || url.username || url.password || (url.protocol !== "https:" && (image || url.protocol !== "http:"))) {
-    return image ? "Ange en direkt bildlänk med HTTPS." : "Ange en giltig produktlänk med HTTPS eller HTTP.";
+  if (!url || url.username || url.password || (url.protocol !== "https:" && url.protocol !== "http:")) {
+    return "Ange en giltig produktlänk med HTTPS eller HTTP.";
   }
 }
 
@@ -55,6 +55,13 @@ export function ProductForm({
 }) {
   const [duplicateName, setDuplicateName] = useState<string | null>(null);
   const initial = product ?? draft;
+  const [image, setImage] = useState(product?.imageUrl ?? "");
+  const [photoLink, setPhotoLink] = useState(product ? "" : (draft?.imageUrl ?? ""));
+  function selectImage(value: string) {
+    setImage(value);
+    setPhotoLink("");
+  }
+  const [photoBusy, setPhotoBusy] = useState(false);
   const initialShelf: NonNullable<ProductDetails["shelf"]> | "" = initial?.shelf ?? "";
   const defaultValues = {
     name: initial?.name ?? "",
@@ -67,7 +74,6 @@ export function ProductForm({
     purchasePrice: initial?.purchasePriceMinor == null ? "" : (initial.purchasePriceMinor / 100).toFixed(2),
     minLevel: initial?.minLevel?.toString() ?? "",
     parLevel: initial?.parLevel?.toString() ?? "",
-    imageUrl: initial?.imageUrl ?? "",
     productUrl: initial?.productUrl ?? "",
     barcodes: initial?.barcodes ?? [],
     barcodeDraft: "",
@@ -82,7 +88,10 @@ export function ProductForm({
       const defaultPurchasePrice = readOptionalDecimal(data.purchasePrice, "ett inköpspris", 2);
       const defaultPurchasePriceMinor = defaultPurchasePrice === null ? null : Math.round(defaultPurchasePrice * 100);
       const barcode = data.barcodeDraft.trim();
-      const details: Omit<ProductDetails, "purchasePriceMinor"> & { purchasePriceMinor?: number } = {
+      const selected = photoLink.trim() ? await fetchPhoto(photoLink.trim()) : image;
+      // Keep the exact preview for duplicate-name confirmation or a retry.
+      if (selected !== image) selectImage(selected);
+      const details = {
         name: data.name,
         description: data.description.trim() || null,
         kind: data.kind,
@@ -92,7 +101,12 @@ export function ProductForm({
         alcoholByVolume: readOptionalDecimal(data.abv, "en alkoholhalt", 2),
         minLevel: data.minLevel.trim() ? Number(data.minLevel) : null,
         parLevel: data.parLevel.trim() ? Number(data.parLevel) : null,
-        imageUrl: data.imageUrl.trim() || null,
+        ...(selected === (product?.imageUrl ?? "")
+          ? {}
+          : {
+              previousImageUrl: product?.imageUrl,
+              ...(selected ? { photo: selected } : { imageUrl: null }),
+            }),
         productUrl: data.productUrl.trim() || null,
         barcodes: barcode ? [...data.barcodes, barcode] : data.barcodes,
         tags: data.tags,
@@ -123,7 +137,7 @@ export function ProductForm({
   });
   const form = useForm({
     defaultValues,
-    onSubmit: ({ value }) => save.mutate(value, { onSuccess: ({ id }) => onSave(id) }),
+    onSubmit: ({ value }) => !photoBusy && save.mutate(value, { onSuccess: ({ id }) => onSave(id) }),
   });
   const kind = useStore(form.store, (state) => state.values.kind);
   const shelf = useStore(form.store, (state) => state.values.shelf);
@@ -332,23 +346,7 @@ export function ProductForm({
               )}
             </form.Field>
           </div>
-          <form.Field
-            name="imageUrl"
-            validators={{ onSubmit: ({ value }) => (value === product?.imageUrl ? undefined : urlError(value, true)) }}
-          >
-            {(field) => (
-              <div
-                className={
-                  field.state.value.trim() && !urlError(field.state.value, true) ? "grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]" : "grid"
-                }
-              >
-                <FormInput field={field} label="Bildlänk (valfri)" control={{ type: "url", maxLength: maxProductImageUrlLength }} />
-                {field.state.value.trim() && !urlError(field.state.value, true) && (
-                  <ImagePreview key={field.state.value.trim()} url={field.state.value.trim()} />
-                )}
-              </div>
-            )}
-          </form.Field>
+          <PhotoField image={image} link={photoLink} setLink={setPhotoLink} onChange={selectImage} onBusy={setPhotoBusy} />
           <form.Field name="productUrl" validators={{ onSubmit: ({ value }) => urlError(value) }}>
             {(field) => <FormInput field={field} label="Produktlänk (valfri)" control={{ type: "url", maxLength: maxProductUrlLength }} />}
           </form.Field>
@@ -402,34 +400,11 @@ export function ProductForm({
           <Button type="button" variant="outline" onClick={onCancel}>
             Avbryt
           </Button>
-          <Button type="submit">{product ? "Spara uppgifter" : duplicateName !== null ? "Skapa ändå" : "Skapa produkt"}</Button>
+          <Button type="submit" disabled={photoBusy}>
+            {product ? "Spara uppgifter" : duplicateName !== null ? "Skapa ändå" : "Skapa produkt"}
+          </Button>
         </div>
       </fieldset>
     </Form>
-  );
-}
-
-function ImagePreview({ url }: { url: string }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <div aria-live="polite" className="grid gap-2 text-sm">
-      {failed ? (
-        <p className="text-destructive">Bilden kunde inte läsas in. Kontrollera att länken går direkt till en bild.</p>
-      ) : (
-        <div className="fridge-shelf w-28">
-          <div className="fridge-page" style={{ gridTemplateColumns: "1fr" }}>
-            <div className="fridge-art">
-              <img
-                src={url}
-                alt="Förhandsvisning av produktbild"
-                referrerPolicy="no-referrer"
-                className="h-full w-auto max-w-full object-contain object-bottom"
-                onError={() => setFailed(true)}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
   );
 }

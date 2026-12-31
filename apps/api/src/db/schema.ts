@@ -497,3 +497,24 @@ export const receiptAttachments = klokkylen.table(
   },
   (t) => [check("receipt_attachment_live_file", sql`${t.position} is null or ${t.fileId} is not null`)],
 );
+
+// A null product is a pending upload or a detached photo. Only the current photo has a product.
+export const productImages = klokkylen.table(
+  "product_images",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    objectKey: text("object_key")
+      .generatedAlwaysAs(sql`'products/' || id::text`)
+      .unique(),
+    productId: uuid("product_id")
+      .unique()
+      .references(() => products.id, { onDelete: "set null" }),
+    contentType: text("content_type").notNull(),
+    size: integer().notNull(),
+    // A maintenance import has no signed-in uploader.
+    uploadedBy: uuid("uploaded_by").references(() => accounts.id),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).defaultNow().notNull(),
+    deleteAfter: timestamp("delete_after", { withTimezone: true }).default(sql`now() + interval '1 day'`),
+  },
+  (t) => [check("product_image_live", sql`${t.productId} is null or ${t.deleteAfter} is null`)],
+);

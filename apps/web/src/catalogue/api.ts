@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import type { SaveProductPriceData, CreateProductData, UpdateProductData } from "~/api/generated";
 import {
   createProduct,
+  importProductPhoto,
   listProductChanges,
   listProductPrices,
   listProducts,
@@ -91,4 +92,9 @@ export function barcodeLookupQuery(barcode: string) {
     retry: false,
     staleTime: Infinity,
   });
+}
+
+export async function fetchPhoto(url: string) {
+  const { photo } = await apiRequest((options) => importProductPhoto({ body: { url }, ...options }), "Det gick inte att hämta bilden.");
+  return photo;
 }

@@ -1,0 +1,311 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1dbc0b40-c31f-48fa-a12b-5efedb0474a6",
+  "prevIds": [
+    "7cf985f7-fa18-441f-870a-2157d91ad685"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "klokkylen",
+        "product_images"
+      ],
+      "writes": [
+        "s|tbl|klokkylen.product_images",
+        "n|tbl|klokkylen.product_images",
+        "e|tbl|klokkylen.product_images",
+        "n|rel|klokkylen.product_images",
+        "n|type|klokkylen.product_images",
+        "n|rel|klokkylen.product_images_pkey",
+        "n|rel|klokkylen.product_images_object_key_key",
+        "n|rel|klokkylen.product_images_product_id_key"
+      ],
+      "reads": [
+        "n|sch|klokkylen"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "klokkylen",
+        "product_images"
+      ],
+      "writes": [
+        "s|fk|klokkylen.product_images.product_images_product_id_products_id_fkey",
+        "n|fk|klokkylen.product_images.product_images_product_id_products_id_fkey",
+        "e|fk|klokkylen.product_images.product_images_product_id_products_id_fkey",
+        "n|con|klokkylen.product_images.product_images_product_id_products_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.product_images",
+        "n|sch|klokkylen",
+        "n|tbl|klokkylen.products",
+        "n|sch|klokkylen",
+        "n|col|klokkylen.product_images.product_id",
+        "n|col|klokkylen.products.id",
+        "e|uniqueness|klokkylen.products.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "klokkylen",
+        "product_images"
+      ],
+      "writes": [
+        "s|fk|klokkylen.product_images.product_images_uploaded_by_accounts_id_fkey",
+        "n|fk|klokkylen.product_images.product_images_uploaded_by_accounts_id_fkey",
+        "e|fk|klokkylen.product_images.product_images_uploaded_by_accounts_id_fkey",
+        "n|con|klokkylen.product_images.product_images_uploaded_by_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|klokkylen.product_images",
+        "n|sch|klokkylen",
+        "n|tbl|klokkylen.accounts",
+        "n|sch|klokkylen",
+        "n|col|klokkylen.product_images.uploaded_by",
+        "n|col|klokkylen.accounts.id",
+        "e|uniqueness|klokkylen.accounts.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "name": "product_images",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "product_images",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "product_images",
+        "name": "object_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "'products/' || id::text",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "product_images",
+        "name": "product_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "product_images",
+        "name": "content_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "product_images",
+        "name": "size",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "product_images",
+        "name": "uploaded_by",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "product_images",
+        "name": "uploaded_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "product_images",
+        "name": "delete_after",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": "now() + interval '1 day'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "product_images",
+        "name": "product_images_product_id_products_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "product_id"
+        ],
+        "schemaTo": "klokkylen",
+        "tableTo": "products",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "product_images",
+        "name": "product_images_uploaded_by_accounts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "uploaded_by"
+        ],
+        "schemaTo": "klokkylen",
+        "tableTo": "accounts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "product_images",
+        "name": "product_images_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "product_images",
+        "name": "product_images_object_key_key",
+        "nameExplicit": false,
+        "columns": [
+          "object_key"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "product_images",
+        "name": "product_images_product_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "product_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "klokkylen",
+        "table": "product_images",
+        "name": "product_image_live",
+        "value": "\"product_id\" is null or \"delete_after\" is null",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

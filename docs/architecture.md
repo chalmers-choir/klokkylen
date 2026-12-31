@@ -39,6 +39,15 @@ Hub decides who is an admin: active Hub administrators and current members of Se
 - **Safe retries.** A write may carry an `Idempotency-Key`. For 24 hours, the same account repeating the same request with that key gets the first answer back, and a different request with it gets 409. The key is saved in the same transaction as the record. The web app reuses its key until it gets a definite answer.
 - **Consistent reads.** A page built from several queries reads them from one repeatable-read snapshot.
 
+## Product photos
+
+Product photos share the private bucket, image validation and response headers with receipts. The two features have separate access rules, limits and cleanup routines.
+
+- The browser compresses local files. For links, the admin API fetches a direct image or a page’s Open Graph or Twitter preview and converts it to WebP. Each hop uses HTTPS on port 443 and connects to a checked public IPv4 address. The form requests the copy on preview or save. Product writes accept image data or removal. They cannot store a new external image link.
+- The product request carries a compressed photo as a data URL. The API checks the decoded bytes, format and dimensions. It commits a pending `product_images` row, writes a fresh `products/<uuid>` object through shared storage and verifies it by reading it back. The inventory transaction attaches the new row, changes the product reference and retires the old row together.
+- Catalogue, fridge and liquor queries return a relative API path or an older HTTPS link awaiting migration. Only the image request reads bytes. The API matches both IDs against the current attachment. Members can read only visible fridge drinks. Admins can also read inactive products and liquor. Old paths stop working on replacement or removal.
+- Cleanup locks detached rows before deleting due objects and skips uploads in progress. Pending uploads expire after a day. Retired photos have a 90-day recovery window. Failed deletions become eligible again after an hour.
+
 ## Receipt images
 
 Images are in a private Garage bucket, and PostgreSQL holds their details and order ([why](adr/0004-private-receipts-in-garage.md)).

@@ -354,6 +354,18 @@ export const zSetDrinkHeartResponse = z.object({
 });
 
 /**
+ * Preview a local copy of a linked product photo
+ */
+export const zImportProductPhotoResponse = z.object({
+    photo: z.string().max(333368).regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+={0,2}$/)
+});
+
+/**
+ * Read the current photo of a visible product
+ */
+export const zGetProductPhotoResponse = z.string();
+
+/**
  * Product fields Open Food Facts suggests for a barcode
  */
 export const zLookupBarcodeResponse = z.object({

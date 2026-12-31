@@ -31,10 +31,24 @@ export function rejectCrossSiteWrites(trustedOrigins: readonly string[] = []): M
 
 /** Caps request bodies so a signed-in client cannot make the API buffer arbitrary amounts of data. */
 export function limitRequestBodies(): MiddlewareHandler {
-  return bodyLimit({
-    maxSize: maxRequestBytes,
-    onError: (c) => c.json({ code: "PAYLOAD_TOO_LARGE", error: "The request is too large." }, 413),
-  });
+  const limit = (maxSize: number) =>
+    bodyLimit({
+      maxSize,
+      onError: (c) => c.json({ code: "PAYLOAD_TOO_LARGE", error: "The request is too large." }, 413),
+    });
+  const general = limit(maxRequestBytes);
+  // Allow 334 kB for a base64 photo plus the catalogue fields and JSON overhead.
+  const product = limit(512 * 1024);
+  const preview = limit(16 * 1024);
+  return (c, next) => {
+    if (c.req.method === "POST" && c.req.path === "/api/products/import-photo") return preview(c, next);
+    if (
+      (c.req.method === "POST" && c.req.path === "/api/products") ||
+      (c.req.method === "PUT" && /^\/api\/products\/[^/]+$/.test(c.req.path))
+    )
+      return product(c, next);
+    return general(c, next);
+  };
 }
 
 /** API responses are JSON or redirects: nothing in them should load resources, run scripts or be framed. */

@@ -17,7 +17,7 @@ export function storageCommands(runtime: RemoteCommandRuntime, storage?: Pick<Re
           id: storageCleanupId,
           group: "Storage",
           label: "Clean up managed storage",
-          change: "Retires detached receipt references and reclaims eligible managed receipt files in bounded batches.",
+          change: "Retires detached receipt references and reclaims eligible receipt and product files in bounded batches.",
           effect: "write",
           destructive: true,
           environments: ["development", "staging", "production"],

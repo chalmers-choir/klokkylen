@@ -34,7 +34,7 @@ The names follow the [application contract](https://github.com/chalmers-choir/.g
 | `API_HOST`, `PORT`                                                          | Set by the image.                                                                                                                                            |
 | `TRUSTED_PROXIES` (web)                                                     | The HTTPS proxy's network, so rate limits see the visitor's address.                                                                                         |
 
-The image sets `NODE_ENV=production` and `APP_VERSION`; a version from Compose is ignored. Startup requires the matching deployed HTTPS `APP_ORIGIN`, a valid `ENVIRONMENT` and version. Local development and tests use their explicit `NODE_ENV` and can omit the origin and environment. The latter is omitted from health responses when unset. The API listens on port 3000 unless a valid decimal `PORT` is provided. Authentication, receipt storage and normal logging consume the same validated runtime; storage maintenance validates it only when accessing the bucket.
+The image sets `NODE_ENV=production` and `APP_VERSION`; a version from Compose is ignored. Startup requires the matching deployed HTTPS `APP_ORIGIN`, a valid `ENVIRONMENT` and version. Local development and tests use their explicit `NODE_ENV` and can omit the origin and environment. The latter is omitted from health responses when unset. The API listens on port 3000 unless a valid decimal `PORT` is provided. Authentication, image storage and normal logging consume the same validated runtime; storage maintenance validates it only when accessing the bucket.
 
 ## Hub sign-in
 
@@ -73,7 +73,7 @@ credentials. They do not replace the public health check or startup cleanup.
 
 ### Remote maintenance
 
-`POST /api/ops/maintenance/storage-cleanup` runs the existing bounded receipt-file cleanup.
+`POST /api/ops/maintenance/storage-cleanup` runs bounded cleanup of receipts and product photos.
 It requires the separately granted `api:klokkylen.maintenance.storage-cleanup.run` machine
 scope. Only grant this scope to an authorized Ops service client in the matching environment's
 Hub. The command accepts a version-bound UUID request and the operator ID asserted by Ops,
@@ -82,6 +82,28 @@ separately. The response reports detached, deleted and failed counts, or an unkn
 if the command cannot report its result. Do not automatically retry an unknown outcome.
 The runner deduplicates recent requests in the running process, not across restarts. No
 free-form CLI, unmanaged object deletion or other remote write is exposed.
+
+## Product photos
+
+Use the [same private bucket](#receipt-images) as receipts. Apply the migration before starting the API. Run the copy command below after rollout. Local development without S3 can still display older links. New photos require storage.
+
+The browser accepts JPEG, PNG and WebP up to 10 MiB and 32 megapixels. Imports have the same source limits and allow up to 2 MiB of HTML. The API needs outbound DNS and HTTPS for imports. Sites that require cookies or JavaScript may need a file upload instead. The saved image fits within 1,024 × 1,024 pixels and 250,000 bytes. The catalogue allows 512 KiB for the whole JSON write including base64, and 16 KiB for a preview request.
+
+After a storage change, save a photo and open the drink as a member. Replace the photo and check that the old address stops working. The shared registry diagnostics count receipt files. Product objects under `products/` appear as unmanaged in that inventory because their lifecycle belongs to `product_images`. Use `storage check` to verify both.
+
+### Copy existing product photos
+
+Run these commands in the intended environment’s **API container** after deploying the schema, API and web client. The first command lists eligible product IDs without downloading or changing anything. The second copies the photos one at a time.
+
+```sh
+bun cli.ts storage external-photos
+bun cli.ts storage migrate-photos --yes
+bun cli.ts storage check
+```
+
+This includes inactive products and skips removed ones. Each verified copy replaces the link only if the product still has that link. The catalogue records an edit with no user account for maintenance imports. A failed import leaves the original link in place. The command prints failed product IDs and exits with code 1 if any failed.
+
+Rerun after an interruption or a temporary failure. Already copied photos are skipped. Run `storage external-photos` again to check what remains. For a permanently unavailable source, replace the photo in **Produktkatalog**. The same commands work after loading reference or demo data.
 
 ## Receipt images
 
@@ -98,7 +120,7 @@ After a storage change, upload, replace and remove a receipt from the web app.
 
 `GET /api/health` answers 200 with `status`, `version` and `environment` when the database responds and has Klokkylen's schema, and 503 otherwise.
 
-[CSK Ops](https://github.com/chalmers-choir/csk-ops) queries Klokkylen's database, public address, Hub sign-in and receipt storage checks directly. Klokkylen does not run periodic feature probes itself, and these observations never affect `/api/health`.
+[CSK Ops](https://github.com/chalmers-choir/csk-ops) queries Klokkylen's database, public address, Hub sign-in and image storage checks directly. Klokkylen does not run periodic feature probes itself, and these observations never affect `/api/health`.
 
 The API logs one JSON object per line to stdout, in the [format all CSK apps share](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md). Each request is logged as `request.completed` with its route pattern, status and duration, except successful health checks. Every response has an `X-Request-ID` that matches the `requestId` of its log lines, including those about the database, Hub sign-in and unexpected errors. Errors are logged with their message and stack, except database errors, whose message can repeat stored values. Addresses, headers and bodies are left out because they can hold personal data.
 
@@ -118,9 +140,9 @@ bun cli.ts db check
 bun cli.ts storage check
 ```
 
-`db check` proves the tables can be read, not that every migration has run. `storage check` lists the receipt images that purchases show but storage has lost. It changes nothing, so it doesn't prove that uploads work.
+`db check` proves the tables can be read, not that every migration has run. `storage check` reports unavailable current product photos and missing receipt images. It changes nothing, so it doesn't prove that uploads work.
 
-To retire detached receipts and remove due files, run `bun cli.ts storage cleanup --yes` in the intended API container. It processes due files in bounded batches, reports deleted and failed files, and returns 1 on failure. Active receipts and files within their retention window are not deleted. The existing retention deadlines are unchanged; failed deletions can be retried after their retry deadline.
+To retire detached receipts and remove due files, run `bun cli.ts storage cleanup --yes` in the intended API container. It processes due files in bounded batches, reports deleted and failed files, and returns 1 on failure. Active photos, receipts and files within their retention window are not deleted. The existing retention deadlines are unchanged; failed deletions can be retried after their retry deadline.
 
 ## Sessions
 
@@ -128,7 +150,7 @@ Expired sessions and replay markers are removed once at API startup, without del
 
 ## Backup and restore
 
-- Back up PostgreSQL and the receipt bucket together. Include both klokkylen.receipt_attachments and public.storage_file. The latter holds the verification digest and deletion deadline for new files.
+- Back up PostgreSQL and the image bucket together. Include `klokkylen.product_images`, `klokkylen.receipt_attachments` and `public.storage_file`.
 - Leave ephemeral authentication data out of database dumps: use `--exclude-table-data` for `public.auth_session`, `public.auth_login` and `public.auth_logout`.
 - After a restore, run `TRUNCATE TABLE public.auth_session, public.auth_login, public.auth_logout` before letting people in, and keep `klokkylen.accounts`, which the audit trail refers to. Check that an old cookie gets 401 from `/api/auth/session`.
-- Before the API runs with S3 settings again, run `bun cli.ts storage check` with them. It must find no missing receipt images. The API's clean-up deletes images that the restored database marks as removed.
+- Before the API runs with S3 settings again, run `bun cli.ts storage check` with them. It must find no missing receipts or product photos. The API's clean-up deletes images that the restored database marks as removed.

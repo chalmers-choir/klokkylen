@@ -306,16 +306,16 @@ test("projects active shelf drinks and current prices for the fridge", async () 
   expect(updated.some((drink: { id: string }) => drink.id === id)).toBe(false);
 });
 
-test("sets, replaces and clears the image URL shown in the catalogue and fridge", async () => {
+test("preserves existing external images until copied or cleared and refuses new external references", async () => {
   const name = "Linked image " + crypto.randomUUID();
   const product = { ...sample, name, barcodes: [] };
   const imageUrl =
     "https://assets.icanet.se/images/cs_srgb,c_lpad,q_auto,f_auto,w_350,h_350,dpr_2/v1792663848/havb2fvvob0pgcyogipm/lask-cola-zero-cherry-33cl-coca-cola-2975822";
-  const cdnImage = "https://product-cdn.systembolaget.se/productimages/65773391/65773391_400.webp";
-  const replacement = `https://www.systembolaget.se/_next/image/?url=${encodeURIComponent(cdnImage)}&w=768&q=75`;
-  const created = await request("", "POST", { ...product, imageUrl });
+  expect((await request("", "POST", { ...product, imageUrl })).status).toBe(400);
+  const created = await request("", "POST", product);
   expect(created.status).toBe(201);
   const { id } = await created.json();
+  await client`update klokkylen.products set image_url=${imageUrl} where id=${id}`;
   const path = "/" + id;
 
   async function expectImage(expected: string | null) {
@@ -329,17 +329,8 @@ test("sets, replaces and clears the image URL shown in the catalogue and fridge"
   expect((await request(path, "PUT", { ...product, imageUrl: "data:image/webp;base64,AAAA" })).status).toBe(400);
   expect((await request(path, "PUT", product)).status).toBe(200);
   await expectImage(imageUrl);
-  expect((await request(path, "PUT", { ...product, imageUrl: replacement })).status).toBe(200);
-  expect((await request(path, "PUT", { ...product, alcoholByVolume: 5 })).status).toBe(200);
-  const arbitrary = "https://example.com/can.png";
-  expect((await request(path, "PUT", { ...product, imageUrl: arbitrary })).status).toBe(200);
-  await expectImage(arbitrary);
-  expect((await request(path, "PUT", { ...product, imageUrl: "http://example.com/can.png" })).status).toBe(400);
-  expect((await request(path, "PUT", { ...product, alcoholByVolume: 5, imageUrl: replacement })).status).toBe(200);
-  await expectImage(replacement);
-  const openFoodFacts = "https://images.openfoodfacts.org/images/products/544/900/000/0996/front_en.1129.400.jpg";
-  expect((await request(path, "PUT", { ...product, alcoholByVolume: 5, imageUrl: openFoodFacts })).status).toBe(200);
-  await expectImage(openFoodFacts);
+  expect((await request(path, "PUT", { ...product, imageUrl: "https://example.com/can.png" })).status).toBe(400);
+  await expectImage(imageUrl);
   expect((await request(path, "PUT", { ...product, imageUrl: null })).status).toBe(200);
   await expectImage(null);
 });

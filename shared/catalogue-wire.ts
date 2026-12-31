@@ -5,6 +5,7 @@ import {
   maxPourMl,
   maxProductDescriptionLength,
   maxProductImageUrlLength,
+  maxPhotoBytes,
   maxProductTagLength,
   maxProductTags,
   maxProductUrlLength,
@@ -22,6 +23,13 @@ const volumeSchema = wholeNumberSchema(1, maxPriceMinor);
 const alcoholSchema = z.number().refine((value) => /^\d+(\.\d{1,2})?$/.test(String(value)) && value <= 100);
 const singleLine = (limit: number) => textSchema(limit).refine((value) => !/[\r\n]/.test(value));
 
+export const photoSchema = z
+  .string()
+  .max(32 + 4 * Math.ceil(maxPhotoBytes / 3))
+  .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/);
+export const photoImportSchema = z.object({ url: textSchema(maxProductImageUrlLength) });
+export const photoPreviewSchema = z.object({ photo: photoSchema });
+
 export const productBodySchema = z
   .object({
     name: textSchema(160),
@@ -31,7 +39,9 @@ export const productBodySchema = z
     shelf: shelfSchema.nullish(),
     volumeMl: volumeSchema.nullable().default(null),
     alcoholByVolume: alcoholSchema.nullable().default(null),
-    imageUrl: z.string().nullish(),
+    imageUrl: z.null().optional().describe("Clear the current photo. Omit to keep it or supply photo to replace it."),
+    photo: photoSchema.optional(),
+    previousImageUrl: z.string().nullish(),
     productUrl: textSchema(maxProductUrlLength).nullish(),
     purchasePriceMinor: quantitySchema.optional(),
     minLevel: quantitySchema.nullable().default(null),
@@ -60,10 +70,6 @@ export const productBodySchema = z
     path: ["parLevel"],
   });
 
-export const productImageSchema = textSchema(maxProductImageUrlLength)
-  .transform((value) => URL.parse(value))
-  .refine((url) => Boolean(url?.protocol === "https:" && !url.username && !url.password), "Ange en direktlänk till en bild med HTTPS.")
-  .transform((url) => url!.href);
 export const productUrlSchema = z
   .string()
   .transform((value) => URL.parse(value))

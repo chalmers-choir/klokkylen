@@ -1705,6 +1705,123 @@
         }
       }
     },
+    "/api/products/import-photo": {
+      "post": {
+        "operationId": "importProductPhoto",
+        "summary": "Preview a local copy of a linked product photo",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": [
+                  "url"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview a local copy of a linked product photo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "photo": {
+                      "type": "string",
+                      "maxLength": 333368,
+                      "pattern": "^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$"
+                    }
+                  },
+                  "required": [
+                    "photo"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request was refused or failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/fridge/{id}/image/{imageId}": {
+      "get": {
+        "operationId": "getProductPhoto",
+        "summary": "Read the current photo of a visible product",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the current photo of a visible product",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request was refused or failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/products/barcode-lookup/{barcode}": {
       "get": {
         "operationId": "lookupBarcode",
@@ -2000,6 +2117,14 @@
                     ]
                   },
                   "imageUrl": {
+                    "type": "null"
+                  },
+                  "photo": {
+                    "type": "string",
+                    "maxLength": 333368,
+                    "pattern": "^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$"
+                  },
+                  "previousImageUrl": {
                     "type": [
                       "string",
                       "null"
@@ -2247,6 +2372,14 @@
                     ]
                   },
                   "imageUrl": {
+                    "type": "null"
+                  },
+                  "photo": {
+                    "type": "string",
+                    "maxLength": 333368,
+                    "pattern": "^data:image\\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$"
+                  },
+                  "previousImageUrl": {
                     "type": [
                       "string",
                       "null"
