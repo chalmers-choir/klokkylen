@@ -1,3 +1,4 @@
+import { photoPath } from "@klokkylen/contracts/catalogue";
 import type { CatalogueChange, CatalogueField, CatalogueFieldValue, Product } from "@klokkylen/contracts/catalogue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
@@ -443,7 +444,7 @@ const fieldLabels: Record<CatalogueField, string> = {
   container: "Förpackning",
   volumeMl: "Volym",
   alcoholByVolume: "Alkoholhalt",
-  imageUrl: "Bildlänk",
+  imageUrl: "Produktbild",
   productUrl: "Produktlänk",
   purchasePriceMinor: "Förvalt inköpspris",
   minLevel: "Miniminivå",
@@ -459,6 +460,8 @@ function changeValue(field: CatalogueField, value: CatalogueFieldValue) {
   if (value === null) return "—";
   if (Array.isArray(value)) return value.join(", ") || "—";
   switch (field) {
+    case "imageUrl":
+      return String(value).startsWith(photoPath) ? "Sparad bild (" + String(value).split("/").at(-1)?.slice(0, 8) + ")" : String(value);
     case "purchasePriceMinor":
       return formatPrice(Number(value));
     case "volumeMl":

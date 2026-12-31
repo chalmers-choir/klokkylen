@@ -11,8 +11,7 @@ import { configureLog, log } from "./log";
 import { isStorageCleanupRequest } from "./ops/maintenance";
 import { createOpsReceiver } from "./ops/receiver";
 import { defaultPort, readRuntime } from "./runtime";
-import { receiptFiles } from "./stock-purchases/receipt-storage";
-import { receiptStorage, receiptStatus } from "./storage";
+import { imageStorage, receiptStorage, receiptStatus } from "./storage";
 
 // Docker kills a container 10 seconds after asking it to stop.
 const shutdownLimitMs = 8000;
@@ -30,7 +29,7 @@ const client = openDatabase(env);
 if (!client) throw new Error("DATABASE_URL is required");
 const authSessions = sessionStore(drizzle({ client }));
 const auth = configureHub(runtime, env, authSessions.consumeLogin);
-const storage = objects && receiptFiles(drizzle({ client }), objects);
+const storage = objects && imageStorage(drizzle({ client }), objects);
 const checks = createCheckRunner(
   createFeatureChecks({
     database: () => client`select 1`,
@@ -43,7 +42,8 @@ const ops = createOpsReceiver(runtime, env, checks, storage);
 const app = createApp(client, {
   ops,
   release,
-  receiptStorage: storage,
+  productStorage: objects,
+  receiptStorage: storage?.receipts,
   ...createAccess(client, env, auth),
   trustedOrigins: runtime.origin ? [runtime.origin] : [],
 });
@@ -64,8 +64,8 @@ const storageCleanup =
   withLogContext({ requestId: crypto.randomUUID() }, () =>
     storage
       .cleanup()
-      .then((result) => log.info("job.completed", { job: "receipt_cleanup", ...result }))
-      .catch((error: unknown) => log.error("job.failed", { job: "receipt_cleanup", err: error })),
+      .then((result) => log.info("job.completed", { job: "image_cleanup", ...result }))
+      .catch((error: unknown) => log.error("job.failed", { job: "image_cleanup", err: error })),
   );
 
 const authCleanup = withLogContext({ requestId: crypto.randomUUID() }, () =>

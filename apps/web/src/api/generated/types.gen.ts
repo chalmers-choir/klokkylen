@@ -695,6 +695,63 @@ export type SetDrinkHeartResponses = {
 
 export type SetDrinkHeartResponse = SetDrinkHeartResponses[keyof SetDrinkHeartResponses];
 
+export type ImportProductPhotoData = {
+    body: {
+        url: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/products/import-photo';
+};
+
+export type ImportProductPhotoErrors = {
+    /**
+     * The request was refused or failed.
+     */
+    default: ErrorBody;
+};
+
+export type ImportProductPhotoError = ImportProductPhotoErrors[keyof ImportProductPhotoErrors];
+
+export type ImportProductPhotoResponses = {
+    /**
+     * Preview a local copy of a linked product photo
+     */
+    200: {
+        photo: string;
+    };
+};
+
+export type ImportProductPhotoResponse = ImportProductPhotoResponses[keyof ImportProductPhotoResponses];
+
+export type GetProductPhotoData = {
+    body?: never;
+    path: {
+        id: string;
+        imageId: string;
+    };
+    query?: never;
+    url: '/api/products/fridge/{id}/image/{imageId}';
+};
+
+export type GetProductPhotoErrors = {
+    /**
+     * The request was refused or failed.
+     */
+    default: ErrorBody;
+};
+
+export type GetProductPhotoError = GetProductPhotoErrors[keyof GetProductPhotoErrors];
+
+export type GetProductPhotoResponses = {
+    /**
+     * Read the current photo of a visible product
+     */
+    200: Blob | File;
+};
+
+export type GetProductPhotoResponse = GetProductPhotoResponses[keyof GetProductPhotoResponses];
+
 export type LookupBarcodeData = {
     body?: never;
     path: {
@@ -795,7 +852,9 @@ export type CreateProductData = {
         shelf?: 'beer' | 'cider-seltzer' | 'alcohol-free' | 'other' | null;
         volumeMl?: number | null;
         alcoholByVolume?: number | null;
-        imageUrl?: string | null;
+        imageUrl?: null;
+        photo?: string;
+        previousImageUrl?: string | null;
         productUrl?: string | null;
         purchasePriceMinor?: number;
         minLevel?: number | null;
@@ -875,7 +934,9 @@ export type UpdateProductData = {
         shelf?: 'beer' | 'cider-seltzer' | 'alcohol-free' | 'other' | null;
         volumeMl?: number | null;
         alcoholByVolume?: number | null;
-        imageUrl?: string | null;
+        imageUrl?: null;
+        photo?: string;
+        previousImageUrl?: string | null;
         productUrl?: string | null;
         purchasePriceMinor?: number;
         minLevel?: number | null;

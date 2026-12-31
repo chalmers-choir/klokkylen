@@ -347,6 +347,7 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
     const files = receiptFiles(db, storage);
     const api = createApp(client, {
       receiptStorage: files,
+      productStorage: storage,
       resolveViewer: async () => ({ accountId: account!.id, name: "Test", admin: true }),
     });
     const path = "/api/stock-purchases/" + id + "/images";
@@ -413,6 +414,18 @@ test("receipt uploads verify one private copy, keep order and retire replaced ev
     expect(cleaned.code).toBe(0);
     expect(cleaned.output).toContain("Failed deletes: 0.");
     expect((await storage.list("files/")).keys).toEqual([]);
+    // Exercise the product prefix against the same S3 fixture and CLI as receipts.
+    const details = { name: beer.name, kind: "unit", container: "can", shelf: "beer", barcodes: [], purchasePriceMinor: 1000 };
+    const savePhoto = (data: object) =>
+      api.request("/api/products/" + beer.id, { method: "PUT", body: JSON.stringify({ ...details, ...data }) });
+    expect((await savePhoto({ photo: "data:image/png;base64," + Buffer.from(png).toString("base64") })).status).toBe(200);
+    const [key] = (await storage.list("products/")).keys;
+    expect(await storage.read(key!)).toEqual(png);
+    expect((await storageCommand("check")).output).toContain("Product photos: 1. Unavailable: 0.");
+    expect((await savePhoto({ imageUrl: null })).status).toBe(200);
+    await client`update klokkylen.product_images set delete_after=now()-interval '1 day' where object_key=${key!}`;
+    expect((await storageCommand("cleanup")).code).toBe(0);
+    expect((await storage.list("products/")).keys).toEqual([]);
     await client`insert into klokkylen.purchase_receipts(record_id) values (${id})`;
   } finally {
     await server.stop(true);

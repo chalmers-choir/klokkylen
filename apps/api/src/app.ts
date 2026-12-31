@@ -30,6 +30,7 @@ import { writeOffRoutes } from "./write-offs/routes";
 export type AppOptions = {
   /** What `/api/health` reports as running. */
   release?: Release;
+  productStorage?: import("@chalmers-choir/storage").Storage;
   receiptStorage?: import("./stock-purchases/receipt-storage").ReceiptFiles;
   resolveViewer: ResolveViewer;
   /** Public origins that may send state-changing requests besides the request URL's own, such as `APP_ORIGIN`. */
@@ -57,7 +58,7 @@ async function withTimeout<T>(work: PromiseLike<T>, ms = 3000) {
 
 export function createApp(
   client: ReturnType<typeof postgres> | undefined,
-  { resolveViewer, authRoutes, ops, trustedOrigins, rateLimits, receiptStorage, release = { version: "dev" } }: AppOptions,
+  { resolveViewer, authRoutes, ops, trustedOrigins, rateLimits, productStorage, receiptStorage, release = { version: "dev" } }: AppOptions,
 ) {
   const db = client ? drizzle({ client }) : undefined;
   const app = new Hono<ViewerEnv>().basePath("/api");
@@ -88,7 +89,7 @@ export function createApp(
   );
 
   app.route("/products", fridgeRoutes(db));
-  app.route("/products", catalogueRoutes(db));
+  app.route("/products", catalogueRoutes(db, productStorage));
   app.route("/stock-counts", stockCountRoutes(db));
   app.route("/reports", reportRoutes(db));
   app.route("/wishes", wishRoutes(db));

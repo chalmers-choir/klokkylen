@@ -1,6 +1,8 @@
 import { defaultLiquorSellingPriceMinor, defaultPourMl } from "@klokkylen/contracts/catalogue";
 import {
   barcodeResultSchema,
+  photoImportSchema,
+  photoPreviewSchema,
   catalogueChangeListSchema,
   productBodySchema,
   productListSchema,
@@ -25,8 +27,10 @@ import { currentBalance, savePrice } from "../ledger";
 import { log } from "../log";
 import { operation as describe } from "../openapi";
 import { logCatalogueChange } from "./changes";
+import { importPhoto } from "./import-photo";
 import { readProduct } from "./input";
 import { lookupBarcode } from "./open-food-facts";
+import { preparePhoto, attachPhoto, retirePhoto, readPhoto } from "./photos";
 import { explicitCataloguePriceNow } from "./pricing";
 import { canRemoveProduct, catalogueBarcodes, catalogueSnapshot, catalogueTags, listedProduct } from "./queries";
 
@@ -38,7 +42,7 @@ async function assignTags(db: PostgresJsDatabase, productId: string, entries: (t
 
 const searchQuerySchema = z.object({ q: z.string().trim().optional() });
 
-export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
+export function catalogueRoutes(db: PostgresJsDatabase | undefined, objects?: import("@chalmers-choir/storage").Storage) {
   const routes = new Hono<ViewerEnv>();
   if (!db) {
     return routes.all("*", (c) => c.json({ error: "Produktkatalogen är inte tillgänglig just nu." }, 503));
@@ -59,6 +63,27 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
           return { status: 409, body: { error: "Streckkoden är redan kopplad till en annan produkt." } };
       },
     }),
+  );
+
+  routes.post(
+    "/import-photo",
+    describe({
+      id: "importProductPhoto",
+      summary: "Preview a local copy of a linked product photo",
+      body: photoImportSchema,
+      response: photoPreviewSchema,
+    }),
+    async (c) => {
+      if (!objects) return c.json({ error: "Lagring av produktbilder är inte konfigurerad." }, 503);
+      const { url } = await readBody(c, photoImportSchema);
+      return c.json({ photo: await importPhoto(url) });
+    },
+  );
+
+  routes.get(
+    "/fridge/:id/image/:imageId",
+    describe({ id: "getProductPhoto", summary: "Read the current photo of a visible product", response: "image" }),
+    async (c) => readPhoto(db, objects, recordId(c.req.param("id")), recordId(c.req.param("imageId")), c.get("viewer").admin),
   );
 
   routes.get(
@@ -145,7 +170,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
       status: 201,
     }),
     async (c) => {
-      const { initialPrice, confirmDuplicateName, ...body } = await readBody(c, productBodySchema);
+      const { initialPrice, confirmDuplicateName, photo, previousImageUrl: _previous, ...body } = await readBody(c, productBodySchema);
       const { barcodes, tagEntries = [], ...details } = readProduct(body);
       const accountId = c.get("viewer").accountId;
       if (details.kind === "unit" && !initialPrice) throw new RequestError("Ange ett giltigt försäljningspris i kronor.");
@@ -154,7 +179,9 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
         barcodes,
         tagEntries,
         initialPrice,
+        photo,
       });
+      const photoId = await preparePhoto(db, objects, accountId, photo);
       const product = await withInventoryOperation(db, operation, async (tx) => {
         if (!confirmDuplicateName) {
           const [duplicate] = await tx
@@ -166,6 +193,7 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
         }
         const [product] = await tx.insert(products).values(details).returning();
         if (!product) throw new Error("Product insert returned no record.");
+        if (photoId) await attachPhoto(tx, product.id, photoId);
         if (barcodes.length) {
           await tx.insert(productBarcodes).values(barcodes.map((barcode) => ({ barcode, productId: product.id })));
         }
@@ -184,7 +212,14 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
     describe({ id: "updateProduct", summary: "Replace a product's details", body: productBodySchema, response: savedIdSchema }),
     async (c) => {
       const id = recordId(c.req.param("id"));
-      const { initialPrice: _price, confirmDuplicateName: _confirm, ...body } = await readBody(c, productBodySchema);
+      const {
+        initialPrice: _price,
+        confirmDuplicateName: _confirm,
+        photo,
+        previousImageUrl,
+        ...body
+      } = await readBody(c, productBodySchema);
+      const photoId = await preparePhoto(db, objects, c.get("viewer").accountId, photo);
       await withInventoryTransaction(db, async (tx) => {
         const product = await catalogueSnapshot(tx, id);
         if (!product || product.removedAt) throw new RequestError("Produkten finns inte.", 404);
@@ -196,7 +231,13 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
         `);
           if (history?.recorded) throw new RequestError("En produkt med registrerat lager eller inköp kan inte byta produkttyp.", 409);
         }
+        if (photoId || details.imageUrl !== undefined) {
+          if (previousImageUrl !== undefined && previousImageUrl !== product.imageUrl)
+            throw new RequestError("Bilden har ändrats. Ladda om produkten.", 409);
+          await retirePhoto(tx, id);
+        }
         await tx.update(products).set(details).where(eq(products.id, id));
+        if (photoId) await attachPhoto(tx, id, photoId);
         await tx.delete(productBarcodes).where(eq(productBarcodes.productId, id));
         if (barcodes.length) {
           await tx.insert(productBarcodes).values(barcodes.map((barcode) => ({ barcode, productId: id })));
@@ -247,9 +288,10 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined) {
         throw new RequestError("Produkten används i lagerhistoriken eller av medlemmar och kan bara inaktiveras.", 409);
       }
       const before = await catalogueSnapshot(tx, id);
+      await retirePhoto(tx, id);
       await tx
         .update(products)
-        .set({ active: false, removedAt: sql`statement_timestamp()` })
+        .set({ active: false, imageUrl: null, removedAt: sql`statement_timestamp()` })
         .where(eq(products.id, id));
       await tx.delete(productBarcodes).where(eq(productBarcodes.productId, id));
       await logCatalogueChange(tx, id, "remove", c.get("viewer").accountId, before);

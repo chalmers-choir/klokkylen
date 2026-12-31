@@ -31,14 +31,15 @@ export function receiptFiles(db: PostgresJsDatabase, objects: Storage) {
     },
     async cleanup() {
       // Physical purchase deletion clears the FK. A void keeps the purchase and its evidence.
-      const startedAt = new Date();
+      const [run] = await db.execute<{ cutoff: string }>(sql`select now()::text as cutoff`);
+      if (!run) throw Error("Missing cleanup cutoff");
       let detached = 0;
       for (let batches = 0; batches < maxDetachedReceiptsPerRun / detachedReceiptBatchSize; batches++) {
         const count = await db.transaction(async (tx) => {
           const batch = await tx
             .select()
             .from(images)
-            .where(and(isNull(images.purchaseId), isNotNull(images.fileId), lte(images.uploadedAt, startedAt)))
+            .where(and(isNull(images.purchaseId), isNotNull(images.fileId), lte(images.uploadedAt, sql`${run.cutoff}::timestamptz`)))
             .limit(detachedReceiptBatchSize)
             .for("update", { skipLocked: true });
           for (const row of batch) await remove(tx, row);

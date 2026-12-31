@@ -15,6 +15,12 @@ Read on:
 - [Valuation](valuation.md): purchase cost, selling prices and estimated profit.
 - [Glossary](glossary.md): every term, in English and Swedish.
 
+## Product photos
+
+In **Produktkatalog**, choose a JPEG, PNG or WebP file, or paste an HTTPS image link or product page. **Förhandsvisa** lets you check the picture first. Saving the product always stores a private copy of a new image, including one suggested by Open Food Facts. If a shop page has no usable preview, try a direct image link or upload a file.
+
+A product has one picture. **Ta bort bild** clears it when you save. A failed replacement leaves the saved picture alone. Deactivating a product keeps its picture. Older links continue to work until [copied to Garage](../operations.md#copy-existing-product-photos).
+
 ## What members see
 
 The fridge shows active drinks, and inactive ones until they run out. Liquor is only shown to admins.

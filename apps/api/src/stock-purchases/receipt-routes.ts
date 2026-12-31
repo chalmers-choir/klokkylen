@@ -12,6 +12,7 @@ import type { Hono } from "hono";
 import type { ViewerEnv } from "../auth/viewer";
 import { purchaseReceipts, receiptAttachments as images } from "../db/schema";
 import { readInput, readJson, recordId, RequestError } from "../http-input";
+import { validateImage, imageResponse } from "../images";
 import { log } from "../log";
 import { operation as describe } from "../openapi";
 import type { ReceiptFiles } from "./receipt-storage";
@@ -55,9 +56,7 @@ export function mountReceiptRoutes(routes: Hono<ViewerEnv>, db: PostgresJsDataba
         .from(images)
         .where(and(active(recordId(c.req.param("id"))), eq(images.id, id)));
       if (!row) missing();
-      return new Response(new Uint8Array(await storage.read(row)), {
-        headers: { "Content-Type": row.contentType, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" },
-      });
+      return imageResponse(await storage.read(row), row.contentType);
     },
   );
   routes.put(
@@ -74,14 +73,7 @@ export function mountReceiptRoutes(routes: Hono<ViewerEnv>, db: PostgresJsDataba
       const invalid = new RequestError("Ogiltig kvittobild.");
       if (!contentType || c.req.header("content-encoding")) throw invalid;
       const bytes = new Uint8Array(await c.req.arrayBuffer());
-      if (!bytes.length || bytes.length > maxReceiptBytes) throw invalid;
-      try {
-        const image = new Bun.Image(bytes, { maxPixels: 32000000 });
-        if ("image/" + (await image.metadata()).format !== contentType) throw invalid;
-        await image.resize(1, 1).png().bytes();
-      } catch {
-        throw invalid;
-      }
+      await validateImage(bytes, contentType, { maxBytes: maxReceiptBytes, maxPixels: 32_000_000 }, invalid);
       const [purchase] = await db.select().from(purchaseReceipts).where(eq(purchaseReceipts.recordId, purchaseId));
       if (!purchase) missing();
       const [existing] = await db.select().from(images).where(eq(images.id, id));

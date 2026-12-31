@@ -89,3 +89,12 @@ test("answers 429 with Retry-After once a client passes its limits, per client a
   now = 60_000;
   expect((await send(alice, "POST")).status).toBe(204);
 });
+
+test("caps product JSON and link previews separately", async () => {
+  for (const [path, size] of [
+    ["/api/products", 512 * 1024],
+    ["/api/products/import-photo", 16 * 1024],
+  ] as const) {
+    expect((await app().request(path, { method: "POST", body: "x".repeat(size + 1) })).status).toBe(413);
+  }
+});
