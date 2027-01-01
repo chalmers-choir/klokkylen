@@ -15,7 +15,7 @@
     "@klokkylen/contracts": "workspace:*",
     "@tanstack/charts": "1.6.1",
     "@tanstack/react-form": "1.33.6",
-    "@tanstack/react-query": "5.108.10",
+    "@tanstack/react-query": "5.109.0",
     "@tanstack/react-router": "1.172.1",
     "@zxing/browser": "0.2.1",
     "@zxing/library": "0.23.0",
