@@ -1,0 +1,57 @@
+{
+  "version": "1.4.0",
+  "date": "2027-01-02",
+  "locales": {
+    "sv": {
+      "summary": "Notiser för administratörer, egna produktbilder och snabbare flikar.",
+      "changes": [
+        {
+          "title": "Notiser",
+          "description": "Administratörer kan välja att få en notis genom Hub när något rapporteras som slut eller när någon önskar en ny produkt."
+        },
+        {
+          "title": "Produktbilder",
+          "description": "Administratörer kan ladda upp egna produktbilder eller hämta dem från en länk."
+        },
+        {
+          "title": "Snabbare och lugnare",
+          "description": "Flikar och bilder laddas i förväg, och en färgad siluett visas medan en produktbild laddas."
+        }
+      ]
+    },
+    "en": {
+      "summary": "Notifications for administrators, uploaded product photos and faster tabs.",
+      "changes": [
+        {
+          "title": "Notifications",
+          "description": "Administrators can choose to be notified through Hub when something is reported as empty or someone wishes for a new product."
+        },
+        {
+          "title": "Product photos",
+          "description": "Administrators can upload their own product photos or fetch them from a link."
+        },
+        {
+          "title": "Faster and calmer",
+          "description": "Tabs and photos load in advance, and a coloured silhouette is shown while a product photo loads."
+        }
+      ]
+    },
+    "de": {
+      "summary": "Mitteilungen für Administratoren, eigene Produktbilder und schnellere Tabs.",
+      "changes": [
+        {
+          "title": "Mitteilungen",
+          "description": "Administratoren können sich über Hub benachrichtigen lassen, wenn etwas als leer gemeldet oder ein neues Produkt gewünscht wird."
+        },
+        {
+          "title": "Produktbilder",
+          "description": "Administratoren können eigene Produktbilder hochladen oder über einen Link abrufen."
+        },
+        {
+          "title": "Schneller und ruhiger",
+          "description": "Tabs und Bilder werden im Voraus geladen, und während ein Produktbild lädt, erscheint eine farbige Silhouette."
+        }
+      ]
+    }
+  }
+}
