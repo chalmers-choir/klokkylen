@@ -32,7 +32,7 @@
     "db:seed:reference": "bun apps/api/src/db/seed-reference.ts"
   },
   "overrides": {
-    "cross-spawn": "7.1.2",
+    "cross-spawn": "8.0.0",
     "esbuild": "0.28.2",
     "js-yaml": "4.3.3"
   }
