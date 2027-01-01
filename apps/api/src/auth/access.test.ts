@@ -23,6 +23,8 @@ const adminPaths = [
   ["GET", "/api/valuation"],
   ["GET", "/api/history"],
   ["GET", "/api/records"],
+  ["GET", "/api/notification-settings"],
+  ["PUT", "/api/notification-settings"],
 ] as const;
 
 test("requires sign-in for availability and every admin area", async () => {

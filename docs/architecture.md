@@ -24,6 +24,7 @@ Every page needs sign-in, and the API enforces access itself; hiding something i
 | ----------------------------------------------------------------------- | ------ | ----- |
 | Fridge, hearts, empty reports, sending wishes                           | ✓      | ✓     |
 | Liquor, catalogue, records, receipts, shopping list, values and history |        | ✓     |
+| Notifications about empty reports and wishes                            |        | ✓     |
 
 Hub decides who is an admin: active Hub administrators and current members of Sexmästeriet have `klokkyl_admin` in the `https://chalmerssangkor.se/claims/klokkylen-roles` claim. Hub keeps the membership rules. Klokkylen only reads the claim.
 
@@ -31,6 +32,18 @@ Hub decides who is an admin: active Hub administrators and current members of Se
 - Role changes take effect on the next sign-in, or when the current session expires; Hub access tokens are not retained. Back-channel logout is planned separately to invalidate sessions sooner.
 
 Once the session is confirmed, the browser warms the fridge and, for admins only, the initial data of all admin tabs with the existing query cache. Queries keep their usual freshness and invalidation rules; record lists prefetch only their first page. A bounded group of managed product photos preloads at low priority. The usual session-scope cleanup cancels or removes private queries.
+
+## Admin notifications
+
+Admins can choose to hear about empty reports and wishes. Klokkylen decides what is sent and to whom, and [CSK Hub delivers it](https://github.com/chalmers-choir/csk-hub/blob/master/docs/architecture/notifications.md). The code is in [`notifications`](../apps/api/src/notifications).
+
+1. Saving a report or a wish also adds it to its category's open group, in the same transaction. A Hub outage therefore never stops a member, and a saved report is never forgotten.
+2. Ten minutes after its first entry, a group is sealed and sent as one notification. Later reports start a new group. The API looks for due groups every minute.
+3. The text names only what still waits for an admin. If everything has been handled, nothing is sent.
+4. Hub lists who is an admin at that moment, including those who haven't signed in to Klokkylen, and leaves out everyone who hasn't opted in.
+5. A failed group is tried again every ten minutes for a day. Its ID is the idempotency key, so nobody is notified twice.
+
+Both kinds are off until an admin turns them on under **Notiser**. Hub stores the choices by account, and push is turned on for each device in Hub. Without a deployed [Hub Service Client](operations.md#hub-service-client), and for local sign-in, the page says that notifications can't be used and no groups are saved.
 
 ## Stock writes
 

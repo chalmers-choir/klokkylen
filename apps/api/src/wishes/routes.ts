@@ -6,10 +6,11 @@ import { signInRequired, type ViewerEnv } from "../auth/viewer";
 import { drinkWishes, wishGroups } from "../db/schema";
 import { routeErrors } from "../http-errors";
 import { RequestError, readBody, recordId } from "../http-input";
+import type { GroupForAdmins } from "../notifications/groups";
 import { operation as describe } from "../openapi";
 import { activeWishes } from "./queries";
 
-export function wishRoutes(db: PostgresJsDatabase | undefined) {
+export function wishRoutes(db: PostgresJsDatabase | undefined, groupForAdmins?: GroupForAdmins) {
   const routes = new Hono<ViewerEnv>();
   if (!db) return routes.all("*", (c) => c.json({ error: "Det gick inte att nå önskemålen." }, 503));
   const active = isNull(wishGroups.archivedAt);
@@ -45,7 +46,12 @@ export function wishRoutes(db: PostgresJsDatabase | undefined) {
           })
           .returning({ id: wishGroups.id });
         if (!group) throw new Error("Wish group save returned no record.");
-        await tx.insert(drinkWishes).values({ groupId: group.id, accountId }).onConflictDoNothing();
+        const [wish] = await tx
+          .insert(drinkWishes)
+          .values({ groupId: group.id, accountId })
+          .onConflictDoNothing()
+          .returning({ groupId: drinkWishes.groupId });
+        if (wish) await groupForAdmins?.(tx, "wish", wish.groupId);
       });
       return c.json({ saved: true }, 201);
     },

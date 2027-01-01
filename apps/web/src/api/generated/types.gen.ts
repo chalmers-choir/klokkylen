@@ -1579,6 +1579,70 @@ export type ArchiveWishResponses = {
 
 export type ArchiveWishResponse = ArchiveWishResponses[keyof ArchiveWishResponses];
 
+export type GetNotificationSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/notification-settings';
+};
+
+export type GetNotificationSettingsErrors = {
+    /**
+     * The request was refused or failed.
+     */
+    default: ErrorBody;
+};
+
+export type GetNotificationSettingsError = GetNotificationSettingsErrors[keyof GetNotificationSettingsErrors];
+
+export type GetNotificationSettingsResponses = {
+    /**
+     * The admin's notification choices
+     */
+    200: {
+        settings: {
+            choices: {
+                'empty-report': boolean;
+                wish: boolean;
+            };
+            hubSettingsUrl: string;
+        } | null;
+    };
+};
+
+export type GetNotificationSettingsResponse = GetNotificationSettingsResponses[keyof GetNotificationSettingsResponses];
+
+export type SaveNotificationChoicesData = {
+    body: {
+        'empty-report': boolean;
+        wish: boolean;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/notification-settings';
+};
+
+export type SaveNotificationChoicesErrors = {
+    /**
+     * The request was refused or failed.
+     */
+    default: ErrorBody;
+};
+
+export type SaveNotificationChoicesError = SaveNotificationChoicesErrors[keyof SaveNotificationChoicesErrors];
+
+export type SaveNotificationChoicesResponses = {
+    /**
+     * Choose which notifications to get
+     */
+    200: {
+        'empty-report': boolean;
+        wish: boolean;
+    };
+};
+
+export type SaveNotificationChoicesResponse = SaveNotificationChoicesResponses[keyof SaveNotificationChoicesResponses];
+
 export type GetShoppingListData = {
     body?: never;
     path?: never;

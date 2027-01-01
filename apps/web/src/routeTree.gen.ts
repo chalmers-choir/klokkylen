@@ -15,6 +15,7 @@ import { Route as ChangelogRouteImport } from "./routes/changelog";
 import { Route as AdminHistoryRouteImport } from "./routes/admin.history";
 import { Route as AdminInventoryRouteImport } from "./routes/admin.inventory";
 import { Route as AdminLiquorRouteImport } from "./routes/admin.liquor";
+import { Route as AdminNotificationsRouteImport } from "./routes/admin.notifications";
 import { Route as AdminProductsRouteImport } from "./routes/admin.products";
 import { Route as AdminRecordsRouteImport } from "./routes/admin.records";
 import { Route as AdminReportsRouteImport } from "./routes/admin.reports";
@@ -54,6 +55,11 @@ const AdminInventoryRoute = AdminInventoryRouteImport.update({
 const AdminLiquorRoute = AdminLiquorRouteImport.update({
   id: "/liquor",
   path: "/liquor",
+  getParentRoute: () => AdminRoute,
+} as any);
+const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
+  id: "/notifications",
+  path: "/notifications",
   getParentRoute: () => AdminRoute,
 } as any);
 const AdminProductsRoute = AdminProductsRouteImport.update({
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   "/admin/history": typeof AdminHistoryRoute;
   "/admin/inventory": typeof AdminInventoryRoute;
   "/admin/liquor": typeof AdminLiquorRoute;
+  "/admin/notifications": typeof AdminNotificationsRoute;
   "/admin/products": typeof AdminProductsRoute;
   "/admin/records": typeof AdminRecordsRoute;
   "/admin/reports": typeof AdminReportsRoute;
@@ -132,6 +139,7 @@ export interface FileRoutesByTo {
   "/admin/history": typeof AdminHistoryRoute;
   "/admin/inventory": typeof AdminInventoryRoute;
   "/admin/liquor": typeof AdminLiquorRoute;
+  "/admin/notifications": typeof AdminNotificationsRoute;
   "/admin/products": typeof AdminProductsRoute;
   "/admin/records": typeof AdminRecordsRoute;
   "/admin/reports": typeof AdminReportsRoute;
@@ -151,6 +159,7 @@ export interface FileRoutesById {
   "/admin/history": typeof AdminHistoryRoute;
   "/admin/inventory": typeof AdminInventoryRoute;
   "/admin/liquor": typeof AdminLiquorRoute;
+  "/admin/notifications": typeof AdminNotificationsRoute;
   "/admin/products": typeof AdminProductsRoute;
   "/admin/records": typeof AdminRecordsRoute;
   "/admin/reports": typeof AdminReportsRoute;
@@ -171,6 +180,7 @@ export interface FileRouteTypes {
     | "/admin/history"
     | "/admin/inventory"
     | "/admin/liquor"
+    | "/admin/notifications"
     | "/admin/products"
     | "/admin/records"
     | "/admin/reports"
@@ -189,6 +199,7 @@ export interface FileRouteTypes {
     | "/admin/history"
     | "/admin/inventory"
     | "/admin/liquor"
+    | "/admin/notifications"
     | "/admin/products"
     | "/admin/records"
     | "/admin/reports"
@@ -207,6 +218,7 @@ export interface FileRouteTypes {
     | "/admin/history"
     | "/admin/inventory"
     | "/admin/liquor"
+    | "/admin/notifications"
     | "/admin/products"
     | "/admin/records"
     | "/admin/reports"
@@ -267,6 +279,13 @@ declare module "@tanstack/react-router" {
       path: "/liquor";
       fullPath: "/admin/liquor";
       preLoaderRoute: typeof AdminLiquorRouteImport;
+      parentRoute: typeof AdminRoute;
+    };
+    "/admin/notifications": {
+      id: "/admin/notifications";
+      path: "/notifications";
+      fullPath: "/admin/notifications";
+      preLoaderRoute: typeof AdminNotificationsRouteImport;
       parentRoute: typeof AdminRoute;
     };
     "/admin/products": {
@@ -346,6 +365,7 @@ interface AdminRouteChildren {
   AdminHistoryRoute: typeof AdminHistoryRoute;
   AdminInventoryRoute: typeof AdminInventoryRoute;
   AdminLiquorRoute: typeof AdminLiquorRoute;
+  AdminNotificationsRoute: typeof AdminNotificationsRoute;
   AdminProductsRoute: typeof AdminProductsRoute;
   AdminRecordsRoute: typeof AdminRecordsRoute;
   AdminReportsRoute: typeof AdminReportsRoute;
@@ -362,6 +382,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminHistoryRoute: AdminHistoryRoute,
   AdminInventoryRoute: AdminInventoryRoute,
   AdminLiquorRoute: AdminLiquorRoute,
+  AdminNotificationsRoute: AdminNotificationsRoute,
   AdminProductsRoute: AdminProductsRoute,
   AdminRecordsRoute: AdminRecordsRoute,
   AdminReportsRoute: AdminReportsRoute,

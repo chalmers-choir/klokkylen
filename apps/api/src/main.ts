@@ -8,6 +8,8 @@ import { sessionStore } from "./auth/sessions";
 import { openDatabase } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
 import { configureLog, log } from "./log";
+import { createNotificationHub } from "./notifications/hub";
+import { startNotificationJob } from "./notifications/job";
 import { isStorageCleanupRequest } from "./ops/maintenance";
 import { createOpsReceiver } from "./ops/receiver";
 import { defaultPort, readRuntime } from "./runtime";
@@ -39,7 +41,9 @@ const checks = createCheckRunner(
   }),
 );
 const ops = createOpsReceiver(runtime, env, checks, storage);
+const notificationHub = createNotificationHub(runtime, env);
 const app = createApp(client, {
+  notificationHub,
   ops,
   release,
   productStorage: objects,
@@ -59,6 +63,7 @@ const server = Bun.serve({
 });
 
 let stopping = false;
+const notificationJob = notificationHub && startNotificationJob(drizzle({ client }), notificationHub);
 const storageCleanup =
   storage &&
   withLogContext({ requestId: crypto.randomUUID() }, () =>
@@ -84,7 +89,7 @@ async function shutdown(signal: string) {
     log.error("app.stop_forced", { afterMs: shutdownLimitMs });
     process.exit(1);
   }, shutdownLimitMs).unref();
-  await Promise.all([server.stop(), storageCleanup, authCleanup]);
+  await Promise.all([server.stop(), storageCleanup, authCleanup, notificationJob?.stop()]);
   await client!.end();
   process.exit(0);
 }
@@ -93,5 +98,10 @@ process.on("SIGINT", () => shutdown("SIGINT"));
 
 log.info("app.started", {
   url: server.url.href,
-  features: ["✓ Database", auth.status, receiptStatus(objects)],
+  features: [
+    "✓ Database",
+    auth.status,
+    receiptStatus(objects),
+    notificationHub ? "✓ Admin notifications" : "✗ Admin notifications not configured",
+  ],
 });

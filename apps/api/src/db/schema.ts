@@ -1,6 +1,7 @@
 import { authSessions, consumedLogins, logoutEvents } from "@chalmers-choir/auth/db";
 import { storedFiles } from "@chalmers-choir/storage/files";
 import { containers, maxAlcoholFreeAbv, productKinds, shelves, type CatalogueFieldsChanged } from "@klokkylen/contracts/catalogue";
+import type { NotificationCategory } from "@klokkylen/contracts/notifications";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -232,6 +233,28 @@ export const drinkWishes = klokkylen.table(
       .references(() => accounts.id),
   },
   (table) => [primaryKey({ columns: [table.groupId, table.accountId] })],
+);
+
+/**
+ * Empty reports or wishes that admins will hear about in one notification. The open group of a category collects
+ * them until it is sealed and sent, and its ID is the key that keeps a retry from notifying twice.
+ */
+export const notificationGroups = klokkylen.table(
+  "notification_groups",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    category: text().$type<NotificationCategory>().notNull(),
+    /** Empty report IDs or wish group IDs, by category. */
+    subjectIds: uuid("subject_ids").array().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull(),
+    sealed: boolean().notNull().default(false),
+  },
+  (table) => [
+    uniqueIndex("notification_groups_open_category_idx")
+      .on(table.category)
+      .where(sql`not ${table.sealed}`),
+  ],
 );
 
 // Stock ledger (ADR 0003). Only apps/api/src/ledger writes records, record lines, movements and balances.

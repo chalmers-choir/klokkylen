@@ -51,7 +51,16 @@ Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/call
 
 ## Hub Service Client
 
-`API_CLIENT_ID` and `API_CLIENT_SECRET` are an optional, independent Service Client pair for outbound machine calls. Configure both in the API container, separately from the Login Client and cookie secret. Shared API validates the pair at deployed startup and derives the issuer and target origin from the deployment tier. No additional scope is needed until Klokkylen implements an outbound call; the existing inbound diagnostics and maintenance checks do not use these credentials.
+`API_CLIENT_ID` and `API_CLIENT_SECRET` are an optional, independent Service Client pair for outbound machine calls. Configure both in the API container, separately from the Login Client and cookie secret. Shared API validates the pair at deployed startup and derives the issuer and target origin from the deployment tier. The inbound diagnostics and maintenance checks do not use these credentials.
+
+They turn on [admin notifications](architecture.md#admin-notifications). Grant the client these scopes on the Hub API in the same environment first:
+
+| Scope                                        | Used to                                          |
+| -------------------------------------------- | ------------------------------------------------ |
+| `api:csk-hub.access.read`                    | Find who is a Klokkylen admin                    |
+| `api:csk-hub.notifications.klokkylen.manage` | Send notifications and keep each admin's choices |
+
+The startup log says whether notifications are on. `admin_notification.failed` is logged when Hub can't be reached or refuses, and the notification is tried again. `admin_notification.abandoned` means it was dropped after a day; the report or wish is still in Klokkylen. Without the pair, everything else works and nothing is sent.
 
 ## CSK Ops diagnostics
 

@@ -12,6 +12,9 @@ import { historyRoutes } from "./history/routes";
 import { apiSecurityHeaders, limitRequestBodies, limitRequestRates, rejectCrossSiteWrites, type RateLimits } from "./http-security";
 import { liquorRoutes } from "./liquor/routes";
 import { log } from "./log";
+import { groupForAdmins } from "./notifications/groups";
+import type { NotificationHub } from "./notifications/hub";
+import { notificationRoutes } from "./notifications/routes";
 import { operation } from "./openapi";
 import { isStorageCleanupRequest } from "./ops/maintenance";
 import type { OpsReceiver } from "./ops/receiver";
@@ -39,6 +42,8 @@ export type AppOptions = {
   authRoutes?: Hono;
   /** Separate machine-bearer-only routes for CSK Ops. */
   ops?: OpsReceiver;
+  /** Notifies admins through CSK Hub. Without it, reports and wishes only show up in Klokkylen. */
+  notificationHub?: NotificationHub;
   /** Per-client request limits; generous by default. */
   rateLimits?: RateLimits;
 };
@@ -58,7 +63,17 @@ async function withTimeout<T>(work: PromiseLike<T>, ms = 3000) {
 
 export function createApp(
   client: ReturnType<typeof postgres> | undefined,
-  { resolveViewer, authRoutes, ops, trustedOrigins, rateLimits, productStorage, receiptStorage, release = { version: "dev" } }: AppOptions,
+  {
+    notificationHub,
+    resolveViewer,
+    authRoutes,
+    ops,
+    trustedOrigins,
+    rateLimits,
+    productStorage,
+    receiptStorage,
+    release = { version: "dev" },
+  }: AppOptions,
 ) {
   const db = client ? drizzle({ client }) : undefined;
   const app = new Hono<ViewerEnv>().basePath("/api");
@@ -88,11 +103,14 @@ export function createApp(
     }),
   );
 
-  app.route("/products", fridgeRoutes(db));
+  // Without Hub nothing would send the groups, so none are saved.
+  const adminGrouping = notificationHub && groupForAdmins;
+  app.route("/products", fridgeRoutes(db, adminGrouping));
   app.route("/products", catalogueRoutes(db, productStorage));
   app.route("/stock-counts", stockCountRoutes(db));
   app.route("/reports", reportRoutes(db));
-  app.route("/wishes", wishRoutes(db));
+  app.route("/wishes", wishRoutes(db, adminGrouping));
+  app.route("/notification-settings", notificationRoutes(db, notificationHub));
   app.route("/shopping-list", shoppingListRoutes(db));
   app.route("/stock-purchases", stockPurchaseRoutes(db, receiptStorage));
   app.route("/records", recordRoutes(db, client));

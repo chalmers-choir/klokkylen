@@ -1,11 +1,11 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import type postgres from "postgres";
-import { createApp } from "../app";
+import { createApp, type AppOptions } from "../app";
 import { createSessions, sessionCookie } from "./sessions";
 
-export function memberTestApp(client: ReturnType<typeof postgres>) {
+export function memberTestApp(client: ReturnType<typeof postgres>, options: Pick<AppOptions, "notificationHub"> = {}) {
   const sessions = createSessions(drizzle({ client }));
-  const app = createApp(client, { resolveViewer: sessions.resolveViewer });
+  const app = createApp(client, { resolveViewer: sessions.resolveViewer, ...options });
 
   async function signIn({ admin = false, name = "Member", subject = crypto.randomUUID() } = {}) {
     const session = await sessions.issue({

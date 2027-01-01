@@ -10,13 +10,14 @@ import { setDrinkHeart } from "../hearts/hearts";
 import { routeErrors } from "../http-errors";
 import { readBody, readQuery, recordId } from "../http-input";
 import { log } from "../log";
+import type { GroupForAdmins } from "../notifications/groups";
 import { operation as describe } from "../openapi";
 import { addEmptyReport } from "../reports/reports";
 import { readFridgeDrinks } from "./drinks";
 
 const fridgeQuerySchema = z.object({ barcode: textSchema(128).optional() });
 
-export function fridgeRoutes(db: PostgresJsDatabase | undefined) {
+export function fridgeRoutes(db: PostgresJsDatabase | undefined, groupForAdmins?: GroupForAdmins) {
   const routes = new Hono<ViewerEnv>();
   // The catalogue mount handles database unavailability for all legacy /products paths.
   if (!db) return routes;
@@ -48,7 +49,7 @@ export function fridgeRoutes(db: PostgresJsDatabase | undefined) {
     async (c) => {
       const accountId = c.get("viewer").accountId;
       if (!accountId) return c.json(signInRequired, 401);
-      const report = await addEmptyReport(db, recordId(c.req.param("id")), accountId);
+      const report = await addEmptyReport(db, recordId(c.req.param("id")), accountId, groupForAdmins);
       log.info("empty_report.created", { reportId: report.id, actorId: accountId });
       return c.json({ id: report.id }, 201);
     },

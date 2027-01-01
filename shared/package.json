@@ -23,7 +23,8 @@
     "./stock-counts": "./stock-counts.ts",
     "./stock-count-wire": "./stock-count-wire.ts",
     "./valuation": "./valuation.ts",
-    "./wishes": "./wishes.ts"
+    "./wishes": "./wishes.ts",
+    "./notifications": "./notifications.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

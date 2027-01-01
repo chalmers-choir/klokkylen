@@ -4460,6 +4460,133 @@
         }
       }
     },
+    "/api/notification-settings": {
+      "get": {
+        "operationId": "getNotificationSettings",
+        "summary": "The admin's notification choices",
+        "responses": {
+          "200": {
+            "description": "The admin's notification choices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "settings": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "choices": {
+                              "type": "object",
+                              "properties": {
+                                "empty-report": {
+                                  "type": "boolean"
+                                },
+                                "wish": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "empty-report",
+                                "wish"
+                              ]
+                            },
+                            "hubSettingsUrl": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "choices",
+                            "hubSettingsUrl"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "settings"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request was refused or failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveNotificationChoices",
+        "summary": "Choose which notifications to get",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "empty-report": {
+                    "type": "boolean"
+                  },
+                  "wish": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "empty-report",
+                  "wish"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Choose which notifications to get",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "empty-report": {
+                      "type": "boolean"
+                    },
+                    "wish": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "empty-report",
+                    "wish"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "The request was refused or failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/shopping-list": {
       "get": {
         "operationId": "getShoppingList",

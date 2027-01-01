@@ -668,6 +668,27 @@ export const zArchiveWishResponse = z.object({
 });
 
 /**
+ * The admin's notification choices
+ */
+export const zGetNotificationSettingsResponse = z.object({
+    settings: z.object({
+        choices: z.object({
+            'empty-report': z.boolean(),
+            wish: z.boolean()
+        }),
+        hubSettingsUrl: z.string()
+    }).nullable()
+});
+
+/**
+ * Choose which notifications to get
+ */
+export const zSaveNotificationChoicesResponse = z.object({
+    'empty-report': z.boolean(),
+    wish: z.boolean()
+});
+
+/**
  * Drinks below their minimum level and members' wishes
  */
 export const zGetShoppingListResponse = z.object({

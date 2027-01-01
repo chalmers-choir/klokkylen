@@ -154,3 +154,7 @@ The admin's list of what to buy: active drinks at or below their min level, and 
 **Wish (Önskemål)**
 
 A member’s suggestion to buy a drink, submitted as a Systembolaget product link through **Önska dryck**. The admin view groups wishes by product and counts distinct members.
+
+**Admin notification (Notis)**
+
+A message through CSK Hub telling admins who opted in about new empty reports or wishes. Those that come in within ten minutes share one.
