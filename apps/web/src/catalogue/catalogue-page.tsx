@@ -180,8 +180,8 @@ function ProductGroup({ name, products, search }: { name: string; products: Prod
                   "h-auto w-full justify-start gap-3 rounded-md px-3 py-2.5 text-left whitespace-normal",
                 )}
               >
-                <span className="relative flex h-10 w-8 shrink-0 items-end justify-center rounded bg-muted/70 p-1 text-primary/75">
-                  <ProductArt container={item.container} imageUrl={item.imageUrl} className="size-full" warnOnError />
+                <span className="relative flex h-10 w-8 shrink-0 items-end justify-center rounded bg-muted/70 p-1">
+                  <ProductArt id={item.id} container={item.container} imageUrl={item.imageUrl} className="size-full" warnOnError />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold wrap-anywhere">{item.name}</span>

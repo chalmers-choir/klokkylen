@@ -206,8 +206,8 @@ function DrinkDetails({ drink, admin }: { drink: FridgeDrink; admin: boolean }) 
   return (
     <div className="grid gap-4 pb-5">
       <div className="flex flex-wrap items-center gap-4">
-        <div className="flex h-28 w-20 shrink-0 items-center justify-center rounded-lg bg-muted p-2 text-primary">
-          <ProductArt container={drink.container} imageUrl={drink.imageUrl} className="h-full max-w-full" />
+        <div className="flex h-28 w-20 shrink-0 items-center justify-center rounded-lg bg-muted p-2">
+          <ProductArt id={drink.id} container={drink.container} imageUrl={drink.imageUrl} className="size-full" />
         </div>
         <div className="grid gap-1">
           <p className="text-lg font-semibold tabular-nums">{priceLabel(drink)}</p>
@@ -249,11 +249,12 @@ function DrinkSlot({ drink, onSelect, firstPage }: { drink: FridgeDrink; onSelec
   return (
     <div className="relative flex h-full min-w-0 flex-col">
       <div className="relative">
-        <div className={cn("fridge-art w-full", soldOut && "opacity-35 grayscale")}>
+        <div className={cn("fridge-art w-full", soldOut && "opacity-35 [&_img]:grayscale")}>
           <ProductArt
+            id={drink.id}
             container={drink.container}
             imageUrl={drink.imageUrl}
-            className="h-full w-auto max-w-full"
+            className="size-full"
             loading={firstPage || isCan ? "eager" : "lazy"}
             fetchPriority={firstPage ? "auto" : "low"}
           />
@@ -337,10 +338,11 @@ function DrinkList({
           <li key={drink.id} className="flex items-center gap-3 py-2 text-sm">
             <div className="relative flex min-w-0 flex-1 items-center gap-3">
               <ProductArt
+                id={drink.id}
                 container={drink.container}
                 imageUrl={drink.imageUrl}
                 loading={drink.container === "can" ? "eager" : "lazy"}
-                className={cn("h-9 w-6 shrink-0 text-primary/75", drink.availability === "Sold out" && "opacity-35 grayscale")}
+                className={cn("h-9 w-6 shrink-0", drink.availability === "Sold out" && "opacity-35 [&_img]:grayscale")}
               />
               <div className="min-w-0 flex-1">
                 <p className={cn("break-words font-medium", drink.availability === "Sold out" && "text-muted-foreground")}>{drink.name}</p>
