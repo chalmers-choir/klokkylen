@@ -33,13 +33,14 @@ export function NotificationsPage() {
       {data && !data.settings && <EmptyState>Notiser går inte att använda här.</EmptyState>}
       {data?.settings && (
         <div className="grid gap-4">
-          <p className="text-sm text-muted-foreground">
-            Notiserna skickas av CSK Hub.{" "}
-            <a href={data.settings.hubSettingsUrl} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-              Aktivera pushnotiser i Hub
-            </a>{" "}
-            på varje enhet där du vill ha dem.
-          </p>
+          <a
+            href={data.settings.hubSettingsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="w-fit text-sm text-muted-foreground underline underline-offset-4"
+          >
+            Aktivera pushnotiser i Hub
+          </a>
           <Choices saved={data.settings.choices} />
         </div>
       )}
@@ -77,7 +78,6 @@ function Choices({ saved }: { saved: NotificationChoices }) {
           );
         })}
       </ul>
-      <p className="text-sm text-muted-foreground">Det som kommer in inom tio minuter samlas i en och samma notis.</p>
       {save.isError && (
         <p role="alert" className="text-sm text-destructive">
           {save.error.message}

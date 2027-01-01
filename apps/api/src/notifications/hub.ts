@@ -17,7 +17,7 @@ export type AdminNotification = {
   body: string;
   /** The Klokkylen page it opens. */
   path: string;
-  /** Hub notifies each admin once per key, so a retry keeps the key. */
+  /** Hub requires one, and notifies each admin once per key. */
   idempotencyKey: string;
 };
 

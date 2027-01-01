@@ -37,13 +37,13 @@ Once the session is confirmed, the browser warms the fridge and, for admins only
 
 Admins can choose to hear about empty reports and wishes. Klokkylen decides what is sent and to whom, and [CSK Hub delivers it](https://github.com/chalmers-choir/csk-hub/blob/master/docs/architecture/notifications.md). The code is in [`notifications`](../apps/api/src/notifications).
 
-1. Saving a report or a wish also adds it to its category's open group, in the same transaction. A Hub outage therefore never stops a member, and a saved report is never forgotten.
-2. Ten minutes after its first entry, a group is sealed and sent as one notification. Later reports start a new group. The API looks for due groups every minute.
+1. A saved report or wish joins its category's group in the API's memory. The first one starts a one-minute window.
+2. When the minute is over, the group is sent as one notification. Later reports start a new group.
 3. The text names only what still waits for an admin. If everything has been handled, nothing is sent.
 4. Hub lists who is an admin at that moment, including those who haven't signed in to Klokkylen, and leaves out everyone who hasn't opted in.
-5. A failed group is tried again every ten minutes for a day. Its ID is the idempotency key, so nobody is notified twice.
+5. Each group is sent once. If Hub can't be reached, the failure is logged and the notification is lost, but the report or wish is still in Klokkylen. Stopping the API sends what it has collected first.
 
-Both kinds are off until an admin turns them on under **Notiser**. Hub stores the choices by account, and push is turned on for each device in Hub. Without a deployed [Hub Service Client](operations.md#hub-service-client), and for local sign-in, the page says that notifications can't be used and no groups are saved.
+Both kinds are off until an admin turns them on under **Notiser**. Hub stores the choices by account, and push is turned on for each device in Hub. Without a deployed [Hub Service Client](operations.md#hub-service-client), and for local sign-in, the page says that notifications can't be used and nothing is sent.
 
 ## Stock writes
 

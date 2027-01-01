@@ -1,21 +1,18 @@
-import { afterAll, beforeEach, expect, spyOn, test } from "bun:test";
+import { afterAll, expect, spyOn, test } from "bun:test";
 import type { NotificationChoices } from "@klokkylen/contracts/notifications";
-import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { memberTestApp, testDrink } from "../auth/member-test-app";
 import { createSessions, localIssuer, sessionCookie } from "../auth/sessions";
-import { notificationGroups } from "../db/schema";
 import { testDatabase } from "../db/test-database";
 import { log } from "../log";
-import { sendDueGroups } from "./groups";
+import { groupNotifications } from "./groups";
 import type { AdminNotification, NotificationHub } from "./hub";
 
 const client = testDatabase();
 const db = drizzle({ client });
 afterAll(async () => client.end());
-beforeEach(async () => void (await db.delete(notificationGroups)));
 
-function setup() {
+function setup(windowMs?: number) {
   const sent: (AdminNotification & { userIds: string[] })[] = [];
   const choices = new Map<string, NotificationChoices>();
   const state = { down: false };
@@ -29,7 +26,8 @@ function setup() {
     readChoices: async (userId) => choices.get(userId) ?? { "empty-report": false, wish: false },
     saveChoices: async (userId, chosen) => void choices.set(userId, chosen),
   };
-  return { sent, choices, state, hub, ...memberTestApp(client, { notificationHub: hub }) };
+  const groups = groupNotifications(db, hub, windowMs);
+  return { sent, choices, state, hub, groups, ...memberTestApp(client, { notifications: { hub, groups } }) };
 }
 
 type Member = Awaited<ReturnType<ReturnType<typeof setup>["signIn"]>>;
@@ -58,117 +56,90 @@ async function wish(member: Member, number = ++productNumber) {
   return number;
 }
 
-/** Moves every group back in time, as if the minutes had passed. */
-const pass = (minutes: number) =>
-  db.update(notificationGroups).set({
-    createdAt: sql`${notificationGroups.createdAt} - make_interval(mins => ${minutes})`,
-    nextAttemptAt: sql`${notificationGroups.nextAttemptAt} - make_interval(mins => ${minutes})`,
-  });
-
-test("sends reports within ten minutes as one notification, and later ones in the next", async () => {
-  const { hub, sent, signIn } = setup();
+test("sends reports within the window as one notification, and later ones in the next", async () => {
+  const { groups, sent, signIn } = setup();
   const admin = await signIn({ admin: true });
   const member = await signIn();
   const drinks = [await stockDrink(admin), await stockDrink(admin), await stockDrink(admin)] as const;
 
   await Promise.all([report(member, drinks[0].id), report(admin, drinks[1].id)]);
-  await pass(9);
-  await sendDueGroups(db, hub);
   expect(sent).toEqual([]);
-
-  await pass(1);
-  await sendDueGroups(db, hub);
+  await groups.flush();
   expect(sent).toMatchObject([{ userIds: ["admin-1", "admin-2"], category: "empty-report", path: "/admin/reports" }]);
   expect(sent[0]!.body).toContain(drinks[0].name);
   expect(sent[0]!.body).toContain(drinks[1].name);
 
   await report(member, drinks[2].id);
-  await pass(10);
-  await sendDueGroups(db, hub);
-  await sendDueGroups(db, hub);
+  await groups.flush();
+  await groups.flush();
   expect(sent.slice(1).map(({ body }) => body)).toEqual([drinks[2].name]);
+  expect(sent[1]!.idempotencyKey).not.toBe(sent[0]!.idempotencyKey);
+});
+
+test("sends by itself when the window ends", async () => {
+  const { sent, signIn } = setup(20);
+  await wish(await signIn());
+  for (let attempt = 0; !sent.length && attempt < 100; attempt++) await Bun.sleep(10);
+  expect(sent).toHaveLength(1);
 });
 
 test("notifies about wishes separately and once per product", async () => {
-  const { hub, sent, signIn } = setup();
+  const { groups, sent, signIn } = setup();
   const first = await signIn();
   const second = await signIn();
   const product = await wish(first);
-  await wish(first, product);
   await wish(second, product);
-  await pass(10);
-  await sendDueGroups(db, hub);
+  await groups.flush();
   expect(sent).toMatchObject([{ category: "wish", title: "Nytt önskemål", body: "En dryck har önskats.", path: "/admin/shopping-list" }]);
 
   // Repeating a wish that is already counted is no news.
   await wish(first, product);
-  expect(await db.select().from(notificationGroups)).toEqual([]);
+  await groups.flush();
+  expect(sent).toHaveLength(1);
 
   await wish(first);
   await wish(second);
-  await pass(10);
-  await sendDueGroups(db, hub);
+  await groups.flush();
   expect(sent[1]).toMatchObject({ title: "Nya önskemål", body: "2 drycker har önskats." });
 });
 
 test("leaves out what an admin has already handled", async () => {
-  const { hub, sent, signIn } = setup();
+  const { groups, sent, signIn } = setup();
   const admin = await signIn({ admin: true });
-  const handled = await stockDrink(admin);
-  const waiting = await stockDrink(admin);
-  const resolve = async (reportId: string) =>
-    expect((await admin.request(`/reports/${reportId}/resolution`, "POST", { decision: "confirmed" })).status).toBe(201);
-
-  await resolve(await report(admin, handled.id));
-  await pass(10);
-  await sendDueGroups(db, hub);
+  const handled = await report(admin, (await stockDrink(admin)).id);
+  expect((await admin.request(`/reports/${handled}/resolution`, "POST", { decision: "confirmed" })).status).toBe(201);
+  await groups.flush();
   expect(sent).toEqual([]);
-  expect(await db.select().from(notificationGroups)).toEqual([]);
 
-  const other = await stockDrink(admin);
-  await resolve(await report(admin, other.id));
+  const waiting = await stockDrink(admin);
+  const other = await report(admin, (await stockDrink(admin)).id);
   await report(admin, waiting.id);
-  await pass(10);
-  await sendDueGroups(db, hub);
+  expect((await admin.request(`/reports/${other}/resolution`, "POST", { decision: "confirmed" })).status).toBe(201);
+  await groups.flush();
   expect(sent.map(({ body }) => body)).toEqual([waiting.name]);
 });
 
-test("retries with the same key while Hub is down, and gives up after a day", async () => {
-  const { hub, sent, state, signIn } = setup();
+test("logs a notification Hub refuses and doesn't send it again", async () => {
+  const { groups, sent, state, signIn } = setup();
   const errors = spyOn(log, "error").mockImplementation(() => {});
   try {
-    const admin = await signIn({ admin: true });
-    const drink = await stockDrink(admin);
     state.down = true;
-    await report(admin, drink.id);
-    await pass(10);
-    await sendDueGroups(db, hub);
-    await sendDueGroups(db, hub);
-    expect(sent).toHaveLength(1);
-
+    await wish(await signIn());
+    await groups.flush();
     state.down = false;
-    await pass(10);
-    await sendDueGroups(db, hub);
-    expect(sent).toHaveLength(2);
-    expect(sent[1]!.idempotencyKey).toBe(sent[0]!.idempotencyKey);
-    expect(await db.select().from(notificationGroups)).toEqual([]);
-
-    await wish(admin);
-    await pass(24 * 60 + 1);
-    await sendDueGroups(db, hub);
-    expect(sent).toHaveLength(2);
-    expect(errors.mock.calls.map(([event]) => event)).toEqual(["admin_notification.failed", "admin_notification.abandoned"]);
+    await groups.flush();
+    expect(sent).toHaveLength(1);
+    expect(errors.mock.calls.map(([event]) => event)).toEqual(["admin_notification.failed"]);
   } finally {
     errors.mockRestore();
   }
 });
 
-test("saves reports and wishes without Hub, and keeps nothing to send", async () => {
+test("saves reports and wishes without Hub, and offers no choices", async () => {
   const { signIn } = memberTestApp(client);
   const admin = await signIn({ admin: true });
   await report(admin, (await stockDrink(admin)).id);
   await wish(admin);
-  expect(await db.select().from(notificationGroups)).toEqual([]);
   expect(await (await admin.request("/notification-settings")).json()).toEqual({ settings: null });
   expect((await admin.request("/notification-settings", "PUT", { "empty-report": true, wish: true })).status).toBe(409);
 });

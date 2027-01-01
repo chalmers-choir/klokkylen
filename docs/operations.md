@@ -60,7 +60,7 @@ They turn on [admin notifications](architecture.md#admin-notifications). Grant t
 | `api:csk-hub.access.read`                    | Find who is a Klokkylen admin                    |
 | `api:csk-hub.notifications.klokkylen.manage` | Send notifications and keep each admin's choices |
 
-The startup log says whether notifications are on. `admin_notification.failed` is logged when Hub can't be reached or refuses, and the notification is tried again. `admin_notification.abandoned` means it was dropped after a day; the report or wish is still in Klokkylen. Without the pair, everything else works and nothing is sent.
+The startup log says whether notifications are on. `admin_notification.failed` is logged when Hub can't be reached or refuses. The notification isn't sent again; the report or wish is still in Klokkylen. Without the pair, everything else works and nothing is sent.
 
 ## CSK Ops diagnostics
 

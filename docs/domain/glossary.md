@@ -157,4 +157,4 @@ A member’s suggestion to buy a drink, submitted as a Systembolaget product lin
 
 **Admin notification (Notis)**
 
-A message through CSK Hub telling admins who opted in about new empty reports or wishes. Those that come in within ten minutes share one.
+A message through CSK Hub telling admins who opted in about new empty reports or wishes. Those that come in within a minute share one.

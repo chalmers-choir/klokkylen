@@ -5,14 +5,13 @@ import { visibleFridgeDrink } from "../fridge/visibility";
 import { RequestError } from "../http-input";
 import { withInventoryTransaction } from "../inventory/transaction";
 import { currentBalance } from "../ledger";
-import type { GroupForAdmins } from "../notifications/groups";
 
 export const pendingReport = and(isNull(emptyReports.countId), isNull(emptyReports.supersededAt));
 
 export const hasPendingReport = sql<boolean>`exists (select 1 from ${emptyReports}
   where ${emptyReports.productId} = ${products.id} and ${pendingReport})`;
 
-export function addEmptyReport(db: PostgresJsDatabase, productId: string, reporterId: string, groupForAdmins?: GroupForAdmins) {
+export function addEmptyReport(db: PostgresJsDatabase, productId: string, reporterId: string) {
   return withInventoryTransaction(db, async (tx) => {
     const [drink] = await tx
       .select({ quantity: currentBalance(products.id) })
@@ -27,7 +26,6 @@ export function addEmptyReport(db: PostgresJsDatabase, productId: string, report
       .onConflictDoNothing()
       .returning({ id: emptyReports.id });
     if (!report) throw new RequestError("Drycken har redan rapporterats som slut.", 409);
-    await groupForAdmins?.(tx, "empty-report", report.id);
     return report;
   });
 }

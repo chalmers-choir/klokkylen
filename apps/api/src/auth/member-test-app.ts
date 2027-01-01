@@ -3,7 +3,7 @@ import type postgres from "postgres";
 import { createApp, type AppOptions } from "../app";
 import { createSessions, sessionCookie } from "./sessions";
 
-export function memberTestApp(client: ReturnType<typeof postgres>, options: Pick<AppOptions, "notificationHub"> = {}) {
+export function memberTestApp(client: ReturnType<typeof postgres>, options: Pick<AppOptions, "notifications"> = {}) {
   const sessions = createSessions(drizzle({ client }));
   const app = createApp(client, { resolveViewer: sessions.resolveViewer, ...options });
 
