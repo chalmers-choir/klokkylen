@@ -48,8 +48,8 @@ function LiquorRow({ product, levels, onSelect }: { product: LiquorProduct; leve
     "flex w-full cursor-pointer items-center gap-3 p-4 text-left hover:bg-muted/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:p-5";
   const contents = (
     <>
-      <span className="flex h-14 w-10 shrink-0 items-end justify-center rounded-md bg-muted/70 p-1.5 text-(--wood-ink)">
-        <ProductArt container="bottle" imageUrl={product.imageUrl} className="size-full" />
+      <span className="flex h-14 w-10 shrink-0 items-end justify-center rounded-md bg-muted/70 p-1.5">
+        <ProductArt id={product.id} container="bottle" imageUrl={product.imageUrl} className="size-full" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-lg font-semibold wrap-anywhere">{product.name}</span>
@@ -129,8 +129,8 @@ function LiquorDetail({ product, onClose }: { product: LiquorProduct; onClose: (
     <AppDialog open centered onClose={onClose} title={name}>
       <div className="grid gap-4 pb-5">
         <div className="flex flex-wrap items-center gap-4">
-          <div className="flex h-28 w-20 shrink-0 items-center justify-center rounded-lg bg-muted p-2 text-[#865432]">
-            <ProductArt container="bottle" imageUrl={imageUrl} className="h-full max-w-full" />
+          <div className="flex h-28 w-20 shrink-0 items-center justify-center rounded-lg bg-muted p-2">
+            <ProductArt id={id} container="bottle" imageUrl={imageUrl} className="size-full" />
           </div>
           <div role="status">
             {inStock ? (
