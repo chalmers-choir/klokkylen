@@ -57,14 +57,30 @@ export async function attachPhoto(tx: InventoryTransaction, productId: string, i
     .where(eq(products.id, productId));
 }
 
-export async function readPhoto(db: PostgresJsDatabase, objects: Storage | undefined, productId: string, id: string, admin: boolean) {
+export async function readPhoto(
+  db: PostgresJsDatabase,
+  objects: Storage | undefined,
+  productId: string,
+  id: string,
+  admin: boolean,
+  ifNoneMatch?: string,
+) {
   const [photo] = await db
     .select({ key: photos.objectKey, contentType: photos.contentType })
     .from(products)
     .innerJoin(photos, eq(photos.productId, products.id))
     .where(and(eq(products.id, productId), eq(photos.id, id), isNull(products.removedAt), admin ? undefined : visibleFridgeDrink));
   if (!photo?.key || !objects) throw new RequestError("Bilden finns inte.", 404);
-  return imageResponse(await objects.read(photo.key), photo.contentType);
+  // The verified upload has a new ID on every replacement. Always resolve the current attachment
+  // and visibility above, even on a conditional request, before using its immutable validator.
+  const etag = '"' + id + '"';
+  const headers = { ETag: etag, "Cache-Control": "private, no-cache, must-revalidate", Vary: "Cookie" };
+  if (ifNoneMatch?.split(",").some((tag) => tag.trim() === "*" || tag.trim().replace(/^W\//, "") === etag)) {
+    return new Response(null, { status: 304, headers });
+  }
+  const response = imageResponse(await objects.read(photo.key), photo.contentType);
+  for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+  return response;
 }
 
 export function photoMaintenance(db: PostgresJsDatabase, objects: Storage) {

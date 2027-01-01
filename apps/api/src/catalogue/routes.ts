@@ -82,8 +82,16 @@ export function catalogueRoutes(db: PostgresJsDatabase | undefined, objects?: im
 
   routes.get(
     "/fridge/:id/image/:imageId",
-    describe({ id: "getProductPhoto", summary: "Read the current photo of a visible product", response: "image" }),
-    async (c) => readPhoto(db, objects, recordId(c.req.param("id")), recordId(c.req.param("imageId")), c.get("viewer").admin),
+    describe({ id: "getProductPhoto", summary: "Read the current photo of a visible product", response: "image", conditionalImage: true }),
+    async (c) =>
+      readPhoto(
+        db,
+        objects,
+        recordId(c.req.param("id")),
+        recordId(c.req.param("imageId")),
+        c.get("viewer").admin,
+        c.req.header("If-None-Match"),
+      ),
   );
 
   routes.get(

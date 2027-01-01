@@ -47,7 +47,10 @@ function schemaOf(schema: WireSchema, io: "input" | "output") {
   return own;
 }
 
-function describe(path: string, { id, summary, query, body, idempotent, response, status = 200, failures = {} }: Operation) {
+function describe(
+  path: string,
+  { id, summary, query, body, idempotent, response, status = 200, failures = {}, conditionalImage }: Operation,
+) {
   const parameters = [
     ...[...path.matchAll(/:(\w+)/g)].map(([, name]) => ({ name, in: "path", required: true, schema: { type: "string" } })),
     ...Object.entries<WireSchema>(query?.shape ?? {}).map(([name, schema]) => ({
@@ -57,6 +60,7 @@ function describe(path: string, { id, summary, query, body, idempotent, response
       schema: schemaOf(schema, "input"),
     })),
     ...(idempotent ? [{ name: "Idempotency-Key", in: "header", schema: { type: "string", format: "uuid" } }] : []),
+    ...(conditionalImage ? [{ name: "If-None-Match", in: "header", schema: { type: "string" } }] : []),
   ];
   const image = Object.fromEntries(
     ["image/png", "image/jpeg", "image/webp"].map((type) => [type, { schema: { type: "string", format: "binary" } }]),
@@ -76,6 +80,7 @@ function describe(path: string, { id, summary, query, body, idempotent, response
     }),
     responses: {
       [status]: { description: summary, ...(content && { content }) },
+      ...(conditionalImage ? { 304: { description: "The authorized current image has not changed." } } : {}),
       ...Object.fromEntries(
         Object.entries(failures).map(([code, failure]) => [
           code,

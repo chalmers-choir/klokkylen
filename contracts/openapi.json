@@ -1783,6 +1783,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1808,6 +1815,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "The authorized current image has not changed."
           },
           "default": {
             "description": "The request was refused or failed.",

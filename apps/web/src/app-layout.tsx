@@ -18,6 +18,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { sameSessionScope, sessionQuery, signOut } from "~/auth/api";
 import { SignInPage } from "~/auth/sign-in-page";
 import { WhatsNew } from "~/changelog/whats-new";
+import { prefetchNavigation } from "~/navigation-prefetch";
 import { pendingReportsQuery } from "~/reports/api";
 import { Badge } from "~/shared/ui/badge";
 import { Button } from "~/shared/ui/button";
@@ -240,6 +241,13 @@ export function AppLayout() {
   useEffect(() => {
     if (accessChanged) void router.invalidate();
   }, [accessChanged, router]);
+
+  useEffect(() => {
+    if (!session || accessChanged) return;
+    const controller = new AbortController();
+    void prefetchNavigation(client, session, controller.signal);
+    return () => controller.abort();
+  }, [client, session, accessChanged]);
 
   if (accessChanged)
     return (

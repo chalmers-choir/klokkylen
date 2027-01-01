@@ -45,8 +45,28 @@ test("only a visible product's current verified photo is readable, even through 
     delete_after: null,
   });
   const download = await member.request(first);
-  expect(download.headers.get("cache-control")).toBe("private, no-store");
+  expect(download.headers.get("cache-control")).toBe("private, no-cache, must-revalidate");
+  expect(download.headers.get("vary")).toBe("Cookie");
+  const etag = download.headers.get("etag")!;
+  expect(etag).toBe('"' + row!.id + '"');
   expect(Buffer.from(await download.bytes()).toString("base64")).toBe(png);
+  const conditional = { headers: { "If-None-Match": etag } };
+  const readBytes = objects.read;
+  objects.read = async () => {
+    throw Error("A cache hit must not read Garage");
+  };
+  for (const value of [etag, "W/" + etag, '"other", ' + etag, "*"]) {
+    const revalidated = await member.request(first, { headers: { "If-None-Match": value } });
+    expect(revalidated.status).toBe(304);
+    expect(revalidated.headers.get("etag")).toBe(etag);
+    expect(revalidated.headers.get("cache-control")).toBe("private, no-cache, must-revalidate");
+    expect(await revalidated.text()).toBe("");
+  }
+  expect((await createApp(client, { productStorage: objects, resolveViewer: async () => null }).request(first, conditional)).status).toBe(
+    401,
+  );
+  objects.read = readBytes;
+  expect((await member.request(first, { headers: { "If-None-Match": '"different"' } })).status).toBe(200);
   expect((await member.request(path, { method: "PUT", body: JSON.stringify({ ...body, photo }) })).status).toBe(403);
   expect((await createApp(client, { resolveViewer: async () => null }).request(first)).status).toBe(401);
   const receipt = crypto.randomUUID();
@@ -81,11 +101,15 @@ test("only a visible product's current verified photo is readable, even through 
   expect((await update({ photo, barcodes: [barcode] })).status).toBe(409);
   expect(await current()).toBe(second);
   expect(second).not.toBe(first);
-  expect((await member.request(first)).status).toBe(404);
+  expect((await member.request(first, conditional)).status).toBe(404);
+  const replacement = await member.request(second, conditional);
+  expect(replacement.status).toBe(200);
+  const secondEtag = replacement.headers.get("etag")!;
+  expect(secondEtag).not.toBe(etag);
   expect((await member.request(second)).status).toBe(200);
   await admin.request(path + "/status", { method: "PATCH", body: JSON.stringify({ active: false }) });
-  expect((await member.request(second)).status).toBe(404);
-  expect((await admin.request(second)).status).toBe(200);
+  expect((await member.request(second, { headers: { "If-None-Match": secondEtag } })).status).toBe(404);
+  expect((await admin.request(second, { headers: { "If-None-Match": secondEtag } })).status).toBe(304);
   const link = "https://images.openfoodfacts.org/images/products/123/photo.jpg";
   expect((await update({ imageUrl: link })).status).toBe(400);
   expect(await current()).toBe(second);
