@@ -13,7 +13,7 @@ export default defineConfig({
     {
       command: "bun apps/api/src/browser-test-server.ts",
       url: api + "/api/health",
-      env: { NODE_ENV: "test", ENVIRONMENT: "test", APP_ORIGIN: "", TEST_DATABASE_URL: database, PORT: "3411" },
+      env: { NODE_ENV: "test", ENVIRONMENT: "test", APP_ORIGIN: baseURL, TEST_DATABASE_URL: database, PORT: "3411" },
     },
     {
       command: "bun --bun run --cwd apps/web vite preview --host 127.0.0.1 --port 4173 --strictPort",

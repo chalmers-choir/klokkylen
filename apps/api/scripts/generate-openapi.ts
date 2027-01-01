@@ -84,7 +84,10 @@ function describe(
       ...Object.fromEntries(
         Object.entries(failures).map(([code, failure]) => [
           code,
-          { description: failure.description, content: { "application/json": { schema: schemaOf(failure.response, "output") } } },
+          {
+            description: failure.description,
+            ...(failure.response && { content: { "application/json": { schema: schemaOf(failure.response, "output") } } }),
+          },
         ]),
       ),
       default: {

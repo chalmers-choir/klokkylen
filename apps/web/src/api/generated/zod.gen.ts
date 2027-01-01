@@ -100,6 +100,11 @@ export const zStockMovement = z.object({
 });
 
 /**
+ * Report a sanitized unexpected browser exception from the configured origin
+ */
+export const zReportBrowserErrorResponse = z.void();
+
+/**
  * Available ways to sign in
  */
 export const zGetSignInMethodsResponse = z.object({
