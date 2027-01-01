@@ -46,6 +46,7 @@ const app = createApp(client, {
   receiptStorage: storage?.receipts,
   ...createAccess(client, env, auth),
   trustedOrigins: runtime.origin ? [runtime.origin] : [],
+  browserErrorOrigin: runtime.origin,
 });
 
 const server = Bun.serve({

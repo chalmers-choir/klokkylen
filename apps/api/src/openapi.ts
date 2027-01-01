@@ -15,8 +15,8 @@ export type Operation = {
   status?: 200 | 201 | 204 | 303;
   /** This image endpoint supports authorized HTTP cache revalidation. */
   conditionalImage?: boolean;
-  /** Failures whose JSON isn't the usual error body, by status. */
-  failures?: Record<number, { description: string; response: WireSchema }>;
+  /** Failures with another JSON schema or an empty response, by status. */
+  failures?: Record<number, { description: string; response?: WireSchema }>;
 };
 
 const operations = new WeakMap<object, Operation>();

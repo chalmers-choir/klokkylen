@@ -13,6 +13,7 @@ configureLog(runtime.public);
 const client = testDatabase();
 const app = createApp(client, {
   release,
+  browserErrorOrigin: runtime.origin,
   productStorage: memoryStorage(),
   ...accessWith(client, { hub: undefined, localSignIn: true }),
 });
