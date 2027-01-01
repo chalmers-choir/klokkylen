@@ -30,6 +30,8 @@ Hub decides who is an admin: active Hub administrators and current members of Se
 - A session lasts four hours. The browser holds a purpose-bound signed random token; the shared auth table stores its digest, verified Hub identity, expiry, and the Klokkylen account ID and admin claim captured at sign-in.
 - Role changes take effect on the next sign-in, or when the current session expires; Hub access tokens are not retained. Back-channel logout is planned separately to invalidate sessions sooner.
 
+Once the session is confirmed, the browser warms the fridge and, for admins only, the initial data of all admin tabs with the existing query cache. Queries keep their usual freshness and invalidation rules; record lists prefetch only their first page. A bounded group of managed product photos preloads at low priority. The usual session-scope cleanup cancels or removes private queries.
+
 ## Stock writes
 
 [The inventory guide](domain/inventory.md) explains the rules. In code:
@@ -41,11 +43,11 @@ Hub decides who is an admin: active Hub administrators and current members of Se
 
 ## Product photos
 
-Product photos share the private bucket, image validation and response headers with receipts. The two features have separate access rules, limits and cleanup routines.
+Product photos share the private bucket and image validation with receipts. The two features have separate access rules, limits and cleanup routines.
 
 - The browser compresses local files. For links, the admin API fetches a direct image or a page’s Open Graph or Twitter preview and converts it to WebP. Each hop uses HTTPS on port 443 and connects to a checked public IPv4 address. The form requests the copy on preview or save. Product writes accept image data or removal. They cannot store a new external image link.
 - The product request carries a compressed photo as a data URL. The API checks the decoded bytes, format and dimensions. It commits a pending `product_images` row, writes a fresh `products/<uuid>` object through shared storage and verifies it by reading it back. The inventory transaction attaches the new row, changes the product reference and retires the old row together.
-- Catalogue, fridge and liquor queries return a relative API path or an older HTTPS link awaiting migration. Only the image request reads bytes. The API matches both IDs against the current attachment. Members can read only visible fridge drinks. Admins can also read inactive products and liquor. Old paths stop working on replacement or removal.
+- Catalogue, fridge and liquor queries return a relative API path or an older HTTPS link awaiting migration. Only the image request reads bytes. The API matches both IDs against the current attachment. Members can read only visible fridge drinks. Admins can also read inactive products and liquor. Old paths stop working on replacement or removal. Private browser caching revalidates the versioned photo URL on every request: after the same attachment and access checks, a matching ETag returns 304 without reading Garage. Receipts are never cached.
 - Cleanup locks detached rows before deleting due objects and skips uploads in progress. Pending uploads expire after a day. Retired photos have a 90-day recovery window. Failed deletions become eligible again after an hour.
 
 ## Receipt images

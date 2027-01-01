@@ -726,6 +726,9 @@ export type ImportProductPhotoResponse = ImportProductPhotoResponses[keyof Impor
 
 export type GetProductPhotoData = {
     body?: never;
+    headers?: {
+        'If-None-Match'?: string;
+    };
     path: {
         id: string;
         imageId: string;

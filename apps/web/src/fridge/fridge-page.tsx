@@ -254,8 +254,8 @@ function DrinkSlot({ drink, onSelect, firstPage }: { drink: FridgeDrink; onSelec
             container={drink.container}
             imageUrl={drink.imageUrl}
             className="h-full w-auto max-w-full"
-            loading={isCan ? "eager" : "lazy"}
-            fetchPriority={isCan && !firstPage ? "low" : undefined}
+            loading={firstPage || isCan ? "eager" : "lazy"}
+            fetchPriority={firstPage ? "auto" : "low"}
           />
         </div>
         <div id={badgeId} className="pointer-events-none absolute inset-0">

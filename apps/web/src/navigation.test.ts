@@ -1,6 +1,8 @@
 import { expect, spyOn, test } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
+import { sessionQuery } from "~/auth/api";
+import { prefetchNavigation } from "./navigation-prefetch";
 import { routeTree } from "./routeTree.gen";
 
 const admin = { accountId: "028fe840-a89f-4b07-b925-333c31f053bc", name: "Test admin", admin: true };
@@ -74,7 +76,7 @@ function navigation(path: string, session = admin) {
             drinkPurchaseValueMinor: 0,
             liquorPurchaseValueMinor: 0,
           },
-          "/api/history?range=30": {
+          ["/api/history" + search]: {
             from: at,
             through: at,
             points: [],
@@ -130,6 +132,61 @@ test("a link to a catalogue product loads the catalogue and keeps the selected p
     await router.load();
     expect(requests).toEqual(["/api/auth/session", "/api/products"]);
     expect(router.state.matches.at(-1)?.search).toMatchObject({ product: testRecordId });
+  } finally {
+    close();
+  }
+});
+
+test("an admin's first-page caches are filled before visiting any tab", async () => {
+  const { requests, client, router, navigate, close } = navigation("/");
+  try {
+    await router.load();
+    requests.splice(0);
+    await prefetchNavigation(client, admin, new AbortController().signal);
+    expect(requests.splice(0).sort()).toEqual([
+      "/api/history?range=7",
+      "/api/products",
+      "/api/records?limit=50",
+      "/api/reports",
+      "/api/representation?limit=50",
+      "/api/shopping-list",
+      "/api/valuation",
+      "/api/waste?limit=50",
+    ]);
+    // The default views immediately use the prefilled cache, without fetching on navigation.
+    for (const path of [
+      "/admin/stock",
+      "/admin/shopping-list",
+      "/admin/records",
+      "/admin/products",
+      "/admin/reports",
+      "/admin/write-offs",
+      "/admin/write-offs?kind=representation",
+      "/admin/inventory",
+      "/",
+    ]) {
+      await navigate(path);
+    }
+    expect(requests).toEqual([]);
+  } finally {
+    close();
+  }
+});
+
+test("normal members warm only the fridge and stale admin scopes never start background loading", async () => {
+  const member = { ...admin, admin: false };
+  const { requests, client, router, close } = navigation("/", member);
+  try {
+    await router.load();
+    expect(requests.splice(0)).toEqual(["/api/auth/session", "/api/products/fridge"]);
+    client.removeQueries({ queryKey: ["fridge"] });
+    await prefetchNavigation(client, member, new AbortController().signal);
+    expect(requests.splice(0)).toEqual(["/api/products/fridge"]);
+    await prefetchNavigation(client, admin, new AbortController().signal);
+    expect(requests).toEqual([]);
+    client.setQueryData(sessionQuery.queryKey, null);
+    await prefetchNavigation(client, member, new AbortController().signal);
+    expect(requests).toEqual([]);
   } finally {
     close();
   }

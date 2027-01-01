@@ -13,6 +13,8 @@ export type Operation = {
   /** The JSON of a successful reply, `"csv"` for a download, or nothing for an empty or redirecting one. */
   response?: WireSchema | "csv" | "image";
   status?: 200 | 201 | 204 | 303;
+  /** This image endpoint supports authorized HTTP cache revalidation. */
+  conditionalImage?: boolean;
   /** Failures whose JSON isn't the usual error body, by status. */
   failures?: Record<number, { description: string; response: WireSchema }>;
 };
