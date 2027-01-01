@@ -279,10 +279,6 @@
     @apply border-t-(--wood-edge);
   }
 
-  .liquor-interior .fridge-art {
-    @apply text-(--wood-ink);
-  }
-
   .liquor-interior .fridge-page::before {
     @apply bg-(--wood-shelf) shadow-[inset_0_-2px_0_var(--wood-shelf-shadow)];
   }
@@ -341,7 +337,7 @@
 
   .fridge-art {
     height: var(--art-height);
-    @apply flex items-end justify-center pt-2 text-primary/70;
+    @apply flex items-end justify-center pt-2;
   }
 
   .fridge-tag {

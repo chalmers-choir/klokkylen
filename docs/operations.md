@@ -138,6 +138,8 @@ After a storage change, upload, replace and remove a receipt from the web app.
 
 The API logs one JSON object per line to stdout, in the [format all CSK apps share](https://github.com/chalmers-choir/.github/blob/main/docs/application-contract.md). Each request is logged as `request.completed` with its route pattern, status and duration, except successful health checks. Every response has an `X-Request-ID` that matches the `requestId` of its log lines, including those about the database, Hub sign-in and unexpected errors. Errors are logged with their message and stack, except database errors, whose message can repeat stored values. Addresses, headers and bodies are left out because they can hold personal data.
 
+Unexpected browser exceptions can also emit `browser.error` in the same logs, even before sign-in. The shared reporter accepts bounded reports only from the configured origin. It sends an error category and, if available, a numeric built-asset fingerprint and line/column; no cookies, message, stack, page address, personal or form data. Expected API refusals and connection failures are not reported.
+
 Sign-ins, changes to stock and products, exports and finished clean-ups are logged with IDs only.
 
 Look out for 5xx responses, health answering 503 and repeated `auth.sign_in_failed` events. A failed sign-in has a `reason`.

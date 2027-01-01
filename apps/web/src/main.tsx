@@ -1,4 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { installBrowserErrorReporting } from "@chalmers-choir/logging/browser";
+import { isCancelledError, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -7,6 +8,11 @@ import { watchSessionAccess } from "~/auth/api";
 import { RouteError, RoutePending } from "./route-status";
 import { routeTree } from "./routeTree.gen";
 import "./styles.css";
+
+const browserErrors = installBrowserErrorReporting({
+  ignore: (error) => error instanceof ApiError || isCancelledError(error) || (error instanceof Error && error.cause instanceof TypeError),
+});
+import.meta.hot?.dispose(browserErrors.dispose);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,6 +30,7 @@ const router = createRouter({
   defaultPreloadStaleTime: 0,
   defaultPendingComponent: RoutePending,
   defaultErrorComponent: RouteError,
+  defaultOnCatch: (error) => browserErrors.report(error),
   scrollRestoration: true,
 });
 

@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { Hono } from "hono";
 import type postgres from "postgres";
 import { requireAccess, type ResolveViewer, type ViewerEnv } from "./auth/viewer";
+import { registerBrowserErrors } from "./browser-errors";
 import { catalogueRoutes } from "./catalogue/routes";
 import { klokkylen } from "./db/schema";
 import { fridgeRoutes } from "./fridge/routes";
@@ -38,6 +39,8 @@ export type AppOptions = {
   resolveViewer: ResolveViewer;
   /** Public origins that may send state-changing requests besides the request URL's own, such as `APP_ORIGIN`. */
   trustedOrigins?: readonly string[];
+  /** Validated public origin; absent disables anonymous browser exception reports. */
+  browserErrorOrigin?: string;
   /** Sign-in, session and sign-out routes. They don't require a session. */
   authRoutes?: Hono;
   /** Separate machine-bearer-only routes for CSK Ops. */
@@ -69,6 +72,7 @@ export function createApp(
     authRoutes,
     ops,
     trustedOrigins,
+    browserErrorOrigin,
     rateLimits,
     productStorage,
     receiptStorage,
@@ -82,7 +86,10 @@ export function createApp(
     c.header("Cache-Control", "no-store");
     return next();
   });
-  app.use("*", apiSecurityHeaders(), limitRequestRates(rateLimits), rejectCrossSiteWrites(trustedOrigins));
+  app.use("*", apiSecurityHeaders(), limitRequestRates(rateLimits));
+  // The public startup reporting endpoint owns its exact-origin check and bounded streaming body reader.
+  registerBrowserErrors(app, browserErrorOrigin);
+  app.use("*", rejectCrossSiteWrites(trustedOrigins));
   // Only the explicit machine command uses its own stricter authenticated streaming reader.
   const bodyLimit = limitRequestBodies();
   app.use("*", (c, next) => (isStorageCleanupRequest(c.req.method, c.req.path) ? next() : bodyLimit(c, next)));

@@ -64,7 +64,7 @@ function LiquorStock({ view, perPage }: { view: "fridge" | "list"; perPage: numb
           <ul className="divide-y">
             {bottles.map((product) => (
               <li key={product.id} className="flex items-center gap-3 py-2 text-sm">
-                <ProductArt container="bottle" imageUrl={product.imageUrl} className="h-9 w-6 shrink-0 text-[#865432]" />
+                <ProductArt id={product.id} container="bottle" imageUrl={product.imageUrl} className="h-9 w-6 shrink-0" />
                 <div className="min-w-0">
                   <BottleLabel product={product} />
                   <DrinkTags tags={product.tags} />
@@ -90,7 +90,7 @@ function LiquorStock({ view, perPage }: { view: "fridge" | "list"; perPage: numb
           renderItem={(product) => (
             <>
               <div className="fridge-art">
-                <ProductArt container="bottle" imageUrl={product.imageUrl} className="h-full w-auto max-w-full" />
+                <ProductArt id={product.id} container="bottle" imageUrl={product.imageUrl} className="size-full" />
               </div>
               <div className="fridge-tag">
                 <BottleLabel product={product} compact />
