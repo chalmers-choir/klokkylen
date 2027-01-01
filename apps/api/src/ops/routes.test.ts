@@ -75,12 +75,14 @@ function fixture({
   unavailable = false,
   fetch = provider,
   storageMissing = false,
+  env = {},
   cleanup = async () => ({ detached: 2, deleted: 3, failed: 1 }),
 }: {
   partial?: boolean;
   unavailable?: boolean;
   fetch?: typeof provider;
   storageMissing?: boolean;
+  env?: NodeJS.ProcessEnv;
   cleanup?: ReceiptFiles["cleanup"];
 } = {}) {
   let memberAuthCalls = 0;
@@ -106,7 +108,7 @@ function fixture({
   ]);
   const ops = createOpsReceiver(
     runtime,
-    {},
+    env,
     checks,
     storageMissing
       ? undefined
@@ -212,8 +214,25 @@ test("verifies the machine bearer for every endpoint, not a browser cookie or de
   });
 });
 
+test("outbound Service Client credentials are optional, paired and independent of sign-in", () => {
+  const checks = createCheckRunner([]);
+  expect(createOpsReceiver(runtime, {}, checks)).toBeDefined();
+  expect(() => createOpsReceiver(runtime, { API_CLIENT_ID: "fixture-service" }, checks)).toThrow("API_CLIENT_SECRET");
+  expect(() => createOpsReceiver(runtime, { API_CLIENT_SECRET: "fixture-secret" }, checks)).toThrow("API_CLIENT_ID");
+  const pair = { API_CLIENT_ID: "fixture-service", API_CLIENT_SECRET: "fixture-service-secret" };
+  expect(createOpsReceiver(runtime, pair, checks)).toBeDefined();
+  expect(() => createOpsReceiver(runtime, { ...pair, OIDC_CLIENT_ID: pair.API_CLIENT_ID }, checks)).toThrow(
+    "Service Client credentials must be separate",
+  );
+  expect(() => createOpsReceiver(runtime, { ...pair, COOKIE_SECRET: pair.API_CLIENT_SECRET }, checks)).toThrow(
+    "Service Client credentials must be separate",
+  );
+});
+
 test("accepts any verified machine identity granted the exact diagnostics scope", async () => {
-  const { app, calls } = fixture();
+  const { app, calls } = fixture({
+    env: { API_CLIENT_ID: "fixture-klokkylen-service", API_CLIENT_SECRET: "fixture-service-secret" },
+  });
   for (const id of [clientId, "second-authorized-machine"]) {
     const authorization = await bearer({ sub: id, client_id: id });
     expect((await read(app, "feature-health", authorization)).status).toBe(200);

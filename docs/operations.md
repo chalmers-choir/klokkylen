@@ -27,6 +27,7 @@ The names follow the [application contract](https://github.com/chalmers-choir/.g
 | `ENVIRONMENT`                                                               | `development` (shared DEV), `staging` or `production`, reported by `/api/health`. Local tests may use `test`. Betas are announced outside `production` only. |
 | `APP_ORIGIN`                                                                | The public address, such as `https://klokkylen.chalmerssangkor.se`.                                                                                          |
 | `OIDC_*`, `COOKIE_SECRET`                                                   | [Hub sign-in](#hub-sign-in).                                                                                                                                 |
+| `API_CLIENT_ID`, `API_CLIENT_SECRET`                                        | Optional [Hub Service Client](#hub-service-client), API container only.                                                                                      |
 | `S3_*`                                                                      | [Receipt images](#receipt-images). Required on deployed stacks.                                                                                              |
 | `KLOKKYLEN_DB_POOL_MAX`                                                     | Connections per API process, 2 by default.                                                                                                                   |
 | `KLOKKYLEN_DB_CONNECT_TIMEOUT_SECONDS`, `KLOKKYLEN_DB_IDLE_TIMEOUT_SECONDS` | 5 and 20 by default.                                                                                                                                         |
@@ -47,6 +48,10 @@ Register a Login Client in Hub with the redirect URI `<APP_ORIGIN>/api/auth/call
 | `COOKIE_SECRET`                        | `openssl rand -base64 32`. Signs sign-in and session cookies. Changing it signs users out. |
 
 [Who may do what](architecture.md#sign-in-and-access) is described in the architecture guide. Moving to sign-in role snapshots invalidates existing sessions; members sign in again. A member’s admin role stays fixed for the four-hour session. Back-channel logout remains deferred. When switching to another Hub issuer, empty `public.auth_session` before letting people in.
+
+## Hub Service Client
+
+`API_CLIENT_ID` and `API_CLIENT_SECRET` are an optional, independent Service Client pair for outbound machine calls. Configure both in the API container, separately from the Login Client and cookie secret. Shared API validates the pair at deployed startup and derives the issuer and target origin from the deployment tier. No additional scope is needed until Klokkylen implements an outbound call; the existing inbound diagnostics and maintenance checks do not use these credentials.
 
 ## CSK Ops diagnostics
 
