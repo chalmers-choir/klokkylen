@@ -8,6 +8,8 @@ import { sessionStore } from "./auth/sessions";
 import { openDatabase } from "./db/connection";
 import { createFeatureChecks } from "./feature-checks";
 import { configureLog, log } from "./log";
+import { groupNotifications } from "./notifications/groups";
+import { createNotificationHub } from "./notifications/hub";
 import { isStorageCleanupRequest } from "./ops/maintenance";
 import { createOpsReceiver } from "./ops/receiver";
 import { defaultPort, readRuntime } from "./runtime";
@@ -39,7 +41,10 @@ const checks = createCheckRunner(
   }),
 );
 const ops = createOpsReceiver(runtime, env, checks, storage);
+const notificationHub = createNotificationHub(runtime, env);
+const notifications = notificationHub && { hub: notificationHub, groups: groupNotifications(drizzle({ client }), notificationHub) };
 const app = createApp(client, {
+  notifications,
   ops,
   release,
   productStorage: objects,
@@ -86,6 +91,7 @@ async function shutdown(signal: string) {
     process.exit(1);
   }, shutdownLimitMs).unref();
   await Promise.all([server.stop(), storageCleanup, authCleanup]);
+  await notifications?.groups.flush();
   await client!.end();
   process.exit(0);
 }
@@ -94,5 +100,10 @@ process.on("SIGINT", () => shutdown("SIGINT"));
 
 log.info("app.started", {
   url: server.url.href,
-  features: ["✓ Database", auth.status, receiptStatus(objects)],
+  features: [
+    "✓ Database",
+    auth.status,
+    receiptStatus(objects),
+    notifications ? "✓ Admin notifications" : "✗ Admin notifications not configured",
+  ],
 });

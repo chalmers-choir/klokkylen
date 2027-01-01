@@ -2,6 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, Outlet, useLocation, useRouter } from "@tanstack/react-router";
 import {
+  Bell,
   ChartColumn,
   Ellipsis,
   Flag,
@@ -38,7 +39,8 @@ type NavLink = {
     | "/admin/products"
     | "/admin/write-offs"
     | "/admin/reports"
-    | "/admin/inventory";
+    | "/admin/inventory"
+    | "/admin/notifications";
   label: string;
   icon: LucideIcon;
   search?: Record<string, unknown> | ((search: Record<string, unknown>) => Record<string, unknown>);
@@ -56,6 +58,7 @@ const moreLinks: NavLink[] = [
   { to: "/admin/write-offs", label: "Svinn och representation", icon: Trash2, search: { kind: "waste" } },
   { to: "/admin/reports", label: "Rapporterat som slut", icon: Flag },
   { to: "/admin/inventory", label: "Statistik", icon: ChartColumn },
+  { to: "/admin/notifications", label: "Notiser", icon: Bell },
 ];
 const navActiveOptions = { exact: true, includeSearch: false };
 
